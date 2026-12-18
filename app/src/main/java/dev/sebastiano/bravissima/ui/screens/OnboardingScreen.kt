@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
@@ -37,11 +38,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.dismissOnEscape
@@ -64,12 +68,23 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val noticeAccepted by vm.noticeAccepted.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val scanRunning by vm.scanRunning.collectAsStateWithLifecycle()
+    val scanResults by vm.scanResults.collectAsStateWithLifecycle()
+    val scanError by vm.scanError.collectAsStateWithLifecycle()
 
     var manualIp by rememberSaveable { mutableStateOf("") }
+    var subnetPrefix by rememberSaveable { mutableStateOf("192.0.2") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
+    var searchTick by rememberSaveable { mutableStateOf(0) }
 
-    DisposableEffect(Unit) {
+    // mDNS multicast does not cross VLANs: stop the multicast search after a short window
+    // and let the user enter an IP or scan the other /24 subnet.
+    LaunchedEffect(searchTick) {
         vm.startDiscovery()
+        delay(8_000)
+        vm.stopDiscovery()
+    }
+    DisposableEffect(Unit) {
         onDispose { vm.stopDiscovery() }
     }
 
@@ -132,8 +147,15 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                         onManualIpChange = { manualIp = it },
                         onPick = { device -> startConnect(device.address.orEmpty(), device) },
                         onManualConnect = { startConnect(manualIp.trim(), null) },
-                        onRetrySearch = { vm.startDiscovery() },
+                        onRetrySearch = { searchTick += 1 },
                         onDismissError = vm::dismissError,
+                        subnetPrefix = subnetPrefix,
+                        onSubnetPrefixChange = { subnetPrefix = it },
+                        scanRunning = scanRunning,
+                        scanResults = scanResults,
+                        scanError = scanError,
+                        onScanSubnet = { vm.scanSubnet(subnetPrefix) },
+                        onPickScanned = { host -> startConnect(host, null) },
                     )
                 }
             }
@@ -153,8 +175,15 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     onManualIpChange = { manualIp = it },
                     onPick = { device -> startConnect(device.address.orEmpty(), device) },
                     onManualConnect = { startConnect(manualIp.trim(), null) },
-                    onRetrySearch = { vm.startDiscovery() },
+                    onRetrySearch = { searchTick += 1 },
                     onDismissError = vm::dismissError,
+                    subnetPrefix = subnetPrefix,
+                    onSubnetPrefixChange = { subnetPrefix = it },
+                    scanRunning = scanRunning,
+                    scanResults = scanResults,
+                    scanError = scanError,
+                    onScanSubnet = { vm.scanSubnet(subnetPrefix) },
+                    onPickScanned = { host -> startConnect(host, null) },
                 )
             }
         }
@@ -221,6 +250,13 @@ private fun DiscoveryPane(
     onManualConnect: () -> Unit,
     onRetrySearch: () -> Unit,
     onDismissError: () -> Unit,
+    subnetPrefix: String,
+    onSubnetPrefixChange: (String) -> Unit,
+    scanRunning: Boolean,
+    scanResults: List<ScannedSoundbar>,
+    scanError: String?,
+    onScanSubnet: () -> Unit,
+    onPickScanned: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -342,6 +378,68 @@ private fun DiscoveryPane(
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text("Connect")
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Different VLAN? Scan that subnet",
+            style = MaterialTheme.typography.titleMedium,
+            color = cs.onSurface,
+        )
+        Text(
+            "mDNS doesn't cross VLANs. Bravissima can probe a /24 subnet for the soundbar's control port on request.",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = subnetPrefix,
+            onValueChange = onSubnetPrefixChange,
+            label = { Text("Subnet (e.g. 192.0.2)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FilledTonalButton(
+            onClick = onScanSubnet,
+            enabled = subnetPrefix.isNotBlank() && !scanRunning && !connecting,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) {
+            Text(if (scanRunning) "Scanning…" else "Scan subnet")
+        }
+        if (scanRunning) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        if (!scanError.isNullOrBlank()) {
+            Text(scanError, style = MaterialTheme.typography.bodySmall, color = cs.error)
+        }
+        scanResults.forEach { found ->
+            Surface(
+                onClick = { if (found.supported) onPickScanned(found.host) },
+                enabled = found.supported,
+                shape = RoundedCornerShape(20.dp),
+                color = if (found.supported) cs.secondaryContainer else cs.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Speaker, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (found.supported) "BRAVIA Theatre Bar 9" else found.modelName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = cs.onSurface,
+                        )
+                        Text(
+                            text = if (found.supported) "${found.modelName} · ${found.host}" else "${found.modelName} · not supported yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                    if (found.supported) Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                }
+            }
         }
     }
 }

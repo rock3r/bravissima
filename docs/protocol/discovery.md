@@ -85,7 +85,17 @@ out of scope for the Bar 9.
 
 See `ble-gatt.md` for the GATT profile and why BLE is not a control channel on this model.
 
-## 3. Manual address / stored device
+## 3. User-initiated /24 subnet probe
+
+When mDNS multicast does not cross VLANs (the common case), Bravissima offers an explicit
+**Scan subnet** action on onboarding. Given a /24 prefix (`192.0.2` or
+`192.0.2.0/24`), it probes TCP `33336` on hosts `.1`–`.254` concurrently (48 workers,
+350 ms timeout, ~1 s on the reference network) and asks each responder for
+`system.modeltype`. A response like `HT-A9000` identifies a supported soundbar and its
+address is offered for one-tap connect. Calls are user-initiated only and never run in the
+background. Implementation: `protocol/.../discovery/SubnetScanner.kt`.
+
+## 4. Manual address / stored device
 
 - User enters an IPv4 address or hostname; validate by opening TCP `33336` and issuing a
   read (`system.modeltype`, `system.externalcontrol`). A model type response confirms the

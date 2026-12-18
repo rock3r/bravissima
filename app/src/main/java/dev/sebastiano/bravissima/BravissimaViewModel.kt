@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sebastiano.bravissima.data.StoredDevice
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.SubnetScanner
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -29,6 +31,15 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _scanRunning = MutableStateFlow(false)
+    val scanRunning: StateFlow<Boolean> = _scanRunning.asStateFlow()
+
+    private val _scanResults = MutableStateFlow<List<ScannedSoundbar>>(emptyList())
+    val scanResults: StateFlow<List<ScannedSoundbar>> = _scanResults.asStateFlow()
+
+    private val _scanError = MutableStateFlow<String?>(null)
+    val scanError: StateFlow<String?> = _scanError.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -59,6 +70,26 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
                 repository.connectAndSave(host, discovered)
             } finally {
                 _busy.value = false
+            }
+        }
+    }
+
+    fun scanSubnet(prefix: String) {
+        if (_scanRunning.value) return
+        _scanError.value = null
+        if (SubnetScanner.hostsFor(prefix) == null) {
+            _scanResults.value = emptyList()
+            _scanError.value = "Enter a /24 network like 192.0.2"
+            return
+        }
+        viewModelScope.launch {
+            _scanRunning.value = true
+            try {
+                _scanResults.value = repository.scanSubnet(prefix.trim())
+            } catch (e: Exception) {
+                _scanError.value = e.message ?: "Subnet scan failed"
+            } finally {
+                _scanRunning.value = false
             }
         }
     }

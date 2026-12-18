@@ -23,8 +23,10 @@ surfaces.
 
 1. **No Sony account** to discover, enable, configure or control the soundbar.
 2. **Works across VLANs.** The phone stays on VLAN A; the soundbar is on VLAN B. Unicast
-   LAN traffic from VLAN A to VLAN B works. (mDNS discovery also works here through the
-   network's mDNS reflector; manual/fixed IP is the fallback.)
+   LAN traffic from VLAN A to VLAN B works. mDNS discovery stops after a short window and
+   the onboarding screen offers manual IP entry plus an on-request /24 subnet probe (TCP
+   33336 `system.modeltype`) for networks without an mDNS reflector; once connected, the
+   device is remembered and reconnects automatically.
 3. **Widgets + Quick Settings toggles and popups** for fast everyday control.
 4. **Feature parity** with the official app, to the maximum extent the device exposes
    without Sony cloud credentials (see the parity matrix in `docs/scoping.md` for the

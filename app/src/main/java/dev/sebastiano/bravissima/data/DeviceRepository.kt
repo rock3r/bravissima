@@ -1,6 +1,8 @@
 package dev.sebastiano.bravissima.data
 
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.SubnetScanner
 import dev.sebastiano.bravissima.protocol.model.FeatureCodec
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
@@ -97,6 +99,9 @@ class DeviceRepository(
     }
 
     suspend fun acceptNotice() = store.setNoticeAccepted(true)
+
+    /** User-initiated cross-VLAN probe of a /24 subnet for soundbars on TCP 33336. */
+    suspend fun scanSubnet(prefix: String): List<ScannedSoundbar> = SubnetScanner.scan(prefix)
 
     suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean =
         controller.set(feature, value)
