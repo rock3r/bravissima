@@ -2,6 +2,7 @@ package dev.sebastiano.bravissima.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
@@ -51,7 +54,7 @@ fun RemoteScreen(
     onSetChoice: (SoundbarFeature, String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val connected = state.link == dev.sebastiano.bravissima.protocol.model.LinkPhase.CONNECTED
+    val connected = state.link == LinkPhase.CONNECTED
     val powerOn = state.powerOn
     val muted = state.toggle(SoundbarFeature.MUTE)
     val volume = state.level(SoundbarFeature.VOLUME)
@@ -69,10 +72,6 @@ fun RemoteScreen(
             else -> append("Connected")
         }
     }
-    val subtitle = listOfNotNull(
-        state.text(SoundbarFeature.MODEL),
-        state.text(SoundbarFeature.FIRMWARE),
-    ).joinToString(" · ")
 
     Scaffold(
         containerColor = cs.surface,
@@ -81,13 +80,11 @@ fun RemoteScreen(
                 title = {
                     Column {
                         Text(deviceName, style = MaterialTheme.typography.titleLarge)
-                        if (subtitle.isNotBlank() || statusLine.isNotBlank()) {
-                            Text(
-                                text = if (subtitle.isNotBlank()) "$subtitle · $statusLine" else statusLine,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = cs.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = statusLine,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.onSurfaceVariant,
+                        )
                     }
                 },
                 actions = {
@@ -98,140 +95,383 @@ fun RemoteScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = cs.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        SoundbarHero(
-                            powerOn = powerOn,
-                            volume = volume,
-                            muted = muted,
-                            soundField = state.toggle(SoundbarFeature.SOUND_FIELD),
-                            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.heightIn(min = 8.dp))
+            BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
+                val wide = maxWidth >= 720.dp
+                val shortWide = wide && maxHeight < 520.dp
+                val heroWidth = if (wide) 250.dp else 230.dp
+                if (shortWide) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Button(
-                            onClick = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
-                            enabled = connected && powerOn != null,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (powerOn == true) "Turn off" else "Turn on")
-                        }
-                        FilledTonalButton(
-                            onClick = { onToggleFeature(SoundbarFeature.MUTE) },
-                            enabled = controlsEnabled && muted != null,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (muted == true) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                                contentDescription = null,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (muted == true) "Unmute" else "Mute")
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                    if (state.supports(SoundbarFeature.VOLUME)) {
-                        FeatureSlider(
-                            feature = SoundbarFeature.VOLUME,
-                            state = state,
-                            enabled = controlsEnabled,
-                            onSet = { onSetLevel(SoundbarFeature.VOLUME, it) },
-                        )
-                    } else {
-                        Text(
-                            "Volume is not available while the soundbar is offline.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            if (state.supports(SoundbarFeature.INPUT)) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = cs.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        FeatureChoiceRow(
-                            feature = SoundbarFeature.INPUT,
-                            state = state,
-                            enabled = controlsEnabled,
-                            onSelect = { onSetChoice(SoundbarFeature.INPUT, it) },
-                        )
-                    }
-                }
-            }
-
-            val quickFeatures = listOf(
-                SoundbarFeature.NIGHT_MODE,
-                SoundbarFeature.SOUND_FIELD,
-                SoundbarFeature.SPATIAL_360,
-                SoundbarFeature.VOICE_ENHANCER,
-            ).filter { state.supports(it) }
-            if (quickFeatures.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = cs.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text(
-                            "Quick settings",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = cs.onSurface,
-                            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
-                        )
-                        quickFeatures.forEach { feature ->
-                            FeatureToggleRow(
-                                feature = feature,
+                            HeroButtonsCard(
                                 state = state,
-                                enabled = controlsEnabled,
-                                onToggle = { on -> onSetToggle(feature, on) },
+                                powerOn = powerOn,
+                                muted = muted,
+                                onSetToggle = onSetToggle,
+                                onToggleFeature = onToggleFeature,
                             )
+                            VolumeCard(state, controlsEnabled, onSetLevel)
                         }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            InputCard(state, controlsEnabled, onSetChoice, maxPerRow = 2)
+                            OfflineHint(connected)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            CompactQuickTogglesCard(state, controlsEnabled, onSetToggle)
+                        }
+                    }
+                } else if (wide) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HeroCard(
+                                state = state,
+                                powerOn = powerOn,
+                                muted = muted,
+                                volume = volume,
+                                controlsEnabled = controlsEnabled,
+                                onSetToggle = onSetToggle,
+                                onToggleFeature = onToggleFeature,
+                                heroWidth = heroWidth,
+                            )
+                            VolumeCard(state, controlsEnabled, onSetLevel)
+                            InputCard(state, controlsEnabled, onSetChoice)
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            QuickTogglesCard(state, controlsEnabled, onSetToggle)
+                            OfflineHint(connected)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HeroCard(
+                            state = state,
+                            powerOn = powerOn,
+                            muted = muted,
+                            volume = volume,
+                            controlsEnabled = controlsEnabled,
+                            onSetToggle = onSetToggle,
+                            onToggleFeature = onToggleFeature,
+                            heroWidth = heroWidth,
+                        )
+                        VolumeCard(state, controlsEnabled, onSetLevel)
+                        InputCard(state, controlsEnabled, onSetChoice)
+                        QuickTogglesCard(state, controlsEnabled, onSetToggle)
+                        OfflineHint(connected)
                     }
                 }
             }
+        }
+    }
+}
 
-            if (!connected) {
+@Composable
+private fun HeroButtonsCard(
+    state: SoundbarState,
+    powerOn: Boolean?,
+    muted: Boolean?,
+    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
+    onToggleFeature: (SoundbarFeature) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val connected = state.link == LinkPhase.CONNECTED
+    val controlsEnabled = connected && powerOn != false
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
+                enabled = connected && powerOn != null,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (powerOn == true) "Turn off" else "Turn on")
+            }
+            FilledTonalButton(
+                onClick = { onToggleFeature(SoundbarFeature.MUTE) },
+                enabled = controlsEnabled && muted != null,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) {
+                Icon(
+                    imageVector = if (muted == true) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                    contentDescription = null,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (muted == true) "Unmute" else "Mute")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactQuickTogglesCard(
+    state: SoundbarState,
+    controlsEnabled: Boolean,
+    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val quickFeatures = listOf(
+        SoundbarFeature.NIGHT_MODE,
+        SoundbarFeature.SOUND_FIELD,
+        SoundbarFeature.SPATIAL_360,
+        SoundbarFeature.VOICE_ENHANCER,
+    ).filter { state.supports(it) }
+    if (quickFeatures.isEmpty()) return
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Quick settings",
+                style = MaterialTheme.typography.titleSmall,
+                color = cs.onSurface,
+            )
+            quickFeatures.chunked(2).forEach { rowFeatures ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowFeatures.forEach { feature ->
+                        val on = state.toggle(feature) ?: false
+                        val shortLabel = when (feature) {
+                            SoundbarFeature.NIGHT_MODE -> "Night mode"
+                            SoundbarFeature.SOUND_FIELD -> "Sound field"
+                            SoundbarFeature.SPATIAL_360 -> "360 SSM"
+                            SoundbarFeature.VOICE_ENHANCER -> "Voice enhancer"
+                            else -> dev.sebastiano.bravissima.ui.FeatureLabels.label(feature)
+                        }
+                        Surface(
+                            onClick = { onSetToggle(feature, !on) },
+                            enabled = controlsEnabled,
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (on) cs.secondaryContainer else cs.surfaceContainerHigh,
+                            contentColor = if (on) cs.onSecondaryContainer else cs.onSurface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (on) cs.secondary else cs.outlineVariant,
+                            ),
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    shortLabel,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 2,
+                                )
+                                androidx.compose.material3.Switch(
+                                    checked = on,
+                                    onCheckedChange = null,
+                                    enabled = controlsEnabled,
+                                )
+                            }
+                        }
+                    }
+                    if (rowFeatures.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(
+    state: SoundbarState,
+    powerOn: Boolean?,
+    muted: Boolean?,
+    volume: Int?,
+    controlsEnabled: Boolean,
+    heroWidth: Dp,
+    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
+    onToggleFeature: (SoundbarFeature) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val connected = state.link == LinkPhase.CONNECTED
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SoundbarHero(
+                powerOn = powerOn,
+                volume = volume,
+                muted = muted,
+                soundField = state.toggle(SoundbarFeature.SOUND_FIELD),
+                modifier = Modifier.widthIn(max = heroWidth).fillMaxWidth(),
+            )
+            Spacer(Modifier.heightIn(min = 8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
+                    enabled = connected && powerOn != null,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (powerOn == true) "Turn off" else "Turn on")
+                }
+                FilledTonalButton(
+                    onClick = { onToggleFeature(SoundbarFeature.MUTE) },
+                    enabled = controlsEnabled && muted != null,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) {
+                    Icon(
+                        imageVector = if (muted == true) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        contentDescription = null,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (muted == true) "Unmute" else "Mute")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VolumeCard(
+    state: SoundbarState,
+    controlsEnabled: Boolean,
+    onSetLevel: (SoundbarFeature, Int) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            if (state.supports(SoundbarFeature.VOLUME)) {
+                FeatureSlider(
+                    feature = SoundbarFeature.VOLUME,
+                    state = state,
+                    enabled = controlsEnabled,
+                    onSet = { onSetLevel(SoundbarFeature.VOLUME, it) },
+                )
+            } else {
                 Text(
-                    "Waiting for the soundbar to come back. Controls will unlock automatically when it reconnects.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "Volume is not available while the soundbar is offline.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun InputCard(
+    state: SoundbarState,
+    controlsEnabled: Boolean,
+    onSetChoice: (SoundbarFeature, String) -> Unit,
+    maxPerRow: Int? = null,
+) {
+    if (!state.supports(SoundbarFeature.INPUT)) return
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            FeatureChoiceRow(
+                feature = SoundbarFeature.INPUT,
+                state = state,
+                enabled = controlsEnabled,
+                maxPerRow = maxPerRow,
+                onSelect = { onSetChoice(SoundbarFeature.INPUT, it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickTogglesCard(
+    state: SoundbarState,
+    controlsEnabled: Boolean,
+    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val quickFeatures = listOf(
+        SoundbarFeature.NIGHT_MODE,
+        SoundbarFeature.SOUND_FIELD,
+        SoundbarFeature.SPATIAL_360,
+        SoundbarFeature.VOICE_ENHANCER,
+    ).filter { state.supports(it) }
+    if (quickFeatures.isEmpty()) return
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                "Quick settings",
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurface,
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
+            )
+            quickFeatures.forEach { feature ->
+                FeatureToggleRow(
+                    feature = feature,
+                    state = state,
+                    enabled = controlsEnabled,
+                    onToggle = { on -> onSetToggle(feature, on) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineHint(connected: Boolean) {
+    if (connected) return
+    Text(
+        "Waiting for the soundbar to come back. Controls will unlock automatically when it reconnects.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    )
 }

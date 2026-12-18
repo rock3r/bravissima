@@ -44,7 +44,8 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     init {
         viewModelScope.launch {
             val stored = repository.stored.filterNotNull().firstOrNull()
-            if (stored != null) {
+            val state = repository.state.value
+            if (stored != null && state.link != LinkPhase.CONNECTED && state.link != LinkPhase.CONNECTING) {
                 _busy.value = true
                 try {
                     repository.connectStored()

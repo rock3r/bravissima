@@ -50,6 +50,7 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0-rc01")
     implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation(project(":protocol"))
+    implementation("androidx.core:core-ktx:1.19.1")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)

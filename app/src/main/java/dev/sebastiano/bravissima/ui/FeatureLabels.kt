@@ -84,14 +84,28 @@ object FeatureLabels {
     }
 
     fun hint(feature: SoundbarFeature): String? = when (feature) {
+        SoundbarFeature.BASS -> "Adjust bass from −10 to +10"
+        SoundbarFeature.REAR_VOLUME -> "Adjust rear speakers from −10 to +10"
         SoundbarFeature.SOUND_FIELD -> "Turns the sound field processing on or off"
-        SoundbarFeature.SPATIAL_360 -> "360 Spatial Sound Mapping"
+        SoundbarFeature.SPATIAL_360 -> "Virtualizes overhead channels from your bar and rear speakers"
+        SoundbarFeature.VIRTUALIZER -> "Vertical surround processing for non-height sources"
         SoundbarFeature.VOICE_ENHANCER -> "Makes dialogue easier to hear"
         SoundbarFeature.NIGHT_MODE -> "Compresses loud peaks for late listening"
-        SoundbarFeature.DRC -> "Dynamic range compression for Dolby content"
+        SoundbarFeature.VOICE_ZOOM -> "Boosts dialogue clarity"
+        SoundbarFeature.VOICE_ZOOM_LEVEL -> "Dialogue boost strength from 0 to 2"
+        SoundbarFeature.IMAX_ENHANCED -> "Optimized iMAX sound mode"
+        SoundbarFeature.AV_SYNC -> "Delays audio to match the picture, in milliseconds"
+        SoundbarFeature.DUAL_MONO -> "Choose which audio feeds each speaker channel"
+        SoundbarFeature.DRC -> "Compresses loud peaks on Dolby content"
         SoundbarFeature.AUTO_VOLUME -> "Keeps volume consistent between sources"
         SoundbarFeature.HDMI_CEC -> "Control the bar with your TV remote"
-        SoundbarFeature.HDMI_ARC -> "Negotiated with the TV over HDMI"
+        SoundbarFeature.HDMI_PASSTHROUGH -> "Passes the HDMI input through when the bar is in standby"
+        SoundbarFeature.HDMI_STANDBY_LINK -> "Lets the TV turn the bar on and off"
+        SoundbarFeature.HDMI_ARC -> "Returns TV audio over HDMI (ARC or eARC)"
+        SoundbarFeature.BT_CONNECTION_QUALITY -> "Prioritize sound quality or a stable connection"
+        SoundbarFeature.AUTO_STANDBY -> "Powers the bar off after a period of inactivity"
+        SoundbarFeature.NETWORK_BT_STANDBY -> "Keeps the bar reachable on the network or Bluetooth"
+        SoundbarFeature.AUTO_UPDATE -> "Installs software updates automatically"
         SoundbarFeature.DEVICE_NAME -> "Name shown on Bluetooth and the network"
         else -> null
     }

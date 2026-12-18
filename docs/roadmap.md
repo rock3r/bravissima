@@ -13,6 +13,8 @@ gRPC transport later if the user wants it.
 - [x] Write protocol specs, device/app research, scoping matrix, architecture, UX brief.
 - [x] Clean-room policy + external analysis store + `.gitignore`.
 
+See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR triad sweep (Gemini Helium personas; Neon synthesis; Carbon UXD/PM), the 15 Must-Fix items and what landed in the polish pass.
+
 ## M1 — Protocol core (`:protocol`) — done
 
 - Gradle project scaffold (`settings.gradle.kts`, `libs.versions.toml`, `:protocol`, `:app`),
@@ -69,7 +71,7 @@ gRPC transport later if the user wants it.
 - **Exit:** toggle power/volume/night mode from QS/widget with app cold; state reflected
   back within widget refresh; tests for tile/widget action logic.
 
-## M5 — Polish, accessibility, motion & adaptive audits — in progress
+## M5 — Polish, accessibility, motion & adaptive audits — UX panel fixes landed
 
 - Original illustration set (hero, onboarding, connecting, standby, empty, error, sound
   modes) in Compose vector/Canvas + Lottie with resting frames and pause controls.

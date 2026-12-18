@@ -2,6 +2,7 @@ package dev.sebastiano.bravissima.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -89,6 +91,12 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     }
 
     val connecting = busy || state.link == LinkPhase.CONNECTING
+    val uniqueDiscovered = discovered.distinctBy { it.address ?: it.instanceName }
+    val extraScanResults = scanResults.filter { found -> uniqueDiscovered.none { it.address == found.host } }
+
+    LaunchedEffect(uniqueDiscovered.isNotEmpty()) {
+        if (uniqueDiscovered.isNotEmpty()) vm.stopDiscovery()
+    }
 
     fun startConnect(host: String, device: DiscoveredSoundbar?) {
         if (host.isBlank() || connecting) return
@@ -100,20 +108,24 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     }
 
     pending?.let { request ->
+        val target = request.host.ifBlank { "your soundbar" }
         AlertDialog(
             onDismissRequest = { pending = null },
             modifier = Modifier.dismissOnEscape { pending = null },
             title = { Text("Turn on External Control?") },
             text = {
                 Text(
-                    "Bravissima talks to your soundbar directly on your local network. " +
-                        "To do that, it will turn on External Control on the soundbar now. " +
-                        "No Sony account or cloud service is involved — you can switch External Control " +
-                        "off again in the soundbar's own settings.",
+                    "Bravissima will turn on External Control on $target now so it can send commands " +
+                        "over your local network.\n\n" +
+                        "External Control uses an unencrypted local connection (TCP port 33336). " +
+                        "Any device that can reach $target on your Wi-Fi or VLANs can then control the " +
+                        "soundbar without a password.\n\n" +
+                        "No Sony account or cloud service is involved. You can turn External Control off " +
+                        "again in the soundbar's settings, or when you forget the soundbar in Bravissima.",
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     pending = null
                     vm.acceptNotice()
                     vm.connect(request.host, request.device)
@@ -139,7 +151,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 ) {
                     DiscoveryPane(
-                        discovered = discovered,
+                        discovered = uniqueDiscovered,
                         scanning = scanning,
                         connecting = connecting,
                         error = state.lastError,
@@ -152,7 +164,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                         subnetPrefix = subnetPrefix,
                         onSubnetPrefixChange = { subnetPrefix = it },
                         scanRunning = scanRunning,
-                        scanResults = scanResults,
+                        scanResults = extraScanResults,
                         scanError = scanError,
                         onScanSubnet = { vm.scanSubnet(subnetPrefix) },
                         onPickScanned = { host -> startConnect(host, null) },
@@ -167,7 +179,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
             ) {
                 HeroPane()
                 DiscoveryPane(
-                    discovered = discovered,
+                    discovered = uniqueDiscovered,
                     scanning = scanning,
                     connecting = connecting,
                     error = state.lastError,
@@ -180,7 +192,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     subnetPrefix = subnetPrefix,
                     onSubnetPrefixChange = { subnetPrefix = it },
                     scanRunning = scanRunning,
-                    scanResults = scanResults,
+                    scanResults = extraScanResults,
                     scanError = scanError,
                     onScanSubnet = { vm.scanSubnet(subnetPrefix) },
                     onPickScanned = { host -> startConnect(host, null) },
@@ -203,13 +215,24 @@ private fun HeroPane(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(
-                shape = MaterialShapes.Cookie12Sided.toShape(),
-                color = cs.tertiaryContainer,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = MaterialShapes.Cookie12Sided.toShape(),
+                    color = cs.tertiaryContainer,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Speaker,
+                            contentDescription = null,
+                            tint = cs.onTertiaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Local · No account",
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.onTertiaryContainer,
                 )
@@ -262,12 +285,18 @@ private fun DiscoveryPane(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Find your soundbar", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
         Text(
-            "Searching this network with mDNS. On a different VLAN? Enter the bar's IP address instead.",
+            "Searching your Wi-Fi network for the soundbar. On another network or VLAN? Use the options below.",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
         )
-        if (scanning) {
+        if (scanning && discovered.isEmpty()) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Looking for your soundbar…",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
         }
         discovered.forEach { device ->
             val supported = device.isSupportedModel
@@ -330,9 +359,17 @@ private fun DiscoveryPane(
                     Icon(Icons.Rounded.WifiFind, contentDescription = null, tint = cs.onSurfaceVariant)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "No soundbar found yet",
+                        "No soundbar found on this network",
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "If the soundbar is on another network or VLAN, enter its IP address or scan that subnet below.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                     TextButton(onClick = onRetrySearch) { Text("Search again") }
                 }
@@ -363,11 +400,16 @@ private fun DiscoveryPane(
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("Or connect by IP address", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+        Text("Soundbar on another network or VLAN?", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+        Text(
+            "Enter the soundbar's IP address (recommended: give it a fixed address on your router).",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
         OutlinedTextField(
             value = manualIp,
             onValueChange = onManualIpChange,
-            label = { Text("Soundbar IP address") },
+            label = { Text("Soundbar IP address (e.g. 192.0.2.10)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -375,18 +417,22 @@ private fun DiscoveryPane(
         Button(
             onClick = onManualConnect,
             enabled = manualIp.isNotBlank() && !connecting,
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = cs.surfaceContainerHighest,
+                disabledContentColor = cs.onSurfaceVariant,
+            ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text("Connect")
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Different VLAN? Scan that subnet",
+            "Don't know the IP? Scan that network's subnet",
             style = MaterialTheme.typography.titleMedium,
             color = cs.onSurface,
         )
         Text(
-            "mDNS doesn't cross VLANs. Bravissima can probe a /24 subnet for the soundbar's control port on request.",
+            "Wi-Fi search doesn't cross VLANs. Scanning a /24 subnet checks each address's local control port; it only runs when you tap Scan.",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
         )
@@ -401,6 +447,10 @@ private fun DiscoveryPane(
         FilledTonalButton(
             onClick = onScanSubnet,
             enabled = subnetPrefix.isNotBlank() && !scanRunning && !connecting,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                disabledContainerColor = cs.surfaceContainerHighest,
+                disabledContentColor = cs.onSurfaceVariant,
+            ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
             Text(if (scanRunning) "Scanning…" else "Scan subnet")

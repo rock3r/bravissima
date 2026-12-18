@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -141,6 +146,12 @@ fun FeatureSlider(
     LaunchedEffect(current, dragging) {
         if (!dragging) local = current.toFloat()
     }
+    fun commit(value: Int) {
+        val coerced = value.coerceIn(spec.min, spec.max)
+        local = coerced.toFloat()
+        onSet(coerced)
+    }
+    val label = FeatureLabels.label(feature)
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -148,7 +159,7 @@ fun FeatureSlider(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = FeatureLabels.label(feature),
+                text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -159,20 +170,63 @@ fun FeatureSlider(
                 textAlign = TextAlign.End,
             )
         }
-        Slider(
-            value = local,
-            onValueChange = {
-                dragging = true
-                local = it
-            },
-            onValueChangeFinished = {
-                dragging = false
-                onSet(local.roundToInt().coerceIn(spec.min, spec.max))
-            },
-            valueRange = spec.min.toFloat()..spec.max.toFloat(),
-            steps = ((spec.max - spec.min) - 1).coerceAtLeast(0),
-            enabled = enabled,
-        )
+        FeatureLabels.hint(feature)?.let { hint ->
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { commit(local.roundToInt() - spec.step) },
+                enabled = enabled && local.roundToInt() > spec.min,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(Icons.Rounded.Remove, contentDescription = "Decrease $label")
+            }
+            Slider(
+                value = local,
+                onValueChange = {
+                    dragging = true
+                    local = it
+                },
+                onValueChangeFinished = {
+                    dragging = false
+                    commit(local.roundToInt())
+                },
+                valueRange = spec.min.toFloat()..spec.max.toFloat(),
+                // Clean track for wide numeric ranges; ticks only where few discrete stops exist.
+                steps = if (spec.max - spec.min <= 15) ((spec.max - spec.min) - 1).coerceAtLeast(0) else 0,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = { commit(local.roundToInt() + spec.step) },
+                enabled = enabled && local.roundToInt() < spec.max,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Increase $label")
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "${spec.min}$unit",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "${spec.max}$unit",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -183,33 +237,65 @@ fun FeatureChoiceRow(
     state: SoundbarState,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    maxPerRow: Int? = null,
     onSelect: (String) -> Unit,
 ) {
     val snapshot = state.snapshot(feature)
     if (!snapshot.isAvailable) return
     val spec = feature.spec as? ValueSpec.Choice ?: return
     val current = snapshot.value?.choiceOrNull
+    val cs = MaterialTheme.colorScheme
+    // null lets FlowRow wrap naturally (4 short chips fit one row at normal font; large font wraps).
+    val perRow = maxPerRow ?: spec.selectable.size.coerceAtLeast(1)
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(
             text = FeatureLabels.label(feature),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = cs.onSurface,
         )
+        FeatureLabels.hint(feature)?.let { hint ->
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = perRow,
+        ) {
             spec.selectable.forEach { option ->
                 val selected = current == option
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelect(option) },
-                    enabled = enabled,
-                    label = { Text(FeatureLabels.choice(feature, option)) },
-                    leadingIcon = if (selected) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) cs.secondaryContainer else cs.surfaceContainerHigh,
+                    contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                    border = if (selected) null else BorderStroke(1.dp, cs.outlineVariant),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(option) },
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (selected) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.width(18.dp))
+                        }
+                        Text(
+                            text = FeatureLabels.choice(feature, option),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
         }
         if (current != null && current !in spec.selectable) {
@@ -217,7 +303,7 @@ fun FeatureChoiceRow(
             Text(
                 text = "Current: ${FeatureLabels.choice(feature, current)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = cs.onSurfaceVariant,
             )
         }
     }

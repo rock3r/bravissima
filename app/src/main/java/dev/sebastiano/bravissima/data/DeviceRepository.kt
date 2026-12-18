@@ -123,6 +123,10 @@ class DeviceRepository(
 
     suspend fun forgetDevice() {
         manualDisconnect = true
+        // Best-effort: stop accepting unauthenticated LAN control before dropping the session.
+        if (controller.state.value.externalControlOn == true) {
+            runCatching { controller.set(SoundbarFeature.EXTERNAL_CONTROL, FeatureValue.Toggle(false)) }
+        }
         controller.disconnect()
         store.clearDevice()
         _stored.value = null

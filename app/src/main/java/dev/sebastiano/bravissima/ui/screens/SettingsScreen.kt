@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,6 +43,7 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.protocol.model.choiceOrNull
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
@@ -126,7 +127,7 @@ fun SettingsScreen(
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = cs.surfaceContainerLow,
-                        modifier = Modifier.width(220.dp).fillMaxHeight(),
+                        modifier = Modifier.width(220.dp),
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             settingsGroups.forEach { group ->
@@ -148,7 +149,8 @@ fun SettingsScreen(
                     }
                     val group = settingsGroups.first { it.id == selectedGroupId }
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp),
                     ) {
                         GroupCard(group.title) {
                             GroupDetail(
@@ -217,28 +219,28 @@ private fun GroupDetail(
                     if (feature.writable) {
                         FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
                     } else {
-                        InfoRow(FeatureLabels.label(feature), if (value.on) "On" else "Off")
+                        InfoRow(FeatureLabels.label(feature), SoundbarPresentationFormatter.formattedValue(feature, value) ?: "")
                     }
                 }
                 is FeatureValue.Level -> {
                     if (feature.writable) {
                         FeatureSlider(feature, state, enabled, onSet = { onSetLevel(feature, it) })
                     } else {
-                        InfoRow(FeatureLabels.label(feature), value.value.toString())
+                        InfoRow(FeatureLabels.label(feature), SoundbarPresentationFormatter.formattedValue(feature, value) ?: "")
                     }
                 }
                 is FeatureValue.Choice -> {
                     if (feature.writable) {
                         FeatureChoiceRow(feature, state, enabled) { onSetChoice(feature, it) }
                     } else {
-                        InfoRow(FeatureLabels.label(feature), FeatureLabels.choice(feature, value.value))
+                        InfoRow(FeatureLabels.label(feature), SoundbarPresentationFormatter.formattedValue(feature, value) ?: "")
                     }
                 }
                 is FeatureValue.Text -> {
                     if (feature == SoundbarFeature.DEVICE_NAME) {
                         DeviceNameEditor(current = value.value, enabled = enabled, onRename = onRename)
                     } else {
-                        InfoRow(FeatureLabels.label(feature), value.value)
+                        InfoRow(FeatureLabels.label(feature), SoundbarPresentationFormatter.readOnlyValue(feature, value.value))
                     }
                 }
                 null -> Unit

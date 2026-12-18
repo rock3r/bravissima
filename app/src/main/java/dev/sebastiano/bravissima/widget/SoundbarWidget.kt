@@ -30,6 +30,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
@@ -196,7 +197,7 @@ private fun WidgetActionChip(
 ) {
     var modifier = GlanceModifier.background(GlanceTheme.colors.secondaryContainer)
     if (enabled) modifier = modifier.clickable(action)
-    modifier = modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+    modifier = modifier.height(48.dp).padding(horizontal = 10.dp)
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,

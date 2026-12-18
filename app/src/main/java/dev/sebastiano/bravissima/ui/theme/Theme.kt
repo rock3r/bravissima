@@ -1,5 +1,8 @@
 package dev.sebastiano.bravissima.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -8,7 +11,10 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 // Accent silhouette token selected in UX Studio: MaterialShapes.Cookie12Sided
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -26,10 +32,31 @@ fun BravissimaTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    SystemBarsAppearanceEffect(darkTheme)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = AppTypography,
         motionScheme = MotionScheme.expressive(),
         content = content,
     )
+}
+
+/** Keeps status/navigation bar icons readable against the active light or dark surface. */
+@Composable
+private fun SystemBarsAppearanceEffect(darkTheme: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    val activity = view.context.findActivity() ?: return
+    SideEffect {
+        WindowCompat.getInsetsController(activity.window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

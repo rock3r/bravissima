@@ -67,6 +67,7 @@ import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.screens.DeviceScreen
 import dev.sebastiano.bravissima.ui.screens.OnboardingScreen
@@ -196,6 +197,8 @@ private fun MainShell(vm: BravissimaViewModel) {
     val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
         ?: stored?.displayName
         ?: "Soundbar"
+
+    StateChangeAnnouncer(state)
 
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
