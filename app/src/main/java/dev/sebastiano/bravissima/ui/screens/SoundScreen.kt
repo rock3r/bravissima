@@ -1,0 +1,177 @@
+package dev.sebastiano.bravissima.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.sebastiano.bravissima.protocol.model.LinkPhase
+import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
+import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
+import dev.sebastiano.bravissima.ui.components.FeatureSlider
+import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
+
+@Composable
+fun SoundScreen(
+    state: SoundbarState,
+    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
+    onSetLevel: (SoundbarFeature, Int) -> Unit,
+    onSetChoice: (SoundbarFeature, String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val connected = state.link == LinkPhase.CONNECTED
+    val enabled = connected && state.powerOn != false
+
+    val sliders = listOf(
+        SoundbarFeature.BASS,
+        SoundbarFeature.REAR_VOLUME,
+        SoundbarFeature.VOICE_ZOOM_LEVEL,
+        SoundbarFeature.AV_SYNC,
+    ).filter { state.supports(it) }
+    val choices = listOf(
+        SoundbarFeature.IMAX_ENHANCED,
+        SoundbarFeature.DRC,
+        SoundbarFeature.DUAL_MONO,
+    ).filter { state.supports(it) }
+    val toggles = listOf(
+        SoundbarFeature.SOUND_FIELD,
+        SoundbarFeature.SPATIAL_360,
+        SoundbarFeature.VIRTUALIZER,
+        SoundbarFeature.NIGHT_MODE,
+        SoundbarFeature.VOICE_ENHANCER,
+        SoundbarFeature.VOICE_ZOOM,
+        SoundbarFeature.AUTO_VOLUME,
+    ).filter { state.supports(it) }
+
+    Scaffold(
+        containerColor = cs.surface,
+        topBar = { TopAppBar(title = { Text("Sound") }) },
+    ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            if (maxWidth >= 720.dp) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (toggles.isNotEmpty()) {
+                            GroupCard("Sound processing") {
+                                toggles.forEach { feature ->
+                                    FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
+                                }
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (sliders.isNotEmpty()) {
+                            GroupCard("Levels") {
+                                sliders.forEach { feature ->
+                                    FeatureSlider(
+                                        feature = feature,
+                                        state = state,
+                                        enabled = enabled,
+                                        unit = if (feature == SoundbarFeature.AV_SYNC) " ms" else "",
+                                        onSet = { onSetLevel(feature, it) },
+                                    )
+                                }
+                            }
+                        }
+                        if (choices.isNotEmpty()) {
+                            GroupCard("Modes") {
+                                choices.forEach { feature ->
+                                    FeatureChoiceRow(feature, state, enabled) { onSetChoice(feature, it) }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (toggles.isNotEmpty()) {
+                        GroupCard("Sound processing") {
+                            toggles.forEach { feature ->
+                                FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
+                            }
+                        }
+                    }
+                    if (sliders.isNotEmpty()) {
+                        GroupCard("Levels") {
+                            sliders.forEach { feature ->
+                                FeatureSlider(
+                                    feature = feature,
+                                    state = state,
+                                    enabled = enabled,
+                                    unit = if (feature == SoundbarFeature.AV_SYNC) " ms" else "",
+                                    onSet = { onSetLevel(feature, it) },
+                                )
+                            }
+                        }
+                    }
+                    if (choices.isNotEmpty()) {
+                        GroupCard("Modes") {
+                            choices.forEach { feature ->
+                                FeatureChoiceRow(feature, state, enabled) { onSetChoice(feature, it) }
+                            }
+                        }
+                    }
+                    if (toggles.isEmpty() && sliders.isEmpty() && choices.isEmpty()) {
+                        Text(
+                            "Sound settings are not available right now. Check the connection to the soundbar.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GroupCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            if (title.isNotBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                )
+            }
+            content()
+        }
+    }
+}

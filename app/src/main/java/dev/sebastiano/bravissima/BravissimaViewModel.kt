@@ -1,0 +1,106 @@
+package dev.sebastiano.bravissima
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.sebastiano.bravissima.data.StoredDevice
+import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
+import dev.sebastiano.bravissima.protocol.model.FeatureValue
+import dev.sebastiano.bravissima.protocol.model.LinkPhase
+import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
+import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+
+class BravissimaViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as BravissimaApplication).container
+    private val repository = container.repository
+
+    val state: StateFlow<SoundbarState> = repository.state
+    val storedDevice: StateFlow<StoredDevice?> = repository.stored
+    val loaded: StateFlow<Boolean> = repository.loaded
+    val noticeAccepted: StateFlow<Boolean> = repository.noticeAccepted
+    val discovered: StateFlow<List<DiscoveredSoundbar>> = container.discovery.found
+    val discoveryActive: StateFlow<Boolean> = container.discovery.active
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val stored = repository.stored.filterNotNull().firstOrNull()
+            if (stored != null) {
+                _busy.value = true
+                try {
+                    repository.connectStored()
+                } finally {
+                    _busy.value = false
+                }
+            }
+        }
+    }
+
+    fun startDiscovery() = container.discovery.start()
+
+    fun stopDiscovery() = container.discovery.stop()
+
+    fun acceptNotice() {
+        viewModelScope.launch { repository.acceptNotice() }
+    }
+
+    fun connect(host: String, discovered: DiscoveredSoundbar?) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                repository.connectAndSave(host, discovered)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun retry() {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                if (repository.state.value.link == LinkPhase.DISCONNECTED) {
+                    repository.connectStored()
+                } else {
+                    repository.refreshAll()
+                }
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun dismissError() = repository.dismissError()
+
+    fun forgetDevice() {
+        viewModelScope.launch { repository.forgetDevice() }
+    }
+
+    fun toggle(feature: SoundbarFeature) {
+        viewModelScope.launch { repository.toggle(feature) }
+    }
+
+    fun setToggle(feature: SoundbarFeature, on: Boolean) {
+        viewModelScope.launch { repository.set(feature, FeatureValue.Toggle(on)) }
+    }
+
+    fun setLevel(feature: SoundbarFeature, level: Int) {
+        viewModelScope.launch { repository.set(feature, FeatureValue.Level(level)) }
+    }
+
+    fun setChoice(feature: SoundbarFeature, value: String) {
+        viewModelScope.launch { repository.set(feature, FeatureValue.Choice(value)) }
+    }
+
+    fun renameDevice(name: String) {
+        viewModelScope.launch { repository.rename(name) }
+    }
+}
