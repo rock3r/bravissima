@@ -52,6 +52,7 @@ import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
+import dev.sebastiano.bravissima.ui.components.dismissOnEscape
 
 private data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
 
@@ -86,6 +87,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     pending?.let { request ->
         AlertDialog(
             onDismissRequest = { pending = null },
+            modifier = Modifier.dismissOnEscape { pending = null },
             title = { Text("Turn on External Control?") },
             text = {
                 Text(

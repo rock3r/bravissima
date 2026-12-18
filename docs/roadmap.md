@@ -13,7 +13,7 @@ gRPC transport later if the user wants it.
 - [x] Write protocol specs, device/app research, scoping matrix, architecture, UX brief.
 - [x] Clean-room policy + external analysis store + `.gitignore`.
 
-## M1 — Protocol core (`:protocol`)
+## M1 — Protocol core (`:protocol`) — done
 
 - Gradle project scaffold (`settings.gradle.kts`, `libs.versions.toml`, `:protocol`, `:app`),
   Kotlin 2.4, AGP 9.x, Gradle 9.x, minSdk 36 / target 37, Compose + Material 3 Expressive.
@@ -29,7 +29,7 @@ gRPC transport later if the user wants it.
 - **Exit:** `:protocol:test` green with fixtures; live smoke test against the Bar 9
   (read features, toggle night mode, notifications observed from a second connection).
 
-## M2 — App foundation + design system
+## M2 — App foundation + design system — done
 
 - `PRODUCT.md` validated by `design-android-ui` (`android-ux product check`).
 - Run **Android UX Studio** with the user (Material 3 Expressive path) → `DESIGN.md` +
@@ -43,7 +43,7 @@ gRPC transport later if the user wants it.
 - **Exit:** debug build installs on the reference Android phone; navigable adaptive shell; Studio
   theme applied; `adaptive detect --tier 3` clean; unit tests pass.
 
-## M3 — Onboarding + Remote UI
+## M3 — Onboarding + Remote UI — core done
 
 - Discovery: NsdManager `_sonysmarthome._tcp`, manual IP entry, identity validation, store
   device, rediscovery offer.
@@ -58,7 +58,7 @@ gRPC transport later if the user wants it.
 - **Exit:** full accountless flow on the Bar 9 across VLANs; reconnection/rollback verified;
   Compose previews + UI tests; adaptive reference sizes checked.
 
-## M4 — Quick surfaces
+## M4 — Quick surfaces — implemented, needs device verification
 
 - Quick Settings: main popup tile (`QuickControlsActivity`), toggle tiles (night mode,
   sound field, voice enhancer, power); pending-intent/Android 14+ compliance; optimistic
@@ -69,7 +69,7 @@ gRPC transport later if the user wants it.
 - **Exit:** toggle power/volume/night mode from QS/widget with app cold; state reflected
   back within widget refresh; tests for tile/widget action logic.
 
-## M5 — Polish, accessibility, motion & adaptive audits
+## M5 — Polish, accessibility, motion & adaptive audits — in progress
 
 - Original illustration set (hero, onboarding, connecting, standby, empty, error, sound
   modes) in Compose vector/Canvas + Lottie with resting frames and pause controls.

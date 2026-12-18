@@ -33,6 +33,7 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.protocol.model.textOrNull
 import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.InfoRow
+import dev.sebastiano.bravissima.ui.components.dismissOnEscape
 
 @Composable
 fun DeviceScreen(
@@ -46,6 +47,7 @@ fun DeviceScreen(
     if (confirmForget) {
         AlertDialog(
             onDismissRequest = { confirmForget = false },
+            modifier = Modifier.dismissOnEscape { confirmForget = false },
             title = { Text("Forget this soundbar?") },
             text = {
                 Text(

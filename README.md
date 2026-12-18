@@ -6,9 +6,11 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **research + scoping**. The wire protocols are understood and verified against
-> the real device; the Android app has not been built yet. See
-> [`docs/scoping.md`](docs/scoping.md) and [`docs/roadmap.md`](docs/roadmap.md).
+> Status: **alpha implementation**. The protocol core (`:protocol`, 43 tests + live Bar 9
+> smoke test) and the accountless Android app (onboarding, Remote/Sound/Settings/Device,
+> Quick Settings tiles + popup, Glance widget) are implemented and verified end-to-end
+> against the BRAVIA Theatre Bar 9. Motion/adaptive device verification and polish are in
+> progress. See [`docs/scoping.md`](docs/scoping.md) and [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Why this exists
 
