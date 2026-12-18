@@ -96,8 +96,9 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
   theme toggle, auto-discovery preference, volume-key stepping, mDNS unique-id IP healing,
   Bluetooth-mode IA split + pairing hint, scroll-tail audit and forget-revocation fallback
   landed; release APK signed locally and signature-verified. Remaining non-code gate:
-  moderated real-user sessions on physical hardware; hover/trackpad/multi-window device
-  tests remain honestly unverified in `.android-ux/adaptive.json`.
+  moderated real-user sessions on physical hardware; adaptive.json records 10 pass / 2 n/a
+  and 5 honestly unverified device tests (Multi-Resume, trackpad click, stylus handwriting
+  IME, text-field shortcuts, hover states).
 
 ## M6 — Phase 2: research / optional (only if the user opts in)
 
