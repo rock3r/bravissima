@@ -16,8 +16,8 @@ gRPC transport later if the user wants it.
 ## M1 — Protocol core (`:protocol`)
 
 - Gradle project scaffold (`settings.gradle.kts`, `libs.versions.toml`, `:protocol`, `:app`),
-  Kotlin 2.4, AGP 9.x, Gradle 9.x (versions from local environment/templates without
-  copying another project's code).
+  Kotlin 2.4, AGP 9.x, Gradle 9.x, minSdk 36 / target 37, Compose + Material 3 Expressive.
+  Multi-device repository shape with one enabled device profile (HT-A9000).
 - `:protocol` pure Kotlin/JVM:
   - JSON stream splitter (concatenated objects, partial reads, size caps) + tests.
   - Feature catalogue: kinds, vocabularies, notifies/poll flags; TcpJsonTransport; HTTP
@@ -83,7 +83,7 @@ gRPC transport later if the user wants it.
 - **Exit:** adaptive Tier 3 static clean and device tests run; motion detection clean;
   no unredacted identifiers in diagnostics; release build signed locally (user-owned key).
 
-## M6 — Research / optional (only if the user opts in)
+## M6 — Phase 2: research / optional (only if the user opts in)
 
 - **Optional gRPC transport** with user-supplied Sony Seeds session keys (import JSON or
   opt-in OAuth): now-playing/transport + extended settings; Keystore storage, backup

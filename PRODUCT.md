@@ -2,13 +2,12 @@
 
 ## Platform & Form Factors
 Android, Jetpack Compose. Phone first; foldables and tablets supported (adaptive layouts,
-unlocked orientation). Android 8.0 (API 26) minimum, target API 37. (inferred from the
-official app's minimum and the reference device.)
+unlocked orientation). **minSdk 36 (Android 16)**, target API 37. Package
+`dev.sebastiano.bravissima`.
 
 ## Users
-The primary user is a household owner of a Sony BRAVIA Theatre soundbar (first target: BRAVIA
-Theatre Bar 9) whose phone lives on a different VLAN from the soundbar and who wants fast,
-everyday control without signing in to Sony. (inferred)
+The owner of a Sony BRAVIA Theatre Bar 9 whose phone lives on a different VLAN from the
+soundbar and who wants fast, everyday control without signing in to Sony.
 
 ## Product Purpose
 Replace Sony | BRAVIA Connect for discovering, configuring and controlling the soundbar with
@@ -30,8 +29,10 @@ many times a day; occasional deep settings; interruptions and standby. No intern
   after a one-time explainer), HTTP 54545 management reads, mDNS discovery with manual/stored
   IP fallback.
 - Features that exist only on the Sony Seeds-authenticated gRPC plane are unavailable without
-  a Sony account; the app hides unsupported controls rather than faking them. Optional
-  gRPC/keys support is an open decision.
+  a Sony account in v1; the app hides unsupported controls rather than faking them. **gRPC
+  transport (optional, user-supplied seeds keys) is phase 2.**
+- Architected for multiple devices; **only the HT-A9000 / BRAVIA Theatre Bar 9 is supported
+  for now**.
 - BLE is not a control path on the Bar 9 (no Tandem service); BLE-only models are out of v1
   scope unless requested.
 - Sound Field Optimization (microphone calibration) is a research item, not v1.
@@ -60,7 +61,7 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 ## Accessibility & Inclusion
 Targets at least 48 dp; TalkBack labels and state announcements; font-scale tolerance; contrast
 from the design system; reduced-motion resting states; no color-only state; keyboard/D-pad
-focus order; not hover-only. (inferred from the android-ux-skills standards.)
+focus order; not hover-only (per the android-ux-skills standards).
 
 ## Explicit Non-Goals
 Sony TV/Google TV remote features; cloud sync/accounts; ads or analytics; copying Sony assets

@@ -31,3 +31,6 @@ device-fixtures/private/
 
 # OS
 .DS_Store
+
+# Android UX Studio local state
+.android-ux/

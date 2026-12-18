@@ -197,24 +197,25 @@ The docs and roadmap assume **A** with a clean seam for **B** later.
   SSID/device name by default; secrets (if optional gRPC keys ever exist) in Keystore,
   excluded from backup.
 
+## Decisions (2026-12-18)
+
+1. **Accountless-first + gRPC in phase 2** — v1 ships everything TCP 33336 / HTTP 54545
+   expose; gRPC-only features are phase 2 behind optional user-supplied Seeds keys.
+2. **Name/package** — Bravissima, `dev.sebastiano.bravissima`.
+3. **Scope** — architected for multiple devices, but only the HT-A9000 / BRAVIA Theatre
+   Bar 9 is supported for now. No BLE-only models in v1.
+4. **Min Android** — minSdk 36 (Android 16), target 37. No legacy-device compromises.
+5. **Design** — Material 3 Expressive, adaptive, purposeful smooth motion, original
+   illustrations, using `rock3r/android-ux-skills`.
+
 ## Open questions for the user
 
-1. **gRPC-only features** (now-playing, transport, DTS Dialog Control, SW phase, center
-   speaker sync, test tones, speaker connection settings, DSEE, 360SSM height, sound
-   optimization): accept the accountless gap (Option A), add optional imported Seeds keys
-   (Option B), or something else?
-2. **App identity**: keep the name **Bravissima**, package
-   `dev.sebastiano.bravissima` (matches your other apps)? Any brand/file naming you want?
-3. **Scope**: soundbar only for the Bar 9, or should v1 already cover multiple devices /
-   other BRAVIA models (including BLE-only models like HT-B600)?
-4. **External Control**: OK for the app to auto-enable it on first connect (with a one-time
-   explainer), or should it prompt first? (It is currently ON on your bar from our probe.)
-5. **Quick surfaces**: which Quick Settings tiles do you want (one "soundbar" popup tile +
-   individual toggle tiles)? Which widget sizes?
-6. **Sound Field Optimization calibration (phone-mic measurement)**: is this must-have?
-   It is the biggest research/feasibility risk and tied to proprietary Sony assets.
-7. **Min Android / form factors**: minSdk 26, phone + foldable + tablet adaptive, landscape
-   unlocked — confirm.
-8. **Android UX Studio**: when we get to visuals, do you want to run the Studio flow
-   (browser previews) or should I draft `PRODUCT.md` and ask the Studio questions in chat?
-9. **Firmware updates**: display only (v1) or investigate the HTTP/gRPC triggers too?
+1. **External Control**: OK for the app to auto-enable it on first connect (with a one-time
+   explainer), or prompt first? (Currently ON on the bar from our probe.)
+2. **Quick surfaces**: which Quick Settings tiles (one "soundbar" popup tile + individual
+   toggles: night mode, sound field, voice enhancer, power)? Which widget sizes (2×2, 4×1)?
+3. **Sound Field Optimization calibration**: must-have for phase 2, or skip for now?
+4. **Firmware updates**: display current version only (proposed), or investigate update
+   triggers later?
+5. **Design sources**: any palette/font/Figma to seed Android UX Studio, or start clean
+   with Material 3 Expressive + dynamic color?

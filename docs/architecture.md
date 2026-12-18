@@ -1,7 +1,11 @@
 # Architecture
 
 Native Android app, Kotlin + Jetpack Compose, Material 3 Expressive, adaptive from day one.
-`minSdk 26`, `targetSdk 37`. No Sony account, no cloud, no telemetry.
+`minSdk 36` (Android 16), `targetSdk 37`. No Sony account, no cloud, no telemetry.
+
+Multi-device by architecture: `DeviceRepository` is per `deviceId` (unique ID/model), with
+capability cache keyed by model + firmware + capability ID; v1 enables only the HT-A9000 /
+BRAVIA Theatre Bar 9 device profile. Other models, BLE-only devices and gRPC are phase 2+.
 
 ## Modules
 
