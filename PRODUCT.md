@@ -25,9 +25,9 @@ Phone on VLAN A, soundbar on VLAN B (routed privately); home; one-handed quick a
 many times a day; occasional deep settings; interruptions and standby. No internet dependency.
 
 ## Capabilities and Constraints
-- Accountless local control via TCP 33336 (requires External Control; the app can enable it
-  after a one-time explainer), HTTP 54545 management reads, mDNS discovery with manual/stored
-  IP fallback.
+- Accountless local control via TCP 33336 (requires External Control; the app auto-enables it
+  on first connect with a one-time explainer), HTTP 54545 management reads, mDNS discovery
+  with manual/stored IP fallback.
 - Features that exist only on the Sony Seeds-authenticated gRPC plane are unavailable without
   a Sony account in v1; the app hides unsupported controls rather than faking them. **gRPC
   transport (optional, user-supplied seeds keys) is phase 2.**
@@ -35,7 +35,10 @@ many times a day; occasional deep settings; interruptions and standby. No intern
   for now**.
 - BLE is not a control path on the Bar 9 (no Tandem service); BLE-only models are out of v1
   scope unless requested.
-- Sound Field Optimization (microphone calibration) is a research item, not v1.
+- Sound Field Optimization (microphone calibration) is deferred to phase 2.
+- Quick surfaces: one "Soundbar" popup tile (power, volume, mute, input, night mode, sound
+  field) plus toggle tiles (night mode, sound field, voice enhancer, power); widgets 2×2
+  compact and 4×1 wide.
 - No firmware flashing in v1; show versions/diagnostics only.
 
 ## Brand Commitments

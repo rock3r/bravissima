@@ -207,15 +207,16 @@ The docs and roadmap assume **A** with a clean seam for **B** later.
 4. **Min Android** — minSdk 36 (Android 16), target 37. No legacy-device compromises.
 5. **Design** — Material 3 Expressive, adaptive, purposeful smooth motion, original
    illustrations, using `rock3r/android-ux-skills`.
+6. **External Control** — the app auto-enables it on first connect with a one-time
+   explainer (approved).
+7. **Quick surfaces** — one "Soundbar" popup tile (power, volume, mute, input, night mode,
+   sound field) + toggle tiles (Night mode, Sound field, Voice enhancer, Power); widgets
+   2×2 compact and 4×1 wide (approved).
+8. **Sound Field Optimization** (phone-mic calibration) — deferred to phase 2.
 
 ## Open questions for the user
 
-1. **External Control**: OK for the app to auto-enable it on first connect (with a one-time
-   explainer), or prompt first? (Currently ON on the bar from our probe.)
-2. **Quick surfaces**: which Quick Settings tiles (one "soundbar" popup tile + individual
-   toggles: night mode, sound field, voice enhancer, power)? Which widget sizes (2×2, 4×1)?
-3. **Sound Field Optimization calibration**: must-have for phase 2, or skip for now?
-4. **Firmware updates**: display current version only (proposed), or investigate update
+1. **Firmware updates**: display current version only (proposed), or investigate update
    triggers later?
-5. **Design sources**: any palette/font/Figma to seed Android UX Studio, or start clean
+2. **Design sources**: any palette/font/Figma to seed Android UX Studio, or start clean
    with Material 3 Expressive + dynamic color?
