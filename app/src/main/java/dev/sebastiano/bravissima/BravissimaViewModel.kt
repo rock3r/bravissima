@@ -26,8 +26,12 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     val storedDevice: StateFlow<StoredDevice?> = repository.stored
     val loaded: StateFlow<Boolean> = repository.loaded
     val noticeAccepted: StateFlow<Boolean> = repository.noticeAccepted
+    val addressNotice: StateFlow<String?> = repository.addressNotice
+    val forgetNotice: StateFlow<String?> = repository.forgetNotice
     val discovered: StateFlow<List<DiscoveredSoundbar>> = container.discovery.found
     val discoveryActive: StateFlow<Boolean> = container.discovery.active
+    val dynamicColor = container.deviceStore.dynamicColor
+    val autoDiscovery = container.deviceStore.autoDiscovery
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -63,6 +67,18 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     fun acceptNotice() {
         viewModelScope.launch { repository.acceptNotice() }
     }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { container.deviceStore.setDynamicColor(enabled) }
+    }
+
+    fun setAutoDiscovery(enabled: Boolean) {
+        viewModelScope.launch { container.deviceStore.setAutoDiscovery(enabled) }
+    }
+
+    fun dismissAddressNotice() = repository.dismissAddressNotice()
+
+    fun dismissForgetNotice() = repository.dismissForgetNotice()
 
     fun connect(host: String, discovered: DiscoveredSoundbar?) {
         viewModelScope.launch {

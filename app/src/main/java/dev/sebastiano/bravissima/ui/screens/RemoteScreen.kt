@@ -62,6 +62,7 @@ fun RemoteScreen(
 
     val statusLine = buildString {
         when {
+            state.link == LinkPhase.CONNECTING -> append("Connecting…")
             !connected -> append("Offline")
             powerOn == true -> {
                 append("On")
@@ -392,7 +393,11 @@ private fun VolumeCard(
                 )
             } else {
                 Text(
-                    "Volume is not available while the soundbar is offline.",
+                    if (state.link == LinkPhase.CONNECTING) {
+                        "Connecting to the soundbar…"
+                    } else {
+                        "Volume is not available while the soundbar is offline."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )

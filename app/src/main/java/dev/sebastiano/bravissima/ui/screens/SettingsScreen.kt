@@ -1,5 +1,11 @@
 package dev.sebastiano.bravissima.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,18 +15,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,7 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
@@ -48,6 +60,8 @@ import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.InfoRow
+import dev.sebastiano.bravissima.ui.motion.AppMotion
+import dev.sebastiano.bravissima.widget.SoundbarWidgetReceiver
 
 private data class SettingsGroup(
     val id: String,
@@ -74,7 +88,6 @@ private val settingsGroups = listOf(
         icon = Icons.Rounded.Bluetooth,
         features = listOf(
             SoundbarFeature.BT_CONNECTION_QUALITY,
-            SoundbarFeature.BT_MODE,
         ),
     ),
     SettingsGroup(
@@ -90,22 +103,15 @@ private val settingsGroups = listOf(
             SoundbarFeature.FIRMWARE,
         ),
     ),
-    SettingsGroup(
-        id = "network",
-        title = "Network",
-        icon = Icons.Rounded.Wifi,
-        features = listOf(
-            SoundbarFeature.NETWORK_MODE,
-            SoundbarFeature.NETWORK_DHCP,
-            SoundbarFeature.IP_ADDRESS,
-            SoundbarFeature.MAC_ADDRESS,
-        ),
-    ),
 )
 
 @Composable
 fun SettingsScreen(
     state: SoundbarState,
+    dynamicColor: Boolean,
+    autoDiscovery: Boolean,
+    onSetDynamicColor: (Boolean) -> Unit,
+    onSetAutoDiscovery: (Boolean) -> Unit,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
@@ -114,7 +120,9 @@ fun SettingsScreen(
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
     val enabled = connected && state.powerOn != false
-    var selectedGroupId by rememberSaveable { mutableStateOf(settingsGroups.first().id) }
+    var selectedGroupId by rememberSaveable { mutableStateOf("app") }
+    val detailEnterSpec = AppMotion.defaultEffects<Float>()
+    val detailExitSpec = AppMotion.fastEffects<Float>()
 
     Scaffold(
         containerColor = cs.surface,
@@ -127,41 +135,58 @@ fun SettingsScreen(
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = cs.surfaceContainerLow,
-                        modifier = Modifier.width(220.dp),
+                        modifier = Modifier.widthIn(min = 200.dp, max = 280.dp),
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GroupNavButton(
+                                title = "App",
+                                icon = Icons.Rounded.Palette,
+                                selected = selectedGroupId == "app",
+                                onClick = { selectedGroupId = "app" },
+                            )
                             settingsGroups.forEach { group ->
-                                val selected = group.id == selectedGroupId
-                                FilledTonalButton(
+                                GroupNavButton(
+                                    title = group.title,
+                                    icon = group.icon,
+                                    selected = group.id == selectedGroupId,
                                     onClick = { selectedGroupId = group.id },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = if (selected) cs.secondaryContainer else cs.surfaceContainerLow,
-                                        contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    Icon(group.icon, contentDescription = null)
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(group.title)
-                                }
+                                )
                             }
                         }
                     }
-                    val group = settingsGroups.first { it.id == selectedGroupId }
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())
                             .padding(bottom = 24.dp),
                     ) {
-                        GroupCard(group.title) {
-                            GroupDetail(
-                                group = group,
-                                state = state,
-                                enabled = enabled,
-                                onSetToggle = onSetToggle,
-                                onSetLevel = onSetLevel,
-                                onSetChoice = onSetChoice,
-                                onRename = onRename,
-                            )
+                        AnimatedContent(
+                            targetState = selectedGroupId,
+                            transitionSpec = {
+                                fadeIn(animationSpec = detailEnterSpec) togetherWith
+                                    fadeOut(animationSpec = detailExitSpec)
+                            },
+                            label = "settings-detail-pane",
+                        ) { groupId ->
+                            if (groupId == "app") {
+                                AppPreferencesCard(
+                                    dynamicColor = dynamicColor,
+                                    autoDiscovery = autoDiscovery,
+                                    onSetDynamicColor = onSetDynamicColor,
+                                    onSetAutoDiscovery = onSetAutoDiscovery,
+                                )
+                            } else {
+                                val group = settingsGroups.first { it.id == groupId }
+                                GroupCard(group.title) {
+                                    GroupDetail(
+                                        group = group,
+                                        state = state,
+                                        enabled = enabled,
+                                        onSetToggle = onSetToggle,
+                                        onSetLevel = onSetLevel,
+                                        onSetChoice = onSetChoice,
+                                        onRename = onRename,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -171,6 +196,12 @@ fun SettingsScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    AppPreferencesCard(
+                        dynamicColor = dynamicColor,
+                        autoDiscovery = autoDiscovery,
+                        onSetDynamicColor = onSetDynamicColor,
+                        onSetAutoDiscovery = onSetAutoDiscovery,
+                    )
                     settingsGroups.forEach { group ->
                         if (group.features.any { state.supports(it) }) {
                             GroupCard(group.title) {
@@ -246,6 +277,106 @@ private fun GroupDetail(
                 null -> Unit
             }
         }
+        if (group.id == "bluetooth") {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "To pair a new phone or tablet, put the soundbar in pairing mode with its Bluetooth / PAIRING button. " +
+                    "Remote pairing over TCP 33336 isn't exposed by this soundbar.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupNavButton(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (selected) cs.secondaryContainer else cs.surfaceContainerLow,
+            contentColor = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant,
+        ),
+    ) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(10.dp))
+        Text(title)
+    }
+}
+
+@Composable
+private fun AppPreferencesCard(
+    dynamicColor: Boolean,
+    autoDiscovery: Boolean,
+    onSetDynamicColor: (Boolean) -> Unit,
+    onSetAutoDiscovery: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val widgetManager = AppWidgetManager.getInstance(context)
+    GroupCard("Bravissima") {
+        PreferenceToggleRow(
+            title = "Match wallpaper colors",
+            hint = "On uses Android dynamic color. Off uses Bravissima's Apricot Glaze palette.",
+            checked = dynamicColor,
+            onToggle = onSetDynamicColor,
+        )
+        PreferenceToggleRow(
+            title = "Search nearby soundbars automatically",
+            hint = "Off skips local multicast on first launch; you can still search, enter an IP or scan a subnet.",
+            checked = autoDiscovery,
+            onToggle = onSetAutoDiscovery,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Hardware volume keys step the soundbar volume by ±1 while Bravissima is open. Saving a device never changes your soundbar's other settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (widgetManager.isRequestPinAppWidgetSupported) {
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = {
+                    widgetManager.requestPinAppWidget(
+                        ComponentName(context, SoundbarWidgetReceiver::class.java),
+                        null,
+                        null,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text("Add home-screen widget")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreferenceToggleRow(
+    title: String,
+    hint: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onToggle)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

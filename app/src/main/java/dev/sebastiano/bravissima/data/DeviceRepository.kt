@@ -28,6 +28,8 @@ class DeviceRepository(
     private val scope: CoroutineScope,
     private val store: DeviceStore,
     val controller: SoundbarController,
+    private val healLookup: suspend (StoredDevice) -> DiscoveredSoundbar? = { null },
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     val state: StateFlow<SoundbarState> = controller.state
 
@@ -40,7 +42,14 @@ class DeviceRepository(
     private val _noticeAccepted = MutableStateFlow(false)
     val noticeAccepted: StateFlow<Boolean> = _noticeAccepted.asStateFlow()
 
+    private val _addressNotice = MutableStateFlow<String?>(null)
+    val addressNotice: StateFlow<String?> = _addressNotice.asStateFlow()
+
+    private val _forgetNotice = MutableStateFlow<String?>(null)
+    val forgetNotice: StateFlow<String?> = _forgetNotice.asStateFlow()
+
     private var manualDisconnect = false
+    private var lastHealAttemptAt = 0L
 
     init {
         scope.launch { store.device.collect { _stored.value = it; _loaded.value = true } }
@@ -58,7 +67,7 @@ class DeviceRepository(
                 attempt += 1
                 delay(delayMs)
                 if (!manualDisconnect && _stored.value?.host == device.host && controller.state.value.link == LinkPhase.DISCONNECTED) {
-                    controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
+                    connectStored(allowHeal = true)
                 }
             }
         }
@@ -86,16 +95,44 @@ class DeviceRepository(
         return ok
     }
 
-    suspend fun connectStored() {
+    suspend fun connectStored(allowHeal: Boolean = true) {
         val device = _stored.value ?: store.device.firstOrNull() ?: return
         manualDisconnect = false
-        controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
+        var ok = controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
+        if (!ok && allowHeal && !manualDisconnect && !device.uniqueId.isNullOrBlank() &&
+            nowMillis() - lastHealAttemptAt >= HEAL_COOLDOWN_MS
+        ) {
+            lastHealAttemptAt = nowMillis()
+            val healed = runCatching { healLookup(device) }.getOrNull()
+            val newHost = healed?.address?.takeIf { it.isNotBlank() }
+            if (newHost != null && newHost != device.host) {
+                val updated = device.copy(
+                    host = newHost,
+                    modelName = healed.identifiedModelName ?: healed.modelName.ifBlank { device.modelName },
+                    displayName = healed.friendlyName?.takeIf { it.isNotBlank() } ?: device.displayName,
+                )
+                ok = controller.connect(DeviceEndpoint(newHost), enableExternalControl = true)
+                if (ok) {
+                    store.saveDevice(updated)
+                    _stored.value = updated
+                    _addressNotice.value = "Soundbar address updated to $newHost after its IP changed on your network."
+                }
+            }
+        }
         val snapshot = controller.state.value
         if (snapshot.link == LinkPhase.CONNECTED) {
             snapshot.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.let { name ->
                 if (name != _stored.value?.displayName) store.updateDisplayName(name)
             }
         }
+    }
+
+    fun dismissAddressNotice() {
+        _addressNotice.value = null
+    }
+
+    fun dismissForgetNotice() {
+        _forgetNotice.value = null
     }
 
     suspend fun acceptNotice() = store.setNoticeAccepted(true)
@@ -124,13 +161,28 @@ class DeviceRepository(
     suspend fun forgetDevice() {
         manualDisconnect = true
         // Best-effort: stop accepting unauthenticated LAN control before dropping the session.
-        if (controller.state.value.externalControlOn == true) {
-            runCatching { controller.set(SoundbarFeature.EXTERNAL_CONTROL, FeatureValue.Toggle(false)) }
+        val wasOn = controller.state.value.externalControlOn == true
+        var turnedOff = !wasOn
+        if (wasOn) {
+            turnedOff = runCatching {
+                controller.set(SoundbarFeature.EXTERNAL_CONTROL, FeatureValue.Toggle(false))
+            }.getOrDefault(false)
         }
         controller.disconnect()
         store.clearDevice()
         _stored.value = null
+        _forgetNotice.value = if (wasOn && !turnedOff) {
+            "Bravissima could not turn External Control off remotely. The soundbar may still accept " +
+                "unauthenticated LAN control on TCP 33336 — turn External Control off in the soundbar's " +
+                "own settings (Setup → Advanced Settings → External Control) or from your TV menu."
+        } else {
+            null
+        }
     }
 
     fun dismissError() = controller.clearError()
+
+    private companion object {
+        const val HEAL_COOLDOWN_MS = 30_000L
+    }
 }

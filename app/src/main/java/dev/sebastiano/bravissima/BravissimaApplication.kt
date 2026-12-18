@@ -9,6 +9,8 @@ import dev.sebastiano.bravissima.protocol.SoundbarController
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.transport.TcpSoundbarTransport
 import androidx.glance.appwidget.updateAll
+import dev.sebastiano.bravissima.quick.QuickSurfaceProjector
+import dev.sebastiano.bravissima.quick.SurfaceCache
 import dev.sebastiano.bravissima.widget.SoundbarWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,27 +37,34 @@ class AppContainer(context: Context) {
         scope = appScope,
         transportFactory = { endpoint -> TcpSoundbarTransport(endpoint, appScope) },
     )
-    val repository = DeviceRepository(appScope, deviceStore, controller)
     val discovery = DiscoveryManager(context.applicationContext)
+    val surfaceCache = SurfaceCache(context.applicationContext)
+    val repository = DeviceRepository(
+        scope = appScope,
+        store = deviceStore,
+        controller = controller,
+        healLookup = { device -> device.uniqueId?.let { discovery.findMatching(it) } },
+    )
     private val appContext = context.applicationContext
 
     init {
-        // Keep home-screen widgets in sync with the repository cache (only relevant state fields).
+        // Keep the warm cache and home-screen widgets in sync with relevant state fields only.
         appScope.launch {
-            repository.state.map { state ->
-                listOf(
-                    state.link,
-                    state.powerOn,
-                    state.level(SoundbarFeature.VOLUME),
-                    state.toggle(SoundbarFeature.MUTE),
-                    state.choice(SoundbarFeature.INPUT),
-                    state.toggle(SoundbarFeature.NIGHT_MODE),
-                    state.toggle(SoundbarFeature.SOUND_FIELD),
-                    state.text(SoundbarFeature.DEVICE_NAME),
-                )
-            }.distinctUntilChanged().collect {
-                runCatching { SoundbarWidget().updateAll(appContext) }
-            }
+            repository.state
+                .map { state -> QuickSurfaceProjector.fromState(state, surfaceCache.read()) }
+                .distinctUntilChanged { a, b ->
+                    a.link == b.link && a.available == b.available && a.powerOn == b.powerOn &&
+                        a.volume == b.volume && a.muted == b.muted && a.nightMode == b.nightMode &&
+                        a.soundField == b.soundField && a.voiceEnhancer == b.voiceEnhancer &&
+                        a.input == b.input && a.name == b.name &&
+                        a.supportsNightMode == b.supportsNightMode &&
+                        a.supportsSoundField == b.supportsSoundField &&
+                        a.supportsVoiceEnhancer == b.supportsVoiceEnhancer
+                }
+                .collect { snapshot ->
+                    if (snapshot.available || snapshot.live) surfaceCache.write(snapshot)
+                    runCatching { SoundbarWidget().updateAll(appContext) }
+                }
         }
     }
 }

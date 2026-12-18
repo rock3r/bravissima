@@ -1,53 +1,67 @@
-# MOTION.md — Bravissima
+# Motion language — Bravissima
 
-- **Design system:** Material 3 Expressive (`MaterialTheme.motionScheme`, `MotionScheme.expressive()`).
-- **Token access:** call sites use `AppMotion` (`ui/motion/AppMotion.kt`), which resolves every
-  spec from `MaterialTheme.motionScheme`; no raw tween/spring literals at call sites.
-- **Reduced motion:** all animated surfaces have a legible resting state; the hero waves
-  settle to a static level when animation scale is zero.
+## Design system
+Material 3 Expressive (`MotionScheme.expressive()`): fast effects for frequent controls and
+feedback, default effects for larger changes, spatial motion only where it clarifies state.
 
-Entries are tagged `DECIDED` (human-ratified), `OBSERVED` (consistent in code, not yet
-ratified), or `OPEN` (needs a product/design decision). Do not treat `OBSERVED` as ratified.
+## Fallback
+Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMotion`; never
+hard-code tween/spring literals at call sites.
 
-## Motion entries
+## Specs
 
-### Hero sound-field waves (volume / mute / power state)
-- **Intent** — Immediate input feedback and state clarity: the sound waves breathe with
-  live volume, flatten in mute/standby, and never bounce or distract on repeated taps.
-- **Binding** — `AppMotion.defaultEffects<Float>()` in `SoundbarHero` (`animateFloatAsState`).
-- **Status** — `OBSERVED`
-- **Reduced motion** — target level is applied immediately; bar/indicator state still
-  communicates on/off/mute.
+### Hero sound-field waves
+- **Intent** — Respond immediately to volume/mute/power; flatten in standby, never bounce on repeated taps.
+- **Binding** — `AppMotion.defaultEffects` in `SoundbarHero`
+- **Tag** — `OBSERVED`
 
-### Connection / error status banner
-- **Intent** — State-change clarity when the link connects, drops, reconnects, or reports an
-  error; quick fade, no spatial motion at the top of the shell.
-- **Binding** — `AppMotion.fastEffects<Float>()` with `fadeIn`/`fadeOut` in `LinkStatusBanner`.
-- **Status** — `OBSERVED`
+### Connection and error status banner
+- **Intent** — Calm state-change clarity when the link connects, drops or errors; fade only, no slide at the top of the shell.
+- **Binding** — `AppMotion.fastEffects` in `LinkStatusBanner`
+- **Tag** — `OBSERVED`
 
-### Slider values (volume, levels)
-- **Intent** — Direct manipulation while dragging; value snaps/commits on release through the
-  controller's optimistic write path. No decorative motion on the track.
-- **Binding** — Material 3 `Slider` defaults + local drag state; commit on
-  `onValueChangeFinished`. Gesture velocity/handoff tracked as `OPEN` for custom thumb work.
-- **Status** — `OBSERVED`
-- **Reduced motion** — system animation scale shortens Material ripple/state layers; value
-  updates remain immediate.
+### Stepped sliders and switches
+- **Intent** — Direct manipulation and optimistic state layers for tens-of-times-daily controls; no decorative motion on tracks.
+- **Binding** — Material 3 component state layers plus `AppMotion.fastEffects`
+- **Tag** — `OBSERVED`
 
-### Switches, chips, buttons (quick toggles, input chips, power/mute)
-- **Intent** — Frequent controls (tens/day): Material 3 state-layer and fast scheme only;
-  optimistic local state confirms on ACK/notify and rolls back on refusal.
-- **Binding** — Material 3 expressive component defaults + `MaterialTheme.motionScheme`.
-- **Status** — `OBSERVED`
+### Top-level destination change (Navigation 3)
+- **Intent** — Unordered peer destinations cross-fade calmly without spatial travel.
+- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `NavDisplay`
+- **Tag** — `OBSERVED`
 
-## OPEN
+### Settings list-detail pane change
+- **Intent** — Switching categories on wide screens is an in-place sibling change: gentle fade, no bounce.
+- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `SettingsScreen`
+- **Tag** — `OBSERVED`
 
-- **Screen transitions (Navigation 3)** — currently `NavDisplay` defaults; decide whether to
-  use `fadeIn/fadeOut` with `defaultEffectsSpec` for top-level destinations and shared-axis
-  for list-detail (requires human decision; status `OPEN`).
-- **Quick Controls popup enter/exit** — window currently has no custom animation; decide
-  between spatial expand from the tile or a quick fade (`OPEN`).
-- **Onboarding illustration** — static hero today; adding a one-time wave/entrance animation
-  is `OPEN` (rare/first-run allows expressive motion, must land on a legible resting frame).
-- **Settings list-detail pane transition** — static panes today; decide spatial motion when
-  switching categories on wide screens (`OPEN`).
+### Quick Controls sheet
+- **Intent** — Everyday sheet follows swipe and scrim gestures; Close/Escape hide before the activity finishes.
+- **Binding** — M3 `ModalBottomSheet` + `sheetState.hide()` in `QuickControlsSheet`
+- **Tag** — `OBSERVED`
+
+### Onboarding hero entrance
+- **Intent** — Rare first-run moment gets one expressive settle onto a legible resting hero.
+- **Binding** — `AppMotion.defaultEffects` + `AppMotion.defaultSpatial` in `HeroPane`
+- **Tag** — `OBSERVED`
+
+## Exceptions
+- `SoundbarHero` — animated waves snap to the resting level when `MotionDurationScale` is zero.
+- `SoundFieldOrb` — deliberately static artwork; no loop, safe under Remove Animations.
+
+## Frequency map
+- **Never animate** — hero wave loops, high-frequency switches, checkbox/chip selection feedback.
+- **Standard** — status banner, settings pane, destination cross-fade, sheet show/hide.
+- **Delight allowed** — onboarding hero entrance only.
+
+## Gestures and haptics
+Sheet drag uses Material 3 defaults; volume slider commits on `onValueChangeFinished`;
+no custom haptics in v1.
+
+## Reduced motion
+All animated surfaces have a legible resting state; system animation scale zero snaps
+transitions and art; no in-app motion toggle.
+
+## Not in this codebase
+- Animated wave visualizers or decorative loops on frequent controls.
+- Raw `tween(...)` / `spring(...)` literals at call sites.

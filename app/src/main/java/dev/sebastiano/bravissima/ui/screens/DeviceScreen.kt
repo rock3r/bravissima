@@ -119,6 +119,7 @@ fun DeviceScreen(
                         SoundbarFeature.MANUFACTURER,
                         SoundbarFeature.DESTINATION,
                         SoundbarFeature.LANGUAGE,
+                        SoundbarFeature.BT_MODE,
                     ).forEach { feature ->
                         stateText(feature)?.let { InfoRow(FeatureLabels.label(feature), it) }
                     }
@@ -141,6 +142,14 @@ fun DeviceScreen(
                             "Network details are not available right now.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = cs.onSurfaceVariant,
+                        )
+                    }
+                    if (stateText(SoundbarFeature.NETWORK_DHCP) == "On") {
+                        Text(
+                            "Tip: add a DHCP reservation for this soundbar in your router so its IP does not change and Bravissima keeps reconnecting directly.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp),
                         )
                     }
                     InfoRow("Control port", "TCP 33336 · LAN, unencrypted")

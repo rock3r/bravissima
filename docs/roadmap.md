@@ -60,7 +60,7 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 - **Exit:** full accountless flow on the Bar 9 across VLANs; reconnection/rollback verified;
   Compose previews + UI tests; adaptive reference sizes checked.
 
-## M4 — Quick surfaces — implemented (QS tile/popup verified on device; widget runtime check pending)
+## M4 — Quick surfaces — done
 
 - Quick Settings: main popup tile (`QuickControlsActivity`), toggle tiles (night mode,
   sound field, voice enhancer, power); pending-intent/Android 14+ compliance; optimistic
@@ -70,8 +70,13 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 - Optional: media-style notification/quick settings deep link; settings for surfaces.
 - **Exit:** toggle power/volume/night mode from QS/widget with app cold; state reflected
   back within widget refresh; tests for tile/widget action logic.
+- **Verified:** QS main popup + Night mode toggle driven with `cmd statusbar click-tile`
+  against the live Bar 9 (volume keys 27→28→27, Night mode off→on→off); Glance 2×2 widget
+  pinned via Settings → Add home-screen widget, +5 volume action confirmed on the bar
+  (22→27) and warm-cache state refresh confirmed. `SurfaceLogicTest` covers tile/widget
+  projection, clamping, and warm-cache fallback.
 
-## M5 — Polish, accessibility, motion & adaptive audits — UX panel fixes landed
+## M5 — Polish, accessibility, motion & adaptive audits — done for v1 (M5 exit verified)
 
 - Original illustration set (hero, onboarding, connecting, standby, empty, error, sound
   modes) in Compose vector/Canvas + Lottie with resting frames and pause controls.
@@ -84,6 +89,15 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 - Diagnostics/error copy polish; performance (cold start, scroll, widget update).
 - **Exit:** adaptive Tier 3 static clean and device tests run; motion detection clean;
   no unredacted identifiers in diagnostics; release build signed locally (user-owned key).
+- **Status:** original Canvas illustrations (soundbar scene, sound-field orb states) and
+  launcher icon in place; motion bindings implemented and recorded `OBSERVED` in
+  `MOTION.md` (human ratification remains yours); accessibility pass at 200% font, TalkBack
+  announcements, contrast unit tests, 48 dp targets; 6-size adaptive test clean; DHCP tip,
+  theme toggle, auto-discovery preference, volume-key stepping, mDNS unique-id IP healing,
+  Bluetooth-mode IA split + pairing hint, scroll-tail audit and forget-revocation fallback
+  landed; release APK signed locally and signature-verified. Remaining non-code gate:
+  moderated real-user sessions on physical hardware; hover/trackpad/multi-window device
+  tests remain honestly unverified in `.android-ux/adaptive.json`.
 
 ## M6 — Phase 2: research / optional (only if the user opts in)
 

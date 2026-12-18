@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Original Bravissima mark: sound-field orb, soundbar pill and waves. -->
+    <path android:fillColor="#FFCFBB" android:pathData="M54,31a23,23 0,1 0,0 46a23,23 0,1 0,0 -46z" />
+    <path android:fillColor="#FFF6F3" android:fillAlpha="0.55" android:pathData="M38,47c7,-9 25,-9 32,0l-3,3c-6,-7 -20,-7 -26,0z" />
+    <path android:fillColor="#3E1100" android:pathData="M34,54c0,-3 2.4,-5 5.4,-5h29.2c3,0 5.4,2 5.4,5s-2.4,5 -5.4,5h-29.2c-3,0 -5.4,-2 -5.4,-5z" />
+    <path android:fillColor="#FFCFBB" android:pathData="M44,63h20c1.5,0 2.7,1.1 2.7,2.5s-1.2,2.5 -2.7,2.5h-20c-1.5,0 -2.7,-1.1 -2.7,-2.5s1.2,-2.5 2.7,-2.5z" />
+    <path android:fillColor="#FFF6F3" android:pathData="M47,56h1.8v1.8h-1.8zM51,56h1.8v1.8h-1.8zM55,56h1.8v1.8h-1.8zM59,56h1.8v1.8h-1.8z" />
+    <path android:fillColor="#FFCFBB" android:fillAlpha="0.85" android:pathData="M30,44c10,-15 38,-15 48,0l-3,2c-8,-12 -34,-12 -42,0z" />
+</vector>

@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +30,8 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
+import dev.sebastiano.bravissima.ui.components.OrbStyle
+import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 
 @Composable
 fun SoundScreen(
@@ -70,7 +75,17 @@ fun SoundScreen(
 
     Scaffold(
         containerColor = cs.surface,
-        topBar = { TopAppBar(title = { Text("Sound") }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SoundFieldOrb(OrbStyle.SOUND_FIELD, Modifier.size(36.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Sound")
+                    }
+                },
+            )
+        },
     ) { padding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(padding),

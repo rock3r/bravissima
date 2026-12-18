@@ -83,6 +83,11 @@ interface SoundbarTransport {
   while connected/foreground; pause in background; widget reads cached state.
 - **Capability gating:** features are shown only if the probe answered (value or explicit
   refusal cached per model/fw); unsupported controls are hidden, not greyed, per app design.
+- **Single-publish probe + warm reconnect:** `connect` keeps previous features while
+  `CONNECTING` on the same host and publishes the full probe result in one `SoundbarState`
+  update (merging newer notifications), so screens/widgets never flash a half-populated
+  “Connected” UI. If a saved IP times out, the repository runs a bounded mDNS lookup for the
+  same unique device id, and only on a match updates the stored host with a visible notice.
 
 ### Threading
 
@@ -94,11 +99,12 @@ interface SoundbarTransport {
 
 ### Quick Settings
 
-- **Main popup tile (`SoundbarTileService`)**: tapping opens `QuickControlsActivity` (dialog/
-  translucent theme, Compose) via `startActivityAndCollapse(PendingIntent)` (API 34+ requires
-  the PendingIntent form; legacy path for older APIs). The popup shows power, volume slider,
-  mute, input selector, night mode, sound field — compact, thumb-reachable, Material 3
-  Expressive shapes.
+- **Main popup tile (`SoundbarTileService`)**: tapping opens `QuickControlsActivity`
+  (translucent Compose activity hosting an M3 `ModalBottomSheet`) via
+  `startActivityAndCollapse(PendingIntent)` (API 34+ requires the PendingIntent form). The
+  sheet shows power, mute, stepped volume, 2×2 input selector, Night mode, Sound field,
+  360 SSM and Voice Enhancer; it keeps focus for hardware volume keys (±1 soundbar step)
+  and dismisses on swipe, scrim, Back, Close, or Escape with sheet hide motion.
 - **Individual toggle tiles** (opt-in, added by the user from the QS edit screen):
   Night mode, Sound field, Voice enhancer, Power. Each uses `TileService` with optimistic
   state from cache, `requestTileUpdate` on state changes, and a short coroutine with timeout
@@ -111,11 +117,16 @@ interface SoundbarTransport {
 
 ### Glance widgets (Jetpack Glance)
 
-- Sizes: compact 2×2 (power, mute, volume ±, input) and wide 4×1 (power, volume, mute, input,
-  night mode). Adaptive content via `SizeMode.Responsive`.
-- Material You dynamic colors + dark theme; ripple/state feedback; 48 dp touch targets.
-- Widget state comes from the cached `DeviceState` in DataStore; actions run in Glance
-  `ActionCallback`s with a short connection budget, update cache, then `updateAll`.
+- Sizes: compact 2×2 (status/name, power, volume ±5 steppers, big volume readout) and wide
+  4×1 (volume, power, mute, Night mode when supported). Adaptive content via
+  `SizeMode.Responsive`.
+- Material You dynamic colors + dark theme; 48 dp touch targets; icon chips use vector
+  drawables with content descriptions.
+- Warm state comes from `SurfaceCache` (SharedPreferences) projected through
+  `QuickSurfaceProjector`; while a session is warm/live the projection is live, while a
+  cold process shows last-known values with an honest “Last seen” status (never a false
+  “Connecting…” flash). Actions run in Glance `ActionCallback`s that connect if needed,
+  reconcile bounds, write through the repository, update cache and `updateAll`.
 - No periodic background polling in v1; optional WorkManager refresh (≥ 15 min) only if
   requested later. Clicking the widget body opens the app.
 

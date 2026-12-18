@@ -51,8 +51,10 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 - Protocol specifications and device fixtures: `docs/protocol/`.
 - App and device research: `docs/research/`.
 - Clean-room analysis artifacts outside the repo: `local analysis/`.
-- Does not exist yet: app icon/illustration set, visual design tokens (`DESIGN.md`),
-  `MOTION.md`, product copy, any screenshots or user testimonials.
+- Implemented: original app icon and Canvas illustration set (soundbar hero, search/empty/
+  error/sound-field orbs), visual tokens (`DESIGN.md`, `Color.kt`), `MOTION.md`, product
+  copy, synthetic UXR panel record (`docs/ux/panel-2026-12-18.md`). Still absent by design:
+  real-user testimonials/sessions (moderated hardware sessions remain a pre-launch gate).
 
 ## Product Principles
 1. Accountless and local-first; nothing leaves the LAN.

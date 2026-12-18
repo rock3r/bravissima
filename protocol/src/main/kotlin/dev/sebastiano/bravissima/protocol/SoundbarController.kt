@@ -63,9 +63,12 @@ class SoundbarController(
         enableExternalControl: Boolean = true,
     ): Boolean = lifecycleMutex.withLock {
         closeInternal()
+        val previous = _state.value
         _state.value = SoundbarState(
             link = LinkPhase.CONNECTING,
             host = endpoint.host,
+            // Warm reconnect: keep last-known values visible (disabled) while resyncing.
+            features = if (previous.host == endpoint.host) previous.features else emptyMap(),
             updatedAtMillis = clock(),
         )
         val t = transportFactory(endpoint)
@@ -84,19 +87,10 @@ class SoundbarController(
         transport = t
         closingIntentionally = false
         eventsJob = scope.launch(start = CoroutineStart.UNDISPATCHED) { t.events.collect { handleEvent(it) } }
-        _state.update {
-            it.copy(
-                link = LinkPhase.CONNECTED,
-                connectedAtMillis = clock(),
-                lastError = null,
-                updatedAtMillis = clock(),
-            )
-        }
         try {
             val externalOk = bootstrapExternalControl(t, enableExternalControl)
             if (externalOk) {
                 probeFeatures(t)
-                if (_state.value.link == LinkPhase.CONNECTED) startPolling(t)
             } else {
                 _state.update {
                     it.copy(
@@ -108,9 +102,23 @@ class SoundbarController(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (_state.value.link == LinkPhase.CONNECTED) {
-                _state.update { it.copy(lastError = friendlyMessage(e), updatedAtMillis = clock()) }
+            _state.update { it.copy(lastError = friendlyMessage(e), updatedAtMillis = clock()) }
+        }
+        // Publish CONNECTED only after bootstrap + full probe so screens/widgets never
+        // flash a half-populated ("Connected" with missing controls) state.
+        _state.update { st ->
+            if (st.link == LinkPhase.CONNECTING) {
+                st.copy(
+                    link = LinkPhase.CONNECTED,
+                    connectedAtMillis = clock(),
+                    updatedAtMillis = clock(),
+                )
+            } else {
+                st
             }
+        }
+        if (_state.value.link == LinkPhase.CONNECTED && _state.value.lastError == null) {
+            startPolling(t)
         }
         _state.value.link == LinkPhase.CONNECTED && _state.value.lastError == null
     }
@@ -137,19 +145,39 @@ class SoundbarController(
     }
 
     private suspend fun probeFeatures(t: SoundbarTransport) {
-        for (feature in SoundbarFeature.probeOrder) {
-            if (feature == SoundbarFeature.EXTERNAL_CONTROL) continue
-            if (_state.value.link != LinkPhase.CONNECTED) break
-            try {
-                putSnapshot(feature, t.get(feature.wireKey))
-            } catch (e: SoundbarTimeoutException) {
-                // Leave UNKNOWN; a single slow feature must not abort the whole sync.
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (_state.value.link != LinkPhase.CONNECTED) break
-                _state.update { it.copy(lastError = friendlyMessage(e), updatedAtMillis = clock()) }
-                break
+        val probed = LinkedHashMap<SoundbarFeature, FeatureSnapshot>()
+        try {
+            for (feature in SoundbarFeature.probeOrder) {
+                if (feature == SoundbarFeature.EXTERNAL_CONTROL) continue
+                if (_state.value.link == LinkPhase.DISCONNECTED) break
+                try {
+                    val raw = t.get(feature.wireKey)
+                    probed[feature] = snapshotFromRaw(feature, raw, clock())
+                } catch (e: SoundbarTimeoutException) {
+                    // Leave UNKNOWN; a single slow feature must not abort the whole sync.
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (_state.value.link == LinkPhase.DISCONNECTED) break
+                    _state.update { it.copy(lastError = friendlyMessage(e), updatedAtMillis = clock()) }
+                    break
+                }
+            }
+        } finally {
+            if (probed.isNotEmpty()) {
+                val now = clock()
+                _state.update { st ->
+                    // Publish one complete capability snapshot so screens never flash a
+                    // half-probed UI; keep newer notification values that arrived meanwhile.
+                    val merged = LinkedHashMap(probed)
+                    st.features.forEach { (feature, existing) ->
+                        val fromProbe = merged[feature]
+                        if (fromProbe == null || existing.updatedAtMillis >= fromProbe.updatedAtMillis) {
+                            merged[feature] = existing
+                        }
+                    }
+                    st.copy(features = merged, updatedAtMillis = now)
+                }
             }
         }
     }

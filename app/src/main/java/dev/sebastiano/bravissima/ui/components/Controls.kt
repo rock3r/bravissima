@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
@@ -245,8 +246,13 @@ fun FeatureChoiceRow(
     val spec = feature.spec as? ValueSpec.Choice ?: return
     val current = snapshot.value?.choiceOrNull
     val cs = MaterialTheme.colorScheme
-    // null lets FlowRow wrap naturally (4 short chips fit one row at normal font; large font wraps).
-    val perRow = maxPerRow ?: spec.selectable.size.coerceAtLeast(1)
+    // At large fonts, 4+ option pickers reflow to a balanced 2×2 grid instead of orphaning one chip.
+    val fontScale = LocalDensity.current.fontScale
+    val perRow = maxPerRow ?: if (fontScale >= 1.5f && spec.selectable.size >= 4) {
+        2
+    } else {
+        spec.selectable.size.coerceAtLeast(1)
+    }
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Text(
             text = FeatureLabels.label(feature),
@@ -315,6 +321,25 @@ fun InfoRow(
     value: String,
     modifier: Modifier = Modifier,
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    if (fontScale >= 1.5f) {
+        // Large fonts: stack label/value so long values are never squeezed or truncated.
+        Column(
+            modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        return
+    }
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

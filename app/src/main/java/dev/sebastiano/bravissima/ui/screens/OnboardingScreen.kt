@@ -1,5 +1,8 @@
 package dev.sebastiano.bravissima.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,8 +60,13 @@ import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
+import dev.sebastiano.bravissima.ui.DiscoveryHit
+import dev.sebastiano.bravissima.ui.DiscoveryMerger
+import dev.sebastiano.bravissima.ui.components.OrbStyle
+import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.dismissOnEscape
+import dev.sebastiano.bravissima.ui.motion.AppMotion
 
 private data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
 
@@ -73,15 +81,22 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val scanRunning by vm.scanRunning.collectAsStateWithLifecycle()
     val scanResults by vm.scanResults.collectAsStateWithLifecycle()
     val scanError by vm.scanError.collectAsStateWithLifecycle()
+    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
+    val forgetNotice by vm.forgetNotice.collectAsStateWithLifecycle()
+    val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
 
     var manualIp by rememberSaveable { mutableStateOf("") }
+    var userRequestedSearch by rememberSaveable { mutableStateOf(false) }
     var subnetPrefix by rememberSaveable { mutableStateOf("192.0.2") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
     // mDNS multicast does not cross VLANs: stop the multicast search after a short window
-    // and let the user enter an IP or scan the other /24 subnet.
-    LaunchedEffect(searchTick) {
+    // and let the user enter an IP or scan the other /24 subnet. Users who prefer no
+    // automatic multicast probe can leave discovery off until they tap Search.
+    val searchAllowed = autoDiscovery || userRequestedSearch
+    LaunchedEffect(searchTick, searchAllowed) {
+        if (!searchAllowed) return@LaunchedEffect
         vm.startDiscovery()
         delay(8_000)
         vm.stopDiscovery()
@@ -91,11 +106,10 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     }
 
     val connecting = busy || state.link == LinkPhase.CONNECTING
-    val uniqueDiscovered = discovered.distinctBy { it.address ?: it.instanceName }
-    val extraScanResults = scanResults.filter { found -> uniqueDiscovered.none { it.address == found.host } }
+    val hits = DiscoveryMerger.merge(discovered, scanResults)
 
-    LaunchedEffect(uniqueDiscovered.isNotEmpty()) {
-        if (uniqueDiscovered.isNotEmpty()) vm.stopDiscovery()
+    LaunchedEffect(hits.isNotEmpty()) {
+        if (hits.isNotEmpty()) vm.stopDiscovery()
     }
 
     fun startConnect(host: String, device: DiscoveredSoundbar?) {
@@ -151,23 +165,26 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 ) {
                     DiscoveryPane(
-                        discovered = uniqueDiscovered,
+                        hits = hits,
+                        searchEnabled = searchAllowed,
                         scanning = scanning,
                         connecting = connecting,
                         error = state.lastError,
+                        forgetNotice = forgetNotice,
+                        addressNotice = addressNotice,
+                        onDismissNotice = vm::dismissForgetNotice,
+                        onDismissAddressNotice = vm::dismissAddressNotice,
                         manualIp = manualIp,
                         onManualIpChange = { manualIp = it },
-                        onPick = { device -> startConnect(device.address.orEmpty(), device) },
+                        onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
                         onManualConnect = { startConnect(manualIp.trim(), null) },
-                        onRetrySearch = { searchTick += 1 },
+                        onRetrySearch = { userRequestedSearch = true; searchTick += 1 },
                         onDismissError = vm::dismissError,
                         subnetPrefix = subnetPrefix,
                         onSubnetPrefixChange = { subnetPrefix = it },
                         scanRunning = scanRunning,
-                        scanResults = extraScanResults,
                         scanError = scanError,
                         onScanSubnet = { vm.scanSubnet(subnetPrefix) },
-                        onPickScanned = { host -> startConnect(host, null) },
                     )
                 }
             }
@@ -179,23 +196,26 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
             ) {
                 HeroPane()
                 DiscoveryPane(
-                    discovered = uniqueDiscovered,
+                    hits = hits,
+                    searchEnabled = searchAllowed,
                     scanning = scanning,
                     connecting = connecting,
                     error = state.lastError,
+                    forgetNotice = forgetNotice,
+                    addressNotice = addressNotice,
+                    onDismissNotice = vm::dismissForgetNotice,
+                    onDismissAddressNotice = vm::dismissAddressNotice,
                     manualIp = manualIp,
                     onManualIpChange = { manualIp = it },
-                    onPick = { device -> startConnect(device.address.orEmpty(), device) },
+                    onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
                     onManualConnect = { startConnect(manualIp.trim(), null) },
-                    onRetrySearch = { searchTick += 1 },
+                    onRetrySearch = { userRequestedSearch = true; searchTick += 1 },
                     onDismissError = vm::dismissError,
                     subnetPrefix = subnetPrefix,
                     onSubnetPrefixChange = { subnetPrefix = it },
                     scanRunning = scanRunning,
-                    scanResults = extraScanResults,
                     scanError = scanError,
                     onScanSubnet = { vm.scanSubnet(subnetPrefix) },
-                    onPickScanned = { host -> startConnect(host, null) },
                 )
             }
         }
@@ -238,13 +258,21 @@ private fun HeroPane(modifier: Modifier = Modifier) {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            SoundbarHero(
-                powerOn = true,
-                volume = 58,
-                muted = false,
-                soundField = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            var entered by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { entered = true }
+            AnimatedVisibility(
+                visible = entered,
+                enter = fadeIn(animationSpec = AppMotion.defaultEffects()) +
+                    scaleIn(initialScale = 0.96f, animationSpec = AppMotion.defaultSpatial()),
+            ) {
+                SoundbarHero(
+                    powerOn = true,
+                    volume = 58,
+                    muted = false,
+                    soundField = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(
                 text = "Bravissima",
                 style = MaterialTheme.typography.displaySmall,
@@ -263,33 +291,92 @@ private fun HeroPane(modifier: Modifier = Modifier) {
 
 @Composable
 private fun DiscoveryPane(
-    discovered: List<DiscoveredSoundbar>,
+    hits: List<DiscoveryHit>,
+    searchEnabled: Boolean,
     scanning: Boolean,
     connecting: Boolean,
     error: String?,
+    forgetNotice: String?,
+    addressNotice: String?,
+    onDismissNotice: () -> Unit,
+    onDismissAddressNotice: () -> Unit,
     manualIp: String,
     onManualIpChange: (String) -> Unit,
-    onPick: (DiscoveredSoundbar) -> Unit,
+    onPick: (DiscoveryHit) -> Unit,
     onManualConnect: () -> Unit,
     onRetrySearch: () -> Unit,
     onDismissError: () -> Unit,
     subnetPrefix: String,
     onSubnetPrefixChange: (String) -> Unit,
     scanRunning: Boolean,
-    scanResults: List<ScannedSoundbar>,
     scanError: String?,
     onScanSubnet: () -> Unit,
-    onPickScanned: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (forgetNotice != null) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cs.errorContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("External Control may still be on", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
+                    Spacer(Modifier.height(4.dp))
+                    Text(forgetNotice, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer)
+                    TextButton(onClick = onDismissNotice) { Text("Dismiss", color = cs.onErrorContainer) }
+                }
+            }
+        }
+        if (addressNotice != null) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cs.secondaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(addressNotice, style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer)
+                    TextButton(onClick = onDismissAddressNotice) { Text("Dismiss", color = cs.onSecondaryContainer) }
+                }
+            }
+        }
         Text("Find your soundbar", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
         Text(
-            "Searching your Wi-Fi network for the soundbar. On another network or VLAN? Use the options below.",
+            if (searchEnabled) {
+                "Searching your Wi-Fi network for the soundbar. On another network or VLAN? Use the options below."
+            } else {
+                "Automatic nearby search is off. Enter the soundbar's IP address, scan its network, or tap Search nearby."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
         )
-        if (scanning && discovered.isEmpty()) {
+        if (!searchEnabled && hits.isEmpty() && !scanning) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = cs.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    SoundFieldOrb(OrbStyle.SEARCHING, Modifier.height(84.dp).fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Nearby search is off",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = cs.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "No local multicast is sent unless you ask. You can still connect with an IP address or scan below.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = onRetrySearch) { Text("Search nearby soundbars") }
+                }
+            }
+        }
+        if (searchEnabled && scanning && hits.isEmpty()) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             Text(
@@ -298,10 +385,10 @@ private fun DiscoveryPane(
                 color = cs.onSurfaceVariant,
             )
         }
-        discovered.forEach { device ->
-            val supported = device.isSupportedModel
+        hits.forEach { hit ->
+            val supported = hit.supported
             Surface(
-                onClick = { if (supported) onPick(device) },
+                onClick = { if (supported) onPick(hit) },
                 enabled = supported,
                 shape = RoundedCornerShape(22.dp),
                 color = if (supported) cs.secondaryContainer else cs.surfaceContainerHigh,
@@ -319,14 +406,14 @@ private fun DiscoveryPane(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = device.displayName,
+                            text = if (supported) "BRAVIA Theatre Bar 9" else hit.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             color = if (supported) cs.onSecondaryContainer else cs.onSurfaceVariant,
                         )
                         val subtitle = buildList {
-                            device.identifiedModelName?.let(::add)
-                            device.firmware?.let { add("Firmware $it") }
-                            device.address?.let { add(it) }
+                            (hit.identifiedModel ?: hit.modelName).takeIf { it.isNotBlank() }?.let(::add)
+                            hit.firmware?.let { add("Firmware $it") }
+                            hit.address.takeIf { it.isNotBlank() }?.let(::add)
                         }.joinToString(" · ")
                         if (subtitle.isNotBlank()) {
                             Text(
@@ -349,14 +436,14 @@ private fun DiscoveryPane(
                 }
             }
         }
-        if (discovered.isEmpty() && !scanning) {
+        if (searchEnabled && hits.isEmpty() && !scanning) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = cs.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.WifiFind, contentDescription = null, tint = cs.onSurfaceVariant)
+                    SoundFieldOrb(OrbStyle.EMPTY, Modifier.height(88.dp).fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "No soundbar found on this network",
@@ -366,7 +453,7 @@ private fun DiscoveryPane(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "If the soundbar is on another network or VLAN, enter its IP address or scan that subnet below.",
+                        "If the soundbar is on another network or VLAN, enter its IP address or scan that network below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -392,10 +479,14 @@ private fun DiscoveryPane(
                 color = cs.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("Couldn't connect", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
-                    Text(error, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer)
-                    TextButton(onClick = onDismissError) { Text("Dismiss") }
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SoundFieldOrb(OrbStyle.ERROR, Modifier.size(52.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Couldn't connect", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
+                        Text(error, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer)
+                        TextButton(onClick = onDismissError) { Text("Dismiss", color = cs.onErrorContainer) }
+                    }
                 }
             }
         }
@@ -460,36 +551,6 @@ private fun DiscoveryPane(
         }
         if (!scanError.isNullOrBlank()) {
             Text(scanError, style = MaterialTheme.typography.bodySmall, color = cs.error)
-        }
-        scanResults.forEach { found ->
-            Surface(
-                onClick = { if (found.supported) onPickScanned(found.host) },
-                enabled = found.supported,
-                shape = RoundedCornerShape(20.dp),
-                color = if (found.supported) cs.secondaryContainer else cs.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Speaker, contentDescription = null)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = if (found.supported) "BRAVIA Theatre Bar 9" else found.modelName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = cs.onSurface,
-                        )
-                        Text(
-                            text = if (found.supported) "${found.modelName} · ${found.host}" else "${found.modelName} · not supported yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                    if (found.supported) Icon(Icons.Rounded.ChevronRight, contentDescription = null)
-                }
-            }
         }
     }
 }

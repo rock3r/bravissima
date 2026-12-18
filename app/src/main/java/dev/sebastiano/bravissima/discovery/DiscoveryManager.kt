@@ -12,7 +12,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * mDNS discovery for `_sonysmarthome._tcp` via Android's NsdManager. Resolves TXT records
@@ -84,6 +87,26 @@ class DiscoveryManager(context: Context) {
             Log.w(TAG, "Unable to start mDNS discovery", e)
             listener = null
             stopInternal()
+        }
+    }
+
+    /**
+     * Looks up a previously seen device by its stable mDNS unique id after its saved address
+     * stops answering (DHCP drift). Only used for an already-saved device and only resolves
+     * a record with the exact same unique id; stops its own discovery run when done.
+     */
+    suspend fun findMatching(uniqueId: String, timeoutMs: Long = 5_000L): DiscoveredSoundbar? {
+        if (uniqueId.isBlank()) return null
+        val alreadyRunning = listener != null
+        if (!alreadyRunning) start() else _found.value = emptyList()
+        try {
+            return withTimeoutOrNull(timeoutMs) {
+                _found.filter { list ->
+                    list.any { it.uniqueId.equals(uniqueId, ignoreCase = true) && !it.address.isNullOrBlank() }
+                }.firstOrNull()?.firstOrNull { it.uniqueId.equals(uniqueId, ignoreCase = true) }
+            }
+        } finally {
+            if (!alreadyRunning) stop()
         }
     }
 

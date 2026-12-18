@@ -1,3 +1,5 @@
+import java.io.File
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -18,9 +20,27 @@ android {
         versionName = "0.1.0"
     }
 
+    val releaseProps = Properties().apply {
+        val path = System.getenv("BRAVISSIMA_KEYSTORE_PROPERTIES")
+            ?: "${System.getProperty("user.home")}/.bravissima-release/keystore.properties"
+        val file = File(path)
+        if (file.isFile) file.inputStream().use { load(it) }
+    }
+    val hasReleaseKey = releaseProps.getProperty("storeFile") != null
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = File(releaseProps.getProperty("storeFile"))
+                storePassword = releaseProps.getProperty("storePassword")
+                keyAlias = releaseProps.getProperty("keyAlias")
+                keyPassword = releaseProps.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -10,10 +10,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import kotlin.math.min
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.theme.HardwareIllustrationTokens
 import kotlin.coroutines.coroutineContext
@@ -136,6 +139,88 @@ fun SoundbarHero(
             val y = h * 0.30f
             drawLine(colors.waveIdle, Offset(w * 0.48f, y - h * 0.035f), Offset(w * 0.52f, y + h * 0.035f), strokeWidth = w * 0.012f)
             drawLine(colors.waveIdle, Offset(w * 0.52f, y - h * 0.035f), Offset(w * 0.48f, y + h * 0.035f), strokeWidth = w * 0.012f)
+        }
+    }
+}
+
+
+/** Restrained original orb used for search, empty, error and sound-field states. */
+enum class OrbStyle { SEARCHING, EMPTY, ERROR, SOUND_FIELD, CONNECTING }
+
+/**
+ * Original abstract sound-field orb drawn in Compose (no Sony assets). Static, legible at
+ * rest and safe with Remove Animations; the surrounding surface owns any entrance motion.
+ */
+@Composable
+fun SoundFieldOrb(
+    style: OrbStyle,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val hw = HardwareIllustrationTokens.colors()
+    Canvas(modifier) {
+        val radius = min(size.width, size.height) * 0.34f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val accent = when (style) {
+            OrbStyle.ERROR -> cs.error
+            else -> cs.tertiary
+        }
+        drawCircle(color = hw.backdrop, radius = radius, center = center)
+        drawCircle(
+            color = accent.copy(alpha = 0.16f),
+            radius = radius * 0.78f,
+            center = center,
+        )
+        when (style) {
+            OrbStyle.SEARCHING, OrbStyle.EMPTY, OrbStyle.CONNECTING -> {
+                for (i in 1..3) {
+                    val r = radius * (0.62f + i * 0.17f)
+                    drawArc(
+                        color = accent.copy(alpha = if (style == OrbStyle.EMPTY) 0.45f - i * 0.1f else 0.55f - i * 0.13f),
+                        startAngle = 205f + i * 8f,
+                        sweepAngle = 130f - i * 12f,
+                        useCenter = false,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = Size(r * 2f, r * 2f),
+                        style = Stroke(width = radius * 0.085f),
+                    )
+                }
+                drawRoundRect(
+                    color = cs.onSurface.copy(alpha = 0.72f),
+                    topLeft = Offset(center.x - radius * 0.42f, center.y - radius * 0.12f),
+                    size = Size(radius * 0.84f, radius * 0.24f),
+                    cornerRadius = CornerRadius(radius * 0.12f),
+                )
+            }
+            OrbStyle.SOUND_FIELD -> {
+                for (i in 1..4) {
+                    val r = radius * (0.42f + i * 0.15f)
+                    drawArc(
+                        color = accent.copy(alpha = 0.72f - i * 0.13f),
+                        startAngle = 194f + i * 4f,
+                        sweepAngle = 152f - i * 8f,
+                        useCenter = false,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = Size(r * 2f, r * 2f),
+                        style = Stroke(width = radius * 0.075f),
+                    )
+                }
+                drawRoundRect(
+                    color = cs.onSurface.copy(alpha = 0.78f),
+                    topLeft = Offset(center.x - radius * 0.46f, center.y + radius * 0.22f),
+                    size = Size(radius * 0.92f, radius * 0.22f),
+                    cornerRadius = CornerRadius(radius * 0.11f),
+                )
+            }
+            OrbStyle.ERROR -> {
+                drawCircle(color = accent.copy(alpha = 0.82f), radius = radius * 0.14f, center = Offset(center.x, center.y + radius * 0.34f))
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(center.x - radius * 0.09f, center.y - radius * 0.42f),
+                    size = Size(radius * 0.18f, radius * 0.54f),
+                    cornerRadius = CornerRadius(radius * 0.09f),
+                )
+            }
         }
     }
 }

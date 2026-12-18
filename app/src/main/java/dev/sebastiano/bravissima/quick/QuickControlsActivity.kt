@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,12 +33,23 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.sebastiano.bravissima.BravissimaApplication
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -44,12 +58,23 @@ import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.theme.BravissimaTheme
+import kotlinx.coroutines.launch
 
 /** Quick Settings popup opened from the Soundbar tile; uses a swipeable M3 bottom sheet. */
 class QuickControlsActivity : ComponentActivity() {
+    private val vm: BravissimaViewModel by viewModels()
+    private var onEscape: (() -> Unit)? = null
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_UP) {
-            finish()
+        val step = VolumeKeyStepper.stepForKeyEvent(event, vm.state.value)
+        if (step != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                vm.setLevel(SoundbarFeature.VOLUME, step)
+            }
+            return true
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN) {
+            onEscape?.invoke() ?: finish()
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -58,10 +83,15 @@ class QuickControlsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val store = (application as BravissimaApplication).container.deviceStore
         setContent {
-            BravissimaTheme {
-                val vm: BravissimaViewModel = viewModel()
-                QuickControlsSheet(vm, onDismiss = ::finish)
+            val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
+            BravissimaTheme(dynamicColor = dynamicColor) {
+                QuickControlsSheet(
+                    vm = vm,
+                    onDismiss = ::finish,
+                    registerEscape = { handler -> onEscape = handler },
+                )
             }
         }
     }
@@ -69,14 +99,56 @@ class QuickControlsActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickControlsSheet(vm: BravissimaViewModel, onDismiss: () -> Unit) {
+private fun QuickControlsSheet(
+    vm: BravissimaViewModel,
+    onDismiss: () -> Unit,
+    registerEscape: ((() -> Unit)?) -> Unit,
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+    fun hideThenDismiss() {
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+    DisposableEffect(sheetState) {
+        registerEscape { hideThenDismiss() }
+        onDispose { registerEscape(null) }
+    }
+    LaunchedEffect(Unit) {
+        // Wait for the Material sheet dialog window to take focus before requesting it.
+        kotlinx.coroutines.delay(300)
+        runCatching { focusRequester.requestFocus() }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        QuickControlsContent(vm, onDismiss)
+        Box(
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .focusable()
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        hideThenDismiss()
+                        true
+                    } else if (event.key == Key.VolumeUp || event.key == Key.VolumeDown) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            VolumeKeyStepper.targetLevel(event.nativeKeyEvent.keyCode, vm.state.value)?.let { target ->
+                                vm.setLevel(SoundbarFeature.VOLUME, target)
+                            }
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
+            QuickControlsContent(vm, onDismiss = { hideThenDismiss() })
+        }
     }
 }
 
@@ -172,6 +244,7 @@ private fun QuickControlsContent(vm: BravissimaViewModel, onDismiss: () -> Unit)
             SoundbarFeature.NIGHT_MODE,
             SoundbarFeature.SOUND_FIELD,
             SoundbarFeature.SPATIAL_360,
+            SoundbarFeature.VOICE_ENHANCER,
         ).filter { state.supports(it) }.forEach { feature ->
             FeatureToggleRow(
                 feature = feature,

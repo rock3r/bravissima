@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,9 @@ import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.ui.components.OrbStyle
+import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
+import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.screens.DeviceScreen
@@ -144,7 +148,15 @@ private fun LoadingScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+        SoundbarHero(
+            powerOn = true,
+            volume = 0,
+            muted = false,
+            soundField = true,
+            modifier = Modifier.fillMaxWidth(0.7f),
+        )
+        Spacer(Modifier.height(12.dp))
+        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
     }
 }
 
@@ -156,14 +168,7 @@ private fun LocalNetworkPermissionScreen(onRequest: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(shape = RoundedCornerShape(28.dp), color = cs.tertiaryContainer) {
-            Icon(
-                imageVector = Icons.Rounded.WifiFind,
-                contentDescription = null,
-                tint = cs.onTertiaryContainer,
-                modifier = Modifier.padding(24.dp).size(48.dp),
-            )
-        }
+        SoundFieldOrb(OrbStyle.CONNECTING, Modifier.height(120.dp).fillMaxWidth())
         Spacer(Modifier.height(20.dp))
         Text(
             "Allow local network access",
@@ -191,7 +196,14 @@ private fun LocalNetworkPermissionScreen(onRequest: () -> Unit) {
 private fun MainShell(vm: BravissimaViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
+    val dynamicColor by vm.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
+    val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(RemoteRoute)
+    val navEnterSpec = AppMotion.defaultEffects<Float>()
+    val navExitSpec = AppMotion.fastEffects<Float>()
+    val navPopEnterSpec = AppMotion.fastEffects<Float>()
+    val navPopExitSpec = AppMotion.defaultEffects<Float>()
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
     val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
@@ -235,9 +247,20 @@ private fun MainShell(vm: BravissimaViewModel) {
                 onRetry = vm::retry,
                 onDismiss = vm::dismissError,
             )
+            addressNotice?.let { notice ->
+                NoticeBanner(text = notice, onDismiss = vm::dismissAddressNotice)
+            }
             NavDisplay(
                 backStack = backStack,
                 onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                transitionSpec = {
+                    fadeIn(animationSpec = navEnterSpec) togetherWith
+                        fadeOut(animationSpec = navExitSpec)
+                },
+                popTransitionSpec = {
+                    fadeIn(animationSpec = navPopEnterSpec) togetherWith
+                        fadeOut(animationSpec = navPopExitSpec)
+                },
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
                     rememberViewModelStoreNavEntryDecorator<NavKey>(),
@@ -265,6 +288,10 @@ private fun MainShell(vm: BravissimaViewModel) {
                     entry<SettingsRoute> {
                         SettingsScreen(
                             state = state,
+                            dynamicColor = dynamicColor,
+                            autoDiscovery = autoDiscovery,
+                            onSetDynamicColor = vm::setDynamicColor,
+                            onSetAutoDiscovery = vm::setAutoDiscovery,
                             onSetToggle = vm::setToggle,
                             onSetLevel = vm::setLevel,
                             onSetChoice = vm::setChoice,
@@ -329,6 +356,28 @@ private fun LinkStatusBanner(
                 if (hasError && !offline) {
                     TextButton(onClick = onDismiss) { Text("Dismiss", color = content) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoticeBanner(text: String, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) {
+                Text("Dismiss", color = cs.onSecondaryContainer)
             }
         }
     }

@@ -13,6 +13,8 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -32,7 +34,7 @@ fun BravissimaTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    SystemBarsAppearanceEffect(darkTheme)
+    SystemBarsAppearanceEffect(isLightBackground = colorScheme.background.luminance() > 0.45f)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = AppTypography,
@@ -43,14 +45,14 @@ fun BravissimaTheme(
 
 /** Keeps status/navigation bar icons readable against the active light or dark surface. */
 @Composable
-private fun SystemBarsAppearanceEffect(darkTheme: Boolean) {
+private fun SystemBarsAppearanceEffect(isLightBackground: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
     val activity = view.context.findActivity() ?: return
     SideEffect {
         WindowCompat.getInsetsController(activity.window, view).apply {
-            isAppearanceLightStatusBars = !darkTheme
-            isAppearanceLightNavigationBars = !darkTheme
+            isAppearanceLightStatusBars = isLightBackground
+            isAppearanceLightNavigationBars = isLightBackground
         }
     }
 }

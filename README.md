@@ -6,11 +6,14 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **alpha implementation**. The protocol core (`:protocol`, 43 tests + live Bar 9
-> smoke test) and the accountless Android app (onboarding, Remote/Sound/Settings/Device,
-> Quick Settings tiles + popup, Glance widget) are implemented and verified end-to-end
-> against the BRAVIA Theatre Bar 9. Motion/adaptive device verification and polish are in
-> progress. See [`docs/scoping.md`](docs/scoping.md) and [`docs/roadmap.md`](docs/roadmap.md).
+> Status: **v1 (phase 1) feature-complete**. The protocol core (`:protocol`, 46 tests +
+> live Bar 9 smoke test) and the accountless Android app (onboarding, Remote/Sound/Settings/
+> Device, Quick Settings tiles + popup, Glance widget) are implemented, polished from a
+> synthetic UXR triad panel, and verified on the BRAVIA Theatre Bar 9 and Android 16/17
+> emulators across phone/foldable/tablet/Chromebook reference sizes. Phase 2 (optional gRPC,
+> Sound Field Optimization, firmware update flow) is intentionally out of scope.
+> See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md), and
+> [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md).
 
 ## Why this exists
 
@@ -77,6 +80,7 @@ docs/
     fixtures/             device-observable fixtures (capabilities JSON, probe results)
   ux/
     design-brief.md       Material 3 Expressive, adaptive, motion + illustration direction
+    panel-2026-12-18.md   Synthetic UXR triad findings, fixes and remaining follow-ups
   references.md           prior art and clean-room boundaries
 tools/
   probe_bar9.py           accountless TCP probe: reads features, pushes notifications
@@ -102,6 +106,15 @@ on the device and in captures:
 - Interoperability and reverse engineering for interoperability are protected in many
   jurisdictions (e.g. 17 U.S.C. § 1201(f), EU Software Directive Art. 6). This is not legal
   advice; use on hardware you own.
+
+## Building & local release signing
+
+- `./gradlew :protocol:test :app:testDebugUnitTest :app:assembleDebug` (46 protocol + 12 app
+  unit tests).
+- `./gradlew :app:assembleRelease` signs with a locally owned keystore read from
+  `~/.bravissima-release/keystore.properties` (override path with
+  `BRAVISSIMA_KEYSTORE_PROPERTIES`); the key and passwords live outside the repo and are
+  never committed. Back up that folder if you distribute builds.
 
 ## License
 
