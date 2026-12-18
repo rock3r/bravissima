@@ -58,7 +58,7 @@ gRPC transport later if the user wants it.
 - **Exit:** full accountless flow on the Bar 9 across VLANs; reconnection/rollback verified;
   Compose previews + UI tests; adaptive reference sizes checked.
 
-## M4 — Quick surfaces — implemented, needs device verification
+## M4 — Quick surfaces — implemented (QS tile/popup verified on device; widget runtime check pending)
 
 - Quick Settings: main popup tile (`QuickControlsActivity`), toggle tiles (night mode,
   sound field, voice enhancer, power); pending-intent/Android 14+ compliance; optimistic
