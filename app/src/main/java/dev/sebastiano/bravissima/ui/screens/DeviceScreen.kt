@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,7 +93,7 @@ fun DeviceScreen(
 
     Scaffold(
         containerColor = cs.surface,
-        topBar = { TopAppBar(title = { Text("Device") }) },
+        topBar = { TopAppBar(title = { Text("Device") }, windowInsets = WindowInsets(0, 0, 0, 0)) },
     ) { padding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(padding),

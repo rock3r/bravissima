@@ -81,6 +81,7 @@ docs/
   ux/
     design-brief.md       Material 3 Expressive, adaptive, motion + illustration direction
     panel-2026-12-18.md   Synthetic UXR triad findings, fixes and remaining follow-ups
+    uxd-panel-2026-12-19.md Synthetic craft UXD panel (6 UXD experts + director) decisions
   references.md           prior art and clean-room boundaries
 tools/
   probe_bar9.py           accountless TCP probe: reads features, pushes notifications
