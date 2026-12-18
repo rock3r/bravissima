@@ -1,0 +1,33 @@
+# Analysis and research artifacts (always kept outside the repo; belt and braces)
+.analysis/
+*.apk
+*.apks
+*.xapk
+*.dex
+*.so
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+.cxx/
+captures/
+
+# Signing and secrets
+*.jks
+*.keystore
+!debug.keystore
+*.pem
+keystore.properties
+session_keys*.json
+*.har
+
+# Device facts and diagnostics
+*.log
+device-fixtures/private/
+
+# OS
+.DS_Store

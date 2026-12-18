@@ -1,0 +1,2815 @@
+{
+ "capabilities": [
+  {
+   "name": "account_info.unregistered_user",
+   "props": {
+    "command_independence": {
+     "execcommand_request": true
+    },
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false,
+    "security": {
+     "execcommand_request": "enc_and_nonce"
+    }
+   },
+   "type": "any"
+  },
+  {
+   "name": "account_info.user_list",
+   "props": {
+    "command_independence": {
+     "getstates_request": true
+    },
+    "commands": [],
+    "get": true,
+    "notify": false,
+    "security": {
+     "getstates_request": "nonce"
+    }
+   },
+   "type": "any"
+  },
+  {
+   "name": "bluetooth_setting.connection_quality",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "stable_connection",
+     "sound_quality"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "bluetooth_setting.connection_quality.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "bluetooth_setting.pairing_a2dp_0.btaddr_hash",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "bluetooth_setting.pairing_a2dp_0.result",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "success",
+     "failed"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "bluetooth_setting.pairing_a2dp_0.status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "connected",
+     "connecting",
+     "notconnected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "bluetooth_setting.pairing_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "pairing",
+     "off"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "client_control.mutex.am_i",
+   "props": {
+    "command_independence": {
+     "getstates_request": true
+    },
+    "commands": [],
+    "get": true,
+    "notify": false,
+    "values": [
+     "allow",
+     "deny"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "client_control.mutex.any",
+   "props": {
+    "command_independence": {
+     "getstates_request": true
+    },
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "allow_all",
+     "blocked_by_someone"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "easy_setup.all.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "ecia.agreement_info",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "ecia.country_and_region_code",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "ecia.device_id",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "ecia.pp_agreement_overall_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "done",
+     "undone",
+     "need_update"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "ecia.pp_baseurl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "ecia.pp_region",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "ecia.pp_version",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "error_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "no_error",
+     "protect_sw2",
+     "emrg_protect_main_amp",
+     "protect_rear_left",
+     "protect_rear_right",
+     "protect_sw"
+    ]
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "fw_update.cancel_update",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "fw_update.cancel_update.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "fw_update.clear_error",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "fw_update.error",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error",
+     "network_error",
+     "server_error",
+     "downloaded_software_invalid",
+     "server_certificate_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.main",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.rl.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "fw_update.error.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.rr.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "fw_update.error.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.sw.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "fw_update.progress",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 100,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "fw_update.start_update",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "fw_update.state",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "downloading",
+     "updating_main",
+     "update_speakers",
+     "update_complete"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.target_version",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "fw_update.update_exist_spk",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "arbitrary",
+     "force"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.version.main",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "hdmi_connected_device.sshinfo_request",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "hdmi_connected_device.sshinfo_response",
+   "props": {
+    "commands": [],
+    "get": false,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "mute",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "notification.cast_service",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "cast_disconnected",
+     "cast_network_error",
+     "cast_playback_error",
+     "cast_spotify_resume_error"
+    ]
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "notification.settings_changed",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "360ssm_by_enabling_acs"
+    ]
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "notification.sound_dropout",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 65535,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "oobe_grpc.start",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "playback_control.album",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.artist",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.audio_channel",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.audio_format",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "unknown",
+     "dolby_digital",
+     "dolby_digital_plus",
+     "dolby_digital_truehd",
+     "dolby_mat",
+     "dolby_atmos_mat",
+     "dolby_atmos_truehd",
+     "dolby_atmos_digital_plus",
+     "dts_unknown",
+     "dts",
+     "dts_es_6.1_matrix",
+     "dts_es_6.1_discrete",
+     "dts_es_8ch_discrete",
+     "dts_96_24",
+     "dts_hd_high_resolution",
+     "dts_hd_master_audio",
+     "dts_express",
+     "dts_x",
+     "dts_x_master_audio",
+     "lpcm",
+     "multichannel_pcm",
+     "mpeg-2_aac",
+     "mpeg-4_aac",
+     "360ra",
+     "imax_dts",
+     "imax_dts_x",
+     "imax_off"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.audio_format_dual_mono",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "playback_control.bt_codec",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "sbc",
+     "aac",
+     "ldac",
+     "unknown"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.bt_device_name",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.bt_signal_strength",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 5,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "playback_control.built_in_demo.mode",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "off",
+     "360ra",
+     "360ssm"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.demosong_playback",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "play",
+     "stop"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.demosong_playback.360ra",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "play",
+     "stop"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.duration",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 3600000,
+    "min": -1,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "playback_control.function",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "tv",
+     "hdmi",
+     "bluetooth",
+     "spotify",
+     "360racast",
+     "airplay",
+     "other"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.function.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "playback_control.function.available_values",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": []
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "playback_control.function.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "other_function_is_used"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.hdmi_error",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "NoSignal",
+     "HDCPWarning",
+     "None"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.is_360ra",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "playback_control.jacket_url",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.no_audio",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "NoAudio",
+     "Normal"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.playback_command",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false,
+    "values": [
+     "play",
+     "pause",
+     "prev",
+     "next"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.playback_command.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "playback_control.playback_command.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.playback_state",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "play",
+     "pause",
+     "preparing"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.position",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 3600000,
+    "min": -1,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "playback_control.sampling_rate",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 10000000,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "playback_control.service_name",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.spotify.status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "available",
+     "disconnected",
+     "logout"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.spotify_playlist_name",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.title",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "playback_control.upmixer",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "dolby_surround",
+     "dts_neural_x"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "playback_control.virtualizer",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "360ssm",
+     "vertical_surround_engine",
+     "s-force_pro_front_surround"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "power",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_optimization.all.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_optimization.command_result",
+   "props": {
+    "commands": [],
+    "get": false,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.notify_sound_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "playing",
+     "stopped"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.play_notify_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false,
+    "values": [
+     "success_notify",
+     "failure_notify",
+     "finish_notify"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.raee.enter_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.raee.exit_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.raee.is_measured",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.measurement_error",
+   "props": {
+    "commands": [],
+    "get": false,
+    "notify": true,
+    "values": [
+     "error_network",
+     "error_unable_to_measure",
+     "error_parameter",
+     "error_reject",
+     "error_play",
+     "error_unable_to_record",
+     "error_rlrr_cross",
+     "error_noise",
+     "error_canceled",
+     "error_other"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.raee.measurement_sound_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.measurement_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.play_measurement_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.save_data",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.send_data",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.raee.stop_measurement_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.slm.enter_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.slm.exit_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.slm.is_measured",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.slm.measurement_error",
+   "props": {
+    "commands": [],
+    "get": false,
+    "notify": true,
+    "values": [
+     "error_network",
+     "error_unable_to_measure",
+     "error_parameter",
+     "error_reject",
+     "error_play",
+     "error_unable_to_record",
+     "error_rlrr_cross",
+     "error_noise",
+     "error_canceled",
+     "error_other"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.slm.measurement_progress",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.slm.measurement_result",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.slm.measurement_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.slm.save_data",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.slm.start_measurement",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.slm.stop_measurement",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.sound_gps.enter_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.sound_gps.exit_measurement_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.sound_gps.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_optimization.sound_gps.is_measured",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.sound_gps.measurement_error",
+   "props": {
+    "commands": [],
+    "get": false,
+    "notify": true,
+    "values": [
+     "error_network",
+     "error_unable_to_measure",
+     "error_parameter",
+     "error_reject",
+     "error_play",
+     "error_unable_to_record",
+     "error_rlrr_cross",
+     "error_noise",
+     "error_canceled",
+     "error_other"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.sound_gps.measurement_sound_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.sound_gps.measurement_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.sound_gps.play_measurement_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.sound_gps.speaker_location",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.sound_gps.stop_measurement_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_optimization.sound_gps.user_position",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_optimization.stop_notify_sound",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "sound_setting.av_sync.arc",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 300,
+    "min": 0,
+    "notify": true,
+    "span": 25
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.av_sync.current_function",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "arc",
+     "hdmi_0",
+     "not_supported"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.av_sync.hdmi_0",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 300,
+    "min": 0,
+    "notify": true,
+    "span": 25
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.dts_dialog_control",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 6,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.dts_dialog_control.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.dts_dialog_control.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.dual_mono",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "main",
+     "sub",
+     "main_sub"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.dual_mono.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.dual_mono.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "unsupported_input"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.night_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.sound_effect",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "Dolby Speaker Virtualizer",
+     "Neural:X",
+     "360SSM"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.sound_field",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.sound_field.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.sound_field.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "unsupported_input"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.voice_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.voice_mode.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.voice_mode.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "unsupported_soundfield_setting",
+     "voice_zoom_enable"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.volume.bass",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "min",
+     "mid",
+     "max"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.volume.bass.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.volume.bass.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "no_speaker"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.volume.rear",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 10,
+    "min": -10,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.volume.rear.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.volume.rear.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "no_rear_speaker",
+     "no_rear_sound"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.volume.subwoofer",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 10,
+    "min": -10,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.volume.subwoofer.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.volume.subwoofer.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.cancel_manuallink",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "speaker_connection_setting.complete_manuallink",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.connection_status.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "disconnected",
+     "connected",
+     "protected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.connection_status.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "disconnected",
+     "connected",
+     "protected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.connection_status.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "disconnected",
+     "connected",
+     "protected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.manuallink_state",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.modelname.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.optional_speaker_link",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.speakers_connected_confirmation",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "speaker_connection_setting.start_manuallink_enum",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false,
+    "values": [
+     "add_all",
+     "replace_sw",
+     "replace_rear"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.version.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.version.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.version.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.wireless_frequency_band",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "auto",
+     "band1",
+     "band2",
+     "band3",
+     "band4"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.wireless_frequency_band.inprocessing",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.center_speaker_mode",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.center_speaker_mode.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.easylocation.sw",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "far",
+     "mid",
+     "near"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.easylocation.sw.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.testtone.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.testtone_playback",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "play",
+     "stop"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.testtone_playback_focus",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "front",
+     "btwr",
+     "btwl",
+     "c",
+     "tvc",
+     "sr",
+     "sl",
+     "rr",
+     "rl",
+     "trr",
+     "trl",
+     "sw",
+     "dual_sw",
+     "all_ch"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.testtone_user_focus",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "auto_ch",
+     "all_ch",
+     "demo"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "system_setting.cec",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "system_setting.cec_power_off_sync",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "auto",
+     "on",
+     "off"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "system_setting.cec_power_off_sync.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "system_setting.friendly_name",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.in_setup",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "system_setting.ipv4_address",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.ipv6_address",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.nw_bt_standby",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "system_setting.serial_number",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": false
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.setup_progress",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "completed"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "system_setting.time_zone",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.wifi_mac_address_wired",
+   "props": {
+    "commands": "[]",
+    "get": "false",
+    "notify": "false"
+   },
+   "type": "any"
+  },
+  {
+   "name": "system_setting.wifi_mac_address_wireless",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "volume",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 100,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "volume.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "volume.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "no_speaker"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.modelname.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.modelname.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "battery.charging.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "FULL",
+     "CHARGING",
+     "NOT_CHARGING"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "battery.charging.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "FULL",
+     "CHARGING",
+     "NOT_CHARGING"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "battery.life.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 100,
+    "min": -1,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "battery.life.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 100,
+    "min": -1,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "battery.is_low.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "battery.is_low.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "battery.life.rl.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "battery.life.rr.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.modelname.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.modelname.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.identified_modelname.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.identified_modelname.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.serial_number.rr",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.serial_number.rl",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.speakers_connected_confirmation_enum",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false,
+    "values": [
+     "sw",
+     "rr",
+     "rl",
+     "sw2"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.modelname.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.identified_modelname.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.serial_number.sw",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.modelname.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.modelname.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.identified_modelname.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.serial_number.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.connection_status.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "disconnected",
+     "connected",
+     "protected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.connection_history.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_connection_setting.version.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "speaker_connection_setting.disconnected_reason.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "invalid_model",
+     "none"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_connection_setting.clear_disconnected_reason.sw2",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": false,
+    "notify": false
+   },
+   "type": "void"
+  },
+  {
+   "name": "fw_update.error.sw2",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "update_success",
+     "no_error",
+     "general_error"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "fw_update.error.sw2.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "fw_update.start_update_availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "available",
+     "wireless_speaker_ac_not_connected"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.testtone_user_focus.available_values",
+   "props": {
+    "commands": [
+     "get"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "auto_ch",
+     "demo"
+    ]
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "speaker_sound_setting.sw_phase",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "0",
+     "180",
+     "0,0",
+     "180,180",
+     "0,180",
+     "180,0"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.sw_phase.available_values",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "0",
+     "180"
+    ]
+   },
+   "type": "enum-array"
+  },
+  {
+   "name": "speaker_sound_setting.sw_phase.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.sw_phase.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "unsupported_speaker"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.distance.sw.cm",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 999,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "speaker_sound_setting.distance.sw.cm.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.hdmi_connected_tv_support_center_speaker_mode",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.center_speaker_distance",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "far_front_from_tv",
+     "near_front_from_tv",
+     "under_tv",
+     "near_back_from_tv",
+     "far_back_from_tv"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "speaker_sound_setting.center_speaker_distance.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "speaker_sound_setting.center_speaker_cable_connected",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.voice_zoom",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "max": 15,
+    "min": -15,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "sound_setting.voice_zoom.range",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "any"
+  },
+  {
+   "name": "sound_setting.voice_zoom.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.voice_zoom.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "unsupported_tv",
+     "unsupported_input",
+     "unsupported_audiomode",
+     "unsupported_viewmode"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.voice_zoom.on_off",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.imax_enhanced",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true,
+    "values": [
+     "auto",
+     "off"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.imax_enhanced.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.imax_enhanced.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "no_target_speaker",
+     "no_speaker_history"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_setting.av_sync.hdmi_0.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.av_sync.hdmi_auto",
+   "props": {
+    "commands": [
+     "set"
+    ],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.av_sync.hdmi_auto.availability",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true
+   },
+   "type": "bool"
+  },
+  {
+   "name": "sound_setting.av_sync.hdmi_auto.unavailable_reason",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "none",
+     "not_detect_bar_hub_lipsync_tv"
+    ]
+   },
+   "type": "enum"
+  },
+  {
+   "name": "sound_optimization.slm.measurement_estimated_time",
+   "props": {
+    "commands": [],
+    "get": true,
+    "max": 255,
+    "min": 0,
+    "notify": true,
+    "span": 1
+   },
+   "type": "int"
+  },
+  {
+   "name": "notification.standby_power_status",
+   "props": {
+    "commands": [],
+    "get": true,
+    "notify": true,
+    "values": [
+     "normal",
+     "over"
+    ]
+   },
+   "type": "enum"
+  }
+ ]
+}

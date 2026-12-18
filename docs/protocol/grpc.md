@@ -1,0 +1,113 @@
+# gRPC control plane — port 55051 (`ControlDeviceService`)
+
+The BRAVIA Connect gRPC plane is the richest local interface (push state, now-playing
+metadata, transport commands, extended settings, calibration flows). It is also the one
+that requires Sony Seeds session credentials, i.e. a Sony account. **Bravissima v1 does
+not depend on it**; this document records what it offers, why it cannot be used
+accountless, and how an optional future mode could use it.
+
+## Service
+
+- Transport: **h2c** (HTTP/2 cleartext, no TLS), port `55051` (advertised in mDNS).
+- Service name: `jp.co.sony.hes.ssh.controldevice.v1.ControlDeviceService`.
+- gRPC server reflection is enabled and lists only that service (plus reflection and
+  `grpc.health.v1.Health`). `jp.co.sony.hes.ssh.setup.tv.v1.SetupService`
+  (`RegisterDevice`, `CancelRegisterDevice`, `TransferWifiInfo`) exists in the app for TV
+  onboarding but is **not** exposed by the Bar 9.
+- Keepalives must be gentle; community clients disable keepalive pings because the device
+  answers `too_many_pings` otherwise.
+
+### RPCs
+
+| RPC | Purpose |
+|---|---|
+| `ConfirmSignin` | handshake step 1 (`auth_data = SHA256(device_id)` in the app's flow) |
+| `ConfirmKeys` | handshake step 2 (`key_data = HMAC-SHA256(hmac_key, session_id)`) |
+| `GetNonce` | optional nonce step |
+| `GetSessionRandom` | returns `session_random` + initial 32-byte `auth_token` |
+| `GetCapabilities` | unauthenticated; returns the capability JSON (see below) |
+| `GetStatesWithAuth` | read field paths; HMAC-signed; response carries rolled `auth_token` |
+| `ExecCommandWithAuth` | write a field path (`int_value`, `bool_value`, `string_value`); HMAC-signed |
+| `StartNotifyStates` / `StopNotifyStates` | server-streaming state deltas |
+| `GenericCommandWithAuth` | exists in app strings; `UNIMPLEMENTED` on the Bar 9 |
+| `GetResourcesWithAuth` | resources by URI; `UNIMPLEMENTED` on the Bar 9 |
+
+Wire details (outer envelope `{serialized_request, hmac}`, HMAC over the inner request,
+nested session block, response/notify decoders) are documented by
+`steamEngineer/pybravia-connect` and `steamEngineer/bravia-quad-homeassistant` and were
+not re-derived from Sony code. Bravissima would reimplement only from those public
+protocol descriptions plus our own captures if this mode is enabled.
+
+## GetCapabilities (unauthenticated)
+
+- Request: empty protobuf message works.
+- Response: gRPC frame — 5-byte prefix (`00` + big-endian length) → protobuf outer
+  `field 1` (length-delimited) → inner protobuf `field 1` (length-delimited) → UTF-8 JSON
+  `{"capabilities":[…]}`.
+- Bar 9 fixture: `docs/protocol/fixtures/capabilities_hta9000_001.441.json` — 238 entries
+  with `name`, `type` (`bool|int|enum|any|void|enum-array`), and `props`
+  (`get`, `notify`, `commands`, `values`, `min`/`max`/`span`, `security`, …).
+- The local capability list is not the whole app feature set: many settings shown by
+  BRAVIA Connect (DRC, DSEE, auto standby, eARC, dimmer, HDMI signal format, auto volume,
+  360SSM height) are absent from local capabilities on this firmware. Some are readable
+  through Sony's cloud `states` API; several are handled locally by TCP 33336 instead.
+
+## Authentication — why a Sony account is required
+
+Observed against the Bar 9:
+
+| Probe | Result |
+|---|---|
+| `GetCapabilities` (empty request) | OK, 32 KB capability JSON |
+| `ConfirmSignin` (empty request) | OK (empty response) |
+| `StopNotifyStates` (empty) | OK `08 01` |
+| `GetNonce`, `GetSessionRandom`, `ConfirmKeys`, `GetStatesWithAuth`, `ExecCommandWithAuth` | `INVALID_ARGUMENT` (missing/invalid fields) |
+| Handshake with a dummy 32-byte `hmac_key` and arbitrary `session_id` | fails at `ConfirmKeys` with `INVALID_ARGUMENT` |
+| `StartNotifyStates` unauthenticated | hangs until deadline |
+
+Credentials come from Sony Seeds in the cloud:
+
+1. OAuth 2 + PKCE against `https://v1.api.auth.seeds.services` (CN host variant in app),
+   redirect `ssh-app://signin?code=…`.
+2. `GET https://v1.api.iot.seeds.services/devices` with the account token lists owned
+   devices.
+3. `POST /devices/{device_id}/session_keys` returns `device_id`, `key_id`, `session_key`,
+   `hmac_key`, `expires_in` (~24 h).
+4. Handshake: `ConfirmSignin(auth_data = SHA256(device_id))`,
+   `ConfirmKeys(session_id = key_id, key_data = HMAC-SHA256(hmac_key, key_id))`,
+   `GetNonce`, `GetSessionRandom(session_id)`, then sign each request with `hmac_key`.
+5. The app's rolling `auth_token` chain is an optimization; calling `GetSessionRandom`
+   before each RPC also works per community reports.
+
+The device only accepts requests signed with a key it received from Seeds for the owning
+account. There is no local key-provisioning RPC on the Bar 9 (its BLE registration
+service is the app's cloud device-registration path, tied to Seeds signing).
+
+**Consequence:** "no Sony account" and "gRPC plane" are mutually exclusive unless the user
+supplies credentials obtained elsewhere (e.g. imports a session-keys JSON produced with
+their own account via an external tool, or completes an optional one-time sign-in). That
+is why the accountless TCP/HTTP planes are the primary design and gRPC is deferred.
+
+## What gRPC would add (Bar 9 capabilities)
+
+Beyond TCP 33336: live push state for all paths in the capabilities fixture; now-playing
+metadata (`playback_control.title/artist/album/duration/position/playback_state/...`);
+transport commands (`playback_control.playback_command` play/pause/prev/next); audio format
+/ upmixer / virtualizer details; `sound_setting.sound_effect` (360SSM / Dolby Speaker
+Virtualizer / Neural:X); DTS Dialog Control; Voice Zoom full range; subwoofer phase;
+center-speaker mode/distance; test-tone flows; speaker connection status/history and
+wireless frequency band; Sound Field Optimization (`sound_optimization.sound_gps/raee/slm`);
+firmware update triggers; EULA/account info.
+
+Some of those are also missing from the local capability list and require
+vendor-specific handling; full parity is a research track, not a v1 promise.
+
+## Optional-future design sketch (not in v1)
+
+- A `GrpcTransport` implementing the same `SoundbarTransport` interface, enabled only when
+  the user imports a session-keys JSON (never committed, encrypted at rest with Android
+  Keystore, excluded from backups) or completes an opt-in OAuth flow.
+- Feature toggles fall back to TCP when gRPC is absent. No account prompt ever blocks the
+  app's first run or any core control.
+- Before implementing, re-verify against public protocol docs and our own captures; the
+  service has no public documentation from Sony.

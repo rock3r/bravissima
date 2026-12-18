@@ -1,0 +1,104 @@
+# Bravissima
+
+A native Android controller for Sony BRAVIA Theatre soundbars — no Sony account, no cloud,
+phone on any VLAN as long as it can route to the soundbar's LAN address.
+
+Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
+`001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
+
+> Status: **research + scoping**. The wire protocols are understood and verified against
+> the real device; the Android app has not been built yet. See
+> [`docs/scoping.md`](docs/scoping.md) and [`docs/roadmap.md`](docs/roadmap.md).
+
+## Why this exists
+
+Sony's **BRAVIA Connect** app (`jp.co.sony.hes.home`) requires a Sony account, even though
+the soundbar is on your LAN, and is frustrating to use for ordinary control. Bravissima
+replaces it with a native, accountless Android app plus widgets and Quick Settings
+surfaces.
+
+## Hard requirements
+
+1. **No Sony account** to discover, enable, configure or control the soundbar.
+2. **Works across VLANs.** The phone stays on VLAN A; the soundbar is on VLAN B. Unicast
+   LAN traffic from VLAN A to VLAN B works. (mDNS discovery also works here through the
+   network's mDNS reflector; manual/fixed IP is the fallback.)
+3. **Widgets + Quick Settings toggles and popups** for fast everyday control.
+4. **Feature parity** with the official app, to the maximum extent the device exposes
+   without Sony cloud credentials (see the parity matrix in `docs/scoping.md` for the
+   exact gaps).
+5. **Design:** Material 3 Expressive, adaptive (phone, foldable, tablet), smooth motion
+   and original illustrations, implemented with `rock3r/android-ux-skills`
+   (`design-android-ui`, `animate-compose`, `improve-android-adaptive`). See
+   [`docs/ux/`](docs/ux/).
+
+## What we learned (verified on the real Bar 9)
+
+| Thing | Finding |
+|---|---|
+| Official app | `jp.co.sony.hes.home` 3.11.0 — Flutter (Dart 3.11.5) with a native Android shell. Acquires Sony Seeds OAuth tokens and per-device session keys from the cloud. |
+| Local control (accountless) | **TCP 33336 JSON** (legacy IP control) works without any authentication and pushes `notify` state updates to every connected client. |
+| Enabling it | When External Control is off, TCP `set system.externalcontrol = on` succeeds **unauthenticated**. Verified on the Bar 9: all control features came alive immediately. |
+| Discovery | mDNS `_sonysmarthome._tcp` → `sonyaudio.local:55051` with TXT record (`imName=HT-A9000`, `mNumber=0x2602`, `fwVer=001.441`, `ipAddr=…`). Works from VLAN A via the mDNS reflector. |
+| Management HTTP | `:54545` serves a lighttpd web UI and `POST /fcgi-bin/request.fcgi` (`http_get`/`http_set`), useful for network info, device name, firmware status. |
+| BLE | The Bar 9 exposes only setup/registration/Wi-Fi-sharing GATT services (`5b833e0b`, `5b833e0e`, `5b833e0f`, `5b833e11`). It does **not** expose the Tandem-over-BLE control service (`5b833e25`), so BLE is not a control path on this model. BLE-only models (e.g. HT-B600) are different. |
+| gRPC `:55051` | `ControlDeviceService`: full push/now-playing/extended-settings surface, but `ConfirmKeys` requires Sony Seeds-issued HMAC keys (a dummy key is rejected with `INVALID_ARGUMENT`). Only `GetCapabilities`, `ConfirmSignin` and `StopNotifyStates` answered without valid credentials. |
+| Capabilities | Unauthenticated `GetCapabilities` returns a 238-entry JSON schema for this device; stored in [`docs/protocol/fixtures/`](docs/protocol/fixtures/capabilities_hta9000_001.441.json). |
+
+**Bottom line:** TCP 33336 + HTTP 54545 + mDNS cover a large, accountless set of features
+(power, volume, mute, inputs, sound field, 360SSM, virtualizer, voice zoom, night mode, DRC,
+Auto Volume, AV sync, dual mono, iMAX, HDMI CEC/passthrough/standby link/eARC, Bluetooth
+quality, standby/auto-update, device info, diagnostics). Features that exist only on the
+gRPC/auth plane (now-playing metadata, transport controls, some speaker/calibration settings,
+DTS Dialog Control, SW phase, center speaker sync, test tones, DSEE, 360SSM height) are
+listed in the parity matrix. A future optional gRPC transport can cover them *if* the user
+supplies Sony Seeds keys; v1 never requires an account.
+
+## Repo layout
+
+```
+docs/
+  scoping.md              goals, constraints, feature parity matrix, decisions, open questions
+  architecture.md         app modules, transports, state, widgets/QS, security, networking
+  roadmap.md              milestones and acceptance criteria
+  research/
+    official-app.md       BRAVIA Connect app analysis (package, components, GATT, assets, cloud)
+    device-bar9.md        observations on our Bar 9 (mDNS, BLE, ports, HTTP, TCP, gRPC)
+  protocol/
+    discovery.md          mDNS + BLE advertisement fingerprint
+    lan-tcp.md            TCP 33336 JSON protocol, feature catalog, notifications
+    http-management.md    HTTP 54545 FCGI protocol
+    ble-gatt.md           Sony GATT service/characteristic map; Tandem Over BLE summary
+    grpc.md               ControlDeviceService, auth, why it needs Sony account
+    fixtures/             device-observable fixtures (capabilities JSON, probe results)
+  ux/
+    design-brief.md       Material 3 Expressive, adaptive, motion + illustration direction
+  references.md           prior art and clean-room boundaries
+tools/
+  probe_bar9.py           accountless TCP probe: reads features, pushes notifications
+PRODUCT.md                product facts (android-ux-skills)
+```
+
+Research artifacts (APK copies, decompiled output, extracted strings, prior-art clones) live
+**outside this repo**, in `local analysis/`, and are gitignored from the start.
+
+## Clean-room policy
+
+This is a clean-room interoperability reimplementation of the **wire protocols** observed
+on the device and in captures:
+
+- No Sony source code, decompiled code, binaries, fonts, images, sounds, calibration data
+  or other assets go into this repository.
+- Decompiling the official app is used only to learn protocol facts, which are written
+  down as specifications in `docs/protocol/`. Implementation is written from those specs.
+- Prior-art descriptions (MIT-licensed community projects) are used as protocol
+  cross-checks and credited in [`docs/references.md`](docs/references.md); no code is
+  copied.
+- Device-specific identifiers (IPs, MACs, serial numbers, friendly names) are not committed.
+- Interoperability and reverse engineering for interoperability are protected in many
+  jurisdictions (e.g. 17 U.S.C. § 1201(f), EU Software Directive Art. 6). This is not legal
+  advice; use on hardware you own.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

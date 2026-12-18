@@ -1,0 +1,97 @@
+# Roadmap
+
+Assumes **Option A** (accountless-first) from `scoping.md`; a seam is kept for an optional
+gRPC transport later if the user wants it.
+
+## M0 — Research, scoping, clean-room setup (done)
+
+- [x] Pull BRAVIA Connect 3.11.0 from the reference Android phone; analyze manifest, Flutter assets,
+      GATT map, cloud/local endpoints (artifacts kept outside repo).
+- [x] Probe the Bar 9 from VLAN A: mDNS, BLE GATT, TCP 33336, HTTP 54545, gRPC 55051.
+- [x] Verify accountless bootstrap (`set system.externalcontrol on`) and push notifications.
+- [x] Verify gRPC handshake rejects arbitrary HMAC keys; record capability JSON fixture.
+- [x] Write protocol specs, device/app research, scoping matrix, architecture, UX brief.
+- [x] Clean-room policy + external analysis store + `.gitignore`.
+
+## M1 — Protocol core (`:protocol`)
+
+- Gradle project scaffold (`settings.gradle.kts`, `libs.versions.toml`, `:protocol`, `:app`),
+  Kotlin 2.4, AGP 9.x, Gradle 9.x (versions from local environment/templates without
+  copying another project's code).
+- `:protocol` pure Kotlin/JVM:
+  - JSON stream splitter (concatenated objects, partial reads, size caps) + tests.
+  - Feature catalogue: kinds, vocabularies, notifies/poll flags; TcpJsonTransport; HTTP
+    FCGI client/parsers; `DiscoveredDevice` + mDNS TXT parser.
+  - Reducer: optimistic writes, ACK/notify/ERR/timeout rollback, availability cache,
+    polling schedule, reconnect/backoff; fake TCP device simulator.
+  - Redaction helpers (IP/MAC/serial/SSID/hex) + wire log ring.
+- Tool: `tools/probe_bar9.py` (committed) used to validate the spec on hardware.
+- **Exit:** `:protocol:test` green with fixtures; live smoke test against the Bar 9
+  (read features, toggle night mode, notifications observed from a second connection).
+
+## M2 — App foundation + design system
+
+- `PRODUCT.md` validated by `design-android-ui` (`android-ux product check`).
+- Run **Android UX Studio** with the user (Material 3 Expressive path) → `DESIGN.md` +
+  theme files applied; `MOTION.md` created with `OPEN`/`DECIDED` entries.
+- `:app` skeleton: Compose, Material 3 Expressive theme, Navigation 3 +
+  `NavigationSuiteScaffold`, edge-to-edge, adaptive scene strategies, Hilt or manual DI,
+  DataStore, Keystore placeholder, foreground/background connection lifecycle.
+- Android manifest: permissions (`INTERNET`, `ACCESS_NETWORK_STATE`,
+  `CHANGE_WIFI_MULTICAST_STATE`, `POST_NOTIFICATIONS` only if notifications used), no
+  location/BLE needed for TCP/mDNS; exported components minimal; no orientation locks.
+- **Exit:** debug build installs on the reference Android phone; navigable adaptive shell; Studio
+  theme applied; `adaptive detect --tier 3` clean; unit tests pass.
+
+## M3 — Onboarding + Remote UI
+
+- Discovery: NsdManager `_sonysmarthome._tcp`, manual IP entry, identity validation, store
+  device, rediscovery offer.
+- Onboarding flow: discover → connect → External Control bootstrap (one-time explainer
+  + consent) → capability probe → success illustration.
+- Remote screen: hero illustration (power/volume state), power, volume rail (Animatable),
+  mute, input picker, sound field/360SSM, night mode, voice enhancer, sound effect mode
+  (where supported), bass/rear levels, connection/standby/error states.
+- Settings: Sound / HDMI / Bluetooth / General / Network groups, driven by probed
+  availability (hidden when unsupported), pickers as M3 bottom sheets/dialogs.
+- Device screen: model/firmware/network info, diagnostics (redacted), about/licences.
+- **Exit:** full accountless flow on the Bar 9 across VLANs; reconnection/rollback verified;
+  Compose previews + UI tests; adaptive reference sizes checked.
+
+## M4 — Quick surfaces
+
+- Quick Settings: main popup tile (`QuickControlsActivity`), toggle tiles (night mode,
+  sound field, voice enhancer, power); pending-intent/Android 14+ compliance; optimistic
+  toggles with rollback.
+- Glance widgets: compact 2×2 and wide 4×1, responsive sizing, Material You colors, actions
+  with short connection budget, cache updates.
+- Optional: media-style notification/quick settings deep link; settings for surfaces.
+- **Exit:** toggle power/volume/night mode from QS/widget with app cold; state reflected
+  back within widget refresh; tests for tile/widget action logic.
+
+## M5 — Polish, accessibility, motion & adaptive audits
+
+- Original illustration set (hero, onboarding, connecting, standby, empty, error, sound
+  modes) in Compose vector/Canvas + Lottie with resting frames and pause controls.
+- Motion per `MOTION.md`: container transforms, cross-fades, predictive back, gesture
+  velocity, reduced-motion resting states; no raw token literals; review with
+  `review-android-motion`; optimize frame drops with `optimize-android-motion`.
+- Accessibility pass: TalkBack, font scale, target sizes, contrast, focus order, labels.
+- Run `improve-android-adaptive` audits + `adaptive capture`/`adaptive test` at phone
+  portrait/landscape, foldable, tablet sizes; record device tests; fix all `fail`/`review`.
+- Diagnostics/error copy polish; performance (cold start, scroll, widget update).
+- **Exit:** adaptive Tier 3 static clean and device tests run; motion detection clean;
+  no unredacted identifiers in diagnostics; release build signed locally (user-owned key).
+
+## M6 — Research / optional (only if the user opts in)
+
+- **Optional gRPC transport** with user-supplied Sony Seeds session keys (import JSON or
+  opt-in OAuth): now-playing/transport + extended settings; Keystore storage, backup
+  exclusion, clear UI that it is optional. Requires re-verifying protocol details against
+  public specs/captures.
+- **BLE-only models** (HT-B600 family): Tandem-over-BLE transport, device registration/Wi-Fi
+  sharing onboarding, capability alias mapping.
+- **Sound Field Optimization** feasibility (SGPS/RAEE/SLM): needs own audio measurement and
+  algorithm; no Sony calibration data/ONNX model. Research spike only after v1.
+- **Firmware update** flow (HTTP/gRPC triggers) with explicit consent.
+- Multi-device / multi-model management, TV companion features, other form factors.
