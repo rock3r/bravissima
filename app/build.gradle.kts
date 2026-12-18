@@ -45,6 +45,9 @@ android {
 }
 
 dependencies {
+    implementation("androidx.compose.ui:ui-text-google-fonts")
+    implementation("androidx.compose.material3:material3:1.5.0-rc01")
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
     implementation(project(":protocol"))
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
