@@ -11,14 +11,16 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.protocol.transport.DeviceEndpoint
 import dev.sebastiano.bravissima.protocol.SoundbarController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * App-facing owner of the soundbar session: stored device, connection bootstrap, optimistic
@@ -50,25 +52,66 @@ class DeviceRepository(
 
     private var manualDisconnect = false
     private var lastHealAttemptAt = 0L
+    private val connectMutex = Mutex()
+    private var reconnectJob: Job? = null
 
     init {
-        scope.launch { store.device.collect { _stored.value = it; _loaded.value = true } }
+        scope.launch {
+            store.device.collect {
+                _stored.value = it
+                _loaded.value = true
+                if (it != null && !manualDisconnect && controller.state.value.link == LinkPhase.DISCONNECTED) {
+                    ensureReconnectLoop()
+                }
+            }
+        }
         scope.launch { store.noticeAccepted.collect { _noticeAccepted.value = it } }
         scope.launch {
+            controller.state.collect { snapshot ->
+                when (snapshot.link) {
+                    LinkPhase.CONNECTED -> {
+                        // Connection is up; stop any pending backoff loop. Safe: reconnect
+                        // coroutines only own the CONNECTING->CONNECTED transition, and this
+                        // collector never cancels a connect that is still in progress.
+                        reconnectJob?.cancel()
+                        reconnectJob = null
+                    }
+                    LinkPhase.DISCONNECTED -> {
+                        if (!manualDisconnect && _stored.value != null) ensureReconnectLoop()
+                    }
+                    LinkPhase.CONNECTING -> Unit
+                }
+            }
+        }
+    }
+
+    /**
+     * Owns the reconnect backoff in a dedicated job. It must live outside the state-flow
+     * collector: a collector using collectLatest would cancel connectStored() the moment its
+     * own CONNECTING emission arrives, leaving the session stuck in CONNECTING forever.
+     */
+    private fun ensureReconnectLoop() {
+        if (reconnectJob?.isActive == true) return
+        val device = _stored.value ?: return
+        reconnectJob = scope.launch {
             var attempt = 0
-            controller.state.collectLatest { snapshot ->
-                if (snapshot.link == LinkPhase.CONNECTED) {
-                    attempt = 0
-                    return@collectLatest
+            try {
+                while (isActive && !manualDisconnect && _stored.value?.host == device.host) {
+                    val delayMs = minOf(30_000L, 1_000L shl minOf(attempt, 5))
+                    attempt += 1
+                    delay(delayMs)
+                    if (manualDisconnect || _stored.value?.host != device.host) break
+                    when (controller.state.value.link) {
+                        LinkPhase.CONNECTED -> break
+                        LinkPhase.CONNECTING -> continue
+                        LinkPhase.DISCONNECTED -> {
+                            connectStored(allowHeal = true)
+                            if (controller.state.value.link == LinkPhase.CONNECTED) break
+                        }
+                    }
                 }
-                if (snapshot.link != LinkPhase.DISCONNECTED || manualDisconnect) return@collectLatest
-                val device = _stored.filterNotNull().firstOrNull() ?: return@collectLatest
-                val delayMs = minOf(30_000L, 1_000L shl minOf(attempt, 5))
-                attempt += 1
-                delay(delayMs)
-                if (!manualDisconnect && _stored.value?.host == device.host && controller.state.value.link == LinkPhase.DISCONNECTED) {
-                    connectStored(allowHeal = true)
-                }
+            } finally {
+                reconnectJob = null
             }
         }
     }
@@ -78,51 +121,58 @@ class DeviceRepository(
         val trimmed = host.trim()
         if (trimmed.isEmpty()) return false
         manualDisconnect = false
-        val ok = controller.connect(DeviceEndpoint(trimmed), enableExternalControl = true)
-        val snapshot = controller.state.value
-        if (snapshot.link == LinkPhase.CONNECTED && snapshot.lastError == null) {
-            val model = snapshot.text(SoundbarFeature.MODEL) ?: discovered?.identifiedModelName
-            val friendly = snapshot.text(SoundbarFeature.DEVICE_NAME) ?: discovered?.friendlyName
-            store.saveDevice(
-                StoredDevice(
-                    host = trimmed,
-                    uniqueId = discovered?.uniqueId,
-                    modelName = model ?: discovered?.modelName,
-                    displayName = friendly?.takeIf { it.isNotBlank() } ?: discovered?.displayName,
-                ),
-            )
+        reconnectJob?.cancel()
+        reconnectJob = null
+        return connectMutex.withLock {
+            val ok = controller.connect(DeviceEndpoint(trimmed), enableExternalControl = true)
+            val snapshot = controller.state.value
+            if (snapshot.link == LinkPhase.CONNECTED && snapshot.lastError == null) {
+                val model = snapshot.text(SoundbarFeature.MODEL) ?: discovered?.identifiedModelName
+                val friendly = snapshot.text(SoundbarFeature.DEVICE_NAME) ?: discovered?.friendlyName
+                store.saveDevice(
+                    StoredDevice(
+                        host = trimmed,
+                        uniqueId = discovered?.uniqueId,
+                        modelName = model ?: discovered?.modelName,
+                        displayName = friendly?.takeIf { it.isNotBlank() } ?: discovered?.displayName,
+                    ),
+                )
+            }
+            ok
         }
-        return ok
     }
 
     suspend fun connectStored(allowHeal: Boolean = true) {
         val device = _stored.value ?: store.device.firstOrNull() ?: return
         manualDisconnect = false
-        var ok = controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
-        if (!ok && allowHeal && !manualDisconnect && !device.uniqueId.isNullOrBlank() &&
-            nowMillis() - lastHealAttemptAt >= HEAL_COOLDOWN_MS
-        ) {
-            lastHealAttemptAt = nowMillis()
-            val healed = runCatching { healLookup(device) }.getOrNull()
-            val newHost = healed?.address?.takeIf { it.isNotBlank() }
-            if (newHost != null && newHost != device.host) {
-                val updated = device.copy(
-                    host = newHost,
-                    modelName = healed.identifiedModelName ?: healed.modelName.ifBlank { device.modelName },
-                    displayName = healed.friendlyName?.takeIf { it.isNotBlank() } ?: device.displayName,
-                )
-                ok = controller.connect(DeviceEndpoint(newHost), enableExternalControl = true)
-                if (ok) {
-                    store.saveDevice(updated)
-                    _stored.value = updated
-                    _addressNotice.value = "Soundbar address updated to $newHost after its IP changed on your network."
+        connectMutex.withLock {
+            if (controller.state.value.link == LinkPhase.CONNECTED) return
+            var ok = controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
+            if (!ok && allowHeal && !manualDisconnect && !device.uniqueId.isNullOrBlank() &&
+                nowMillis() - lastHealAttemptAt >= HEAL_COOLDOWN_MS
+            ) {
+                lastHealAttemptAt = nowMillis()
+                val healed = runCatching { healLookup(device) }.getOrNull()
+                val newHost = healed?.address?.takeIf { it.isNotBlank() }
+                if (newHost != null && newHost != device.host) {
+                    val updated = device.copy(
+                        host = newHost,
+                        modelName = healed.identifiedModelName ?: healed.modelName.ifBlank { device.modelName },
+                        displayName = healed.friendlyName?.takeIf { it.isNotBlank() } ?: device.displayName,
+                    )
+                    ok = controller.connect(DeviceEndpoint(newHost), enableExternalControl = true)
+                    if (ok) {
+                        store.saveDevice(updated)
+                        _stored.value = updated
+                        _addressNotice.value = "Soundbar address updated to $newHost after its IP changed on your network."
+                    }
                 }
             }
-        }
-        val snapshot = controller.state.value
-        if (snapshot.link == LinkPhase.CONNECTED) {
-            snapshot.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.let { name ->
-                if (name != _stored.value?.displayName) store.updateDisplayName(name)
+            val snapshot = controller.state.value
+            if (snapshot.link == LinkPhase.CONNECTED) {
+                snapshot.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.let { name ->
+                    if (name != _stored.value?.displayName) store.updateDisplayName(name)
+                }
             }
         }
     }
@@ -160,6 +210,8 @@ class DeviceRepository(
 
     suspend fun forgetDevice() {
         manualDisconnect = true
+        reconnectJob?.cancel()
+        reconnectJob = null
         // Best-effort: stop accepting unauthenticated LAN control before dropping the session.
         val wasOn = controller.state.value.externalControlOn == true
         var turnedOff = !wasOn
