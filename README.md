@@ -6,14 +6,17 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v1 (phase 1) feature-complete**. The protocol core (`:protocol`, 46 tests +
-> live Bar 9 smoke test) and the accountless Android app (onboarding, Remote/Sound/Settings/
-> Device, Quick Settings tiles + popup, Glance widget) are implemented, polished from a
-> synthetic UXR triad panel, and verified on the BRAVIA Theatre Bar 9 and Android 16/17
-> emulators across phone/foldable/tablet/Chromebook reference sizes. Phase 2 (optional gRPC,
-> Sound Field Optimization, firmware update flow) is intentionally out of scope.
-> See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md), and
-> [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md).
+> Status: **v1.0.0**. Every accountless feature verified on the HT-A9000 is implemented:
+> all TCP 33336 controls/settings, read-only HTTP 54545 management diagnostics (Wi-Fi/IP/
+> DNS/MAC/AirPlay), mDNS + manual/subnet discovery, External Control consent/revocation,
+> and the adaptive Material 3 Expressive app with Quick Settings tiles, popup sheet and
+> Glance widget. Polished from synthetic UXR/UXD panels, verified on the BRAVIA Theatre Bar 9
+> and Android 16/17 emulators, motion audited, and signed for local release. The authenticated
+> gRPC plane (Sony Seeds keys), Sound Field Optimization, firmware update flow and TV control
+> are intentionally phase 2 / out of v1 scope.
+> See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md),
+> [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md), and
+> [`docs/ux/uxd-panel-2026-12-19.md`](docs/ux/uxd-panel-2026-12-19.md).
 
 ## Why this exists
 
@@ -110,7 +113,7 @@ on the device and in captures:
 
 ## Building & local release signing
 
-- `./gradlew :protocol:test :app:testDebugUnitTest :app:assembleDebug` (46 protocol + 12 app
+- `./gradlew :protocol:test :app:testDebugUnitTest :app:assembleDebug` (48 protocol + 15 app
   unit tests).
 - `./gradlew :app:assembleRelease` signs with a locally owned keystore read from
   `~/.bravissima-release/keystore.properties` (override path with

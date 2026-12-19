@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class BravissimaViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,6 +45,12 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _scanError = MutableStateFlow<String?>(null)
     val scanError: StateFlow<String?> = _scanError.asStateFlow()
+
+    private val _managementInfo = MutableStateFlow<Map<String, String>?>(null)
+    val managementInfo: StateFlow<Map<String, String>?> = _managementInfo.asStateFlow()
+    private val _managementError = MutableStateFlow<String?>(null)
+    val managementError: StateFlow<String?> = _managementError.asStateFlow()
+    private var managementJob: Job? = null
 
     private val _routeRequest = MutableStateFlow<String?>(null)
     val routeRequest: StateFlow<String?> = _routeRequest.asStateFlow()
@@ -140,7 +147,21 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     fun dismissError() = repository.dismissError()
 
     fun forgetDevice() {
-        viewModelScope.launch { repository.forgetDevice() }
+        viewModelScope.launch {
+            repository.forgetDevice()
+            _managementInfo.value = null
+            _managementError.value = null
+        }
+    }
+
+    fun refreshManagement() {
+        if (managementJob?.isActive == true) return
+        managementJob = viewModelScope.launch {
+            _managementError.value = null
+            repository.fetchManagementDetails()
+                .onSuccess { _managementInfo.value = it }
+                .onFailure { _managementError.value = it.message ?: "Network details unavailable" }
+        }
     }
 
     fun toggle(feature: SoundbarFeature) {

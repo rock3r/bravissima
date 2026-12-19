@@ -58,6 +58,9 @@ interface SoundbarTransport {
   explanation); probe the feature catalogue once (cache per model+fw) and fetch values.
 - **Rediscovery:** on repeated connection failures, re-run mDNS for the same unique ID and
   offer the new IP; never silently switch devices.
+- **Management plane:** HTTP 54545 FCGI (`HttpManagementClient`) is read-only inside
+  System → Network & diagnostics, fetched after connect/on Refresh with a 2.2 s timeout;
+  values are plain-English formatted and failures never block TCP control.
 - **Session scope:** the connection is owned by an application-scoped repository used while
   the UI is visible or a quick surface requests it. Quick actions (widget/tile) open a
   short-lived session (≤ 4 s budget) if needed, perform the action, update the cache, and

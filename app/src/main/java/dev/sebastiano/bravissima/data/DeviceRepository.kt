@@ -3,6 +3,10 @@ package dev.sebastiano.bravissima.data
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.SubnetScanner
+import dev.sebastiano.bravissima.protocol.http.HttpManagementClient
+import dev.sebastiano.bravissima.ui.ManagementFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.sebastiano.bravissima.protocol.model.FeatureCodec
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
@@ -189,6 +193,14 @@ class DeviceRepository(
 
     /** User-initiated cross-VLAN probe of a /24 subnet for soundbars on TCP 33336. */
     suspend fun scanSubnet(prefix: String): List<ScannedSoundbar> = SubnetScanner.scan(prefix)
+
+    /** Read-only HTTP 54545 management diagnostics (Wi-Fi, IPv4, MACs, AirPlay). */
+    suspend fun fetchManagementDetails(): Result<Map<String, String>> {
+        val device = _stored.value ?: return Result.failure(IllegalStateException("No saved soundbar"))
+        return withContext(Dispatchers.IO) {
+            HttpManagementClient(device.host, timeoutMs = 2_200).get(ManagementFormatter.keys)
+        }
+    }
 
     suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean =
         controller.set(feature, value)

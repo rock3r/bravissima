@@ -53,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.ManagementFormatter
 import dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter
 import dev.sebastiano.bravissima.ui.components.BravissimaSwitch
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
@@ -133,6 +135,9 @@ fun SystemScreen(
     onSetChoice: (SoundbarFeature, String) -> Unit,
     onRename: (String) -> Unit,
     onForget: () -> Unit,
+    managementInfo: Map<String, String>?,
+    managementError: String?,
+    onRefreshManagement: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
@@ -142,6 +147,10 @@ fun SystemScreen(
     var confirmForget by remember { mutableStateOf(false) }
     val externalOn = state.externalControlOn == true
     val target = deviceHost ?: "your soundbar"
+
+    LaunchedEffect(state.link) {
+        if (state.link == LinkPhase.CONNECTED && managementInfo == null) onRefreshManagement()
+    }
 
     if (confirmForget) {
         AlertDialog(
@@ -240,6 +249,9 @@ fun SystemScreen(
                                     onForgetClick = { confirmForget = true },
                                     externalOn = externalOn,
                                     target = target,
+                                    managementInfo = managementInfo,
+                                    managementError = managementError,
+                                    onRefreshManagement = onRefreshManagement,
                                 )
                             }
                         }
@@ -267,6 +279,9 @@ fun SystemScreen(
                             onForgetClick = { confirmForget = true },
                             externalOn = externalOn,
                             target = target,
+                            managementInfo = managementInfo,
+                            managementError = managementError,
+                            onRefreshManagement = onRefreshManagement,
                         )
                     }
                 }
@@ -324,6 +339,9 @@ private fun SystemCategoryContent(
     onForgetClick: () -> Unit,
     externalOn: Boolean,
     target: String,
+    managementInfo: Map<String, String>?,
+    managementError: String?,
+    onRefreshManagement: () -> Unit,
 ) {
     val showAll = categoryId == "all"
     if (showAll || categoryId == "app") {
@@ -349,6 +367,9 @@ private fun SystemCategoryContent(
             state = state,
             expanded = if (showAll) diagnosticsExpanded else true,
             onToggleExpanded = if (showAll) onToggleDiagnostics else null,
+            managementInfo = managementInfo,
+            managementError = managementError,
+            onRefreshManagement = onRefreshManagement,
         )
     }
     if (showAll || categoryId == "about") {
@@ -537,6 +558,9 @@ private fun DiagnosticsCard(
     state: SoundbarState,
     expanded: Boolean,
     onToggleExpanded: (() -> Unit)?,
+    managementInfo: Map<String, String>?,
+    managementError: String?,
+    onRefreshManagement: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     fun text(feature: SoundbarFeature): String? = when (val value = state.snapshot(feature).value) {
@@ -551,6 +575,7 @@ private fun DiagnosticsCard(
             listOf(
                 SoundbarFeature.MODEL,
                 SoundbarFeature.FIRMWARE,
+                SoundbarFeature.SERIAL,
                 SoundbarFeature.MANUFACTURER,
                 SoundbarFeature.DESTINATION,
                 SoundbarFeature.LANGUAGE,
@@ -581,6 +606,38 @@ private fun DiagnosticsCard(
             )
             listOf(SoundbarFeature.TIMEZONE, SoundbarFeature.TEMPERATURE).forEach { feature ->
                 text(feature)?.let { InfoRow(FeatureLabels.label(feature), it) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Network management (HTTP 54545)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onRefreshManagement,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Refresh") }
+            }
+            val rows = ManagementFormatter.displayRows(managementInfo.orEmpty())
+            if (rows.isNotEmpty()) {
+                rows.forEach { (label, value) -> InfoRow(label, value) }
+            } else if (managementError != null) {
+                Text(
+                    "Network management details unavailable: $managementError",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    "Reading network details…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
             }
         }
     }

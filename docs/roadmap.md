@@ -100,6 +100,21 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
   and 5 honestly unverified device tests (Multi-Resume, trackpad click, stylus handwriting
   IME, text-field shortcuts, hover states).
 
+## v1.0.0 — accountless scope complete (2026-12-19)
+
+- All verified TCP 33336 features are exposed: power/volume/mute/input, sound field, 360SSM,
+  virtualizer, Voice Enhancer, Voice Zoom + level, Night mode, iMAX, A/V sync, dual mono,
+  DRC, Auto Volume, bass/rear levels, HDMI CEC/passthrough/standby link/ARC, Bluetooth
+  quality/mode, auto/network-BT standby, auto update, device name, model/firmware/serial/
+  region/language/manufacturer/timezone/temperature, network diagnostics, External Control
+  consent + best-effort revocation.
+- Pushes/unsupported names confirmed not on TCP (`audio.dtsdialogcontrol`, `swphase`, etc.)
+  stay honestly hidden; HTTP 54545 read management is surfaced in System → Network &
+  diagnostics (connection type, internet status, Wi-Fi strength/SSID/security, IPv4/DHCP/
+  gateway/DNS, IPv6, wired/wireless MACs, AirPlay name/status) with its own refresh + error
+  handling. Firmware trigger and router WLAN admin actions remain intentionally excluded.
+- Version bumped to **1.0.0**; signed release APK verified; tag `v1.0.0`.
+
 ## M6 — Phase 2: research / optional (only if the user opts in)
 
 - **Optional gRPC transport** with user-supplied Sony Seeds session keys (import JSON or

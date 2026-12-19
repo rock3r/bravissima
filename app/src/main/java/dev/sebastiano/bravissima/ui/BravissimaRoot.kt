@@ -197,6 +197,8 @@ private fun MainShell(vm: BravissimaViewModel) {
     val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
     val routeRequest by vm.routeRequest.collectAsStateWithLifecycle()
+    val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
+    val managementError by vm.managementError.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(RemoteRoute)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
@@ -312,6 +314,9 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onSetChoice = vm::setChoice,
                                 onRename = vm::renameDevice,
                                 onForget = vm::forgetDevice,
+                                managementInfo = managementInfo,
+                                managementError = managementError,
+                                onRefreshManagement = vm::refreshManagement,
                             )
                         }
                     },
