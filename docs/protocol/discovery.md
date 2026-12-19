@@ -46,7 +46,7 @@ Parsing rules from the official app (dex) and confirmed on the live record:
 ### Cross-VLAN note
 
 mDNS is multicast (`224.0.0.251:5353` / `ff02::fb`). Many VLAN setups only deliver it with
-an mDNS reflector. On the reference network it does reach VLAN A, but the app must still:
+an mDNS reflector. When it does not cross the boundary, the app must still:
 
 - fall back to a stored IP / manual IP entry,
 - resolve `sonyaudio.local` best-effort and otherwise use the stored IP,

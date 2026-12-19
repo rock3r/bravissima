@@ -1,19 +1,19 @@
 # Observed device: BRAVIA Theatre Bar 9
 
-All observations below were made on 2026-12-18 from a client on **VLAN A (198.51.100.0/24)**
-against the soundbar on **VLAN B (192.0.2.0/24)** — i.e. across the routed boundary, with
-no phone on VLAN B and no Sony account involved. Values that identify the household (IP,
-MAC, serial, friendly name, unique ID) are intentionally omitted or redacted here.
+All observations below were made on 2026-12-18 from a client on one subnet/VLAN against the
+soundbar on another routed subnet/VLAN — across the routed boundary, with no Sony account
+involved. Values that identify a household (IP, MAC, serial, friendly name, unique ID) are
+intentionally omitted or redacted here; identifiers below are synthetic examples.
 
 ## mDNS presence
 
-Browsing `_sonysmarthome._tcp` from VLAN A works (mDNS reflector on the network):
+Browsing `_sonysmarthome._tcp` works across routed VLANs when an mDNS reflector is present:
 
 ```
 Instance:  BRAVIA Theatre Bar 9-<40-hex unique id>
 Host:      sonyaudio.local.:55051
 TXT:       capId=0xdeadbeef dest=EU fwVer=001.441 ifVer=10380 imName=HT-A9000
-           ipAddr=<vlan2-ip> mColor=Default mNumber=0x2602 protoVer=0x10 rCounter=0x01
+           ipAddr=<soundbar-ip> mColor=Default mNumber=0x2602 protoVer=0x10 rCounter=0x01
 ```
 
 - Instance name format: `<model marketing name>-<deviceUniqueId>`

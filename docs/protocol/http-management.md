@@ -37,7 +37,7 @@ features is recommended; very large groups risk timeouts.
 Write:
 
 ```json
-{"type":"http_set","packet":[{"id":1,"feature":"network.devicename","value":"Example Soundbar"}]}
+{"type":"http_set","packet":[{"id":1,"feature":"network.devicename","value":"My Soundbar"}]}
 ```
 
 ### Response

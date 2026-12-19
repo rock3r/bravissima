@@ -195,5 +195,5 @@ gRPC/now-playing is added; not part of v1.
 - `rock3r/android-ux-skills` gates: `adaptive detect --tier 3`, `adaptive status`,
   `adaptive capture/test` on emulator reference sizes; motion `detect` after edits;
   `review-android-motion` before merging motion work.
-- Manual device verification against the Bar 9 over VLAN A → VLAN B (power, volume, input,
+- Manual device verification against the Bar 9 across routed VLANs/subnets (power, volume, input,
   notifications from another client, External Control already on, no-account flow).

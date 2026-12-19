@@ -4,7 +4,7 @@ This is the accountless control plane Bravissima uses for the Bar 9. It is a com
 line-oriented JSON protocol (legacy Sony IP control, also called CIS-IP2 in community
 work). No authentication, no TLS, no cloud.
 
-Verified on the Bar 9 (`HT-A9000`, fw `001.441`) on 2026-12-18 from VLAN A to VLAN B.
+Verified on the Bar 9 (`HT-A9000`, fw `001.441`) on 2026-12-18 across routed VLANs/subnets.
 
 ## Bootstrap: External Control
 

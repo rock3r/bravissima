@@ -2,11 +2,11 @@
 
 ## Primary observations (this project)
 
-- Device: BRAVIA Theatre Bar 9 (`HT-A9000`, model `0x2602`, fw `001.441`) on a routed VLAN,
-  probed 2026-12-18. Raw captures and the APK analysis live outside this repo in
-  `local analysis/` and are not committed.
-- Official app: Sony | BRAVIA Connect `jp.co.sony.hes.home` 3.11.0, pulled from the user's
-  reference Android phone. Used for protocol facts only (manifest, Flutter assets/config, GATT map,
+- Device: BRAVIA Theatre Bar 9 (`HT-A9000`, model `0x2602`, fw `001.441`) across routed
+  VLANs/subnets, probed 2026-12-18. Raw captures and APK analysis live outside this repo
+  and are not committed.
+- Official app: Sony | BRAVIA Connect `jp.co.sony.hes.home` 3.11.0, analyzed from an
+  Android package. Used for protocol facts only (manifest, Flutter assets/config, GATT map,
   endpoint strings, component list). No code, assets or copy copied.
 - On-device interface: mDNS `_sonysmarthome._tcp`, TCP 33336, HTTP 54545, gRPC 55051
   reflection/`GetCapabilities`.

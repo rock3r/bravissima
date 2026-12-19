@@ -21,7 +21,7 @@ no cloud and no phone on the soundbar's VLAN, and adds first-class widgets and Q
 controls the official app does not have.
 
 ## Operating Context
-Phone on VLAN A, soundbar on VLAN B (routed privately); home; one-handed quick actions
+Phone and soundbar may sit on different VLANs/subnets (routed); home listening; one-handed quick actions
 many times a day; occasional deep settings; interruptions and standby. No internet dependency.
 
 ## Capabilities and Constraints

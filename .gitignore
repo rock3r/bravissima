@@ -22,6 +22,8 @@ captures/
 !debug.keystore
 *.pem
 keystore.properties
+signing.properties
+release.properties
 session_keys*.json
 *.har
 

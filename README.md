@@ -28,8 +28,8 @@ surfaces.
 ## Hard requirements
 
 1. **No Sony account** to discover, enable, configure or control the soundbar.
-2. **Works across VLANs.** The phone stays on VLAN A; the soundbar is on VLAN B. Unicast
-   LAN traffic from VLAN A to VLAN B works. mDNS discovery stops after a short window and
+2. **Works across VLANs.** The phone and soundbar can sit on different VLANs/subnets;
+   unicast LAN traffic across the routed boundary works. mDNS discovery stops after a short window and
    the onboarding screen offers manual IP entry plus an on-request /24 subnet probe (TCP
    33336 `system.modeltype`) for networks without an mDNS reflector; once connected, the
    device is remembered and reconnects automatically.
@@ -42,14 +42,14 @@ surfaces.
    (`design-android-ui`, `animate-compose`, `improve-android-adaptive`). See
    [`docs/ux/`](docs/ux/).
 
-## What we learned (verified on the real Bar 9)
+## What we learned (verified on a BRAVIA Theatre Bar 9)
 
 | Thing | Finding |
 |---|---|
 | Official app | `jp.co.sony.hes.home` 3.11.0 — Flutter (Dart 3.11.5) with a native Android shell. Acquires Sony Seeds OAuth tokens and per-device session keys from the cloud. |
 | Local control (accountless) | **TCP 33336 JSON** (legacy IP control) works without any authentication and pushes `notify` state updates to every connected client. |
 | Enabling it | When External Control is off, TCP `set system.externalcontrol = on` succeeds **unauthenticated**. Verified on the Bar 9: all control features came alive immediately. |
-| Discovery | mDNS `_sonysmarthome._tcp` → `sonyaudio.local:55051` with TXT record (`imName=HT-A9000`, `mNumber=0x2602`, `fwVer=001.441`, `ipAddr=…`). Works from VLAN A via the mDNS reflector. |
+| Discovery | mDNS `_sonysmarthome._tcp` → `sonyaudio.local:55051` with TXT record (`imName=HT-A9000`, `mNumber=0x2602`, `fwVer=001.441`, `ipAddr=…`). Works across routed VLANs when an mDNS reflector is present. |
 | Management HTTP | `:54545` serves a lighttpd web UI and `POST /fcgi-bin/request.fcgi` (`http_get`/`http_set`), useful for network info, device name, firmware status. |
 | BLE | The Bar 9 exposes only setup/registration/Wi-Fi-sharing GATT services (`5b833e0b`, `5b833e0e`, `5b833e0f`, `5b833e11`). It does **not** expose the Tandem-over-BLE control service (`5b833e25`), so BLE is not a control path on this model. BLE-only models (e.g. HT-B600) are different. |
 | gRPC `:55051` | `ControlDeviceService`: full push/now-playing/extended-settings surface, but `ConfirmKeys` requires Sony Seeds-issued HMAC keys (a dummy key is rejected with `INVALID_ARGUMENT`). Only `GetCapabilities`, `ConfirmSignin` and `StopNotifyStates` answered without valid credentials. |
@@ -73,7 +73,7 @@ docs/
   roadmap.md              milestones and acceptance criteria
   research/
     official-app.md       BRAVIA Connect app analysis (package, components, GATT, assets, cloud)
-    device-bar9.md        observations on our Bar 9 (mDNS, BLE, ports, HTTP, TCP, gRPC)
+    device-bar9.md        observations on the Bar 9 (mDNS, BLE, ports, HTTP, TCP, gRPC)
   protocol/
     discovery.md          mDNS + BLE advertisement fingerprint
     lan-tcp.md            TCP 33336 JSON protocol, feature catalog, notifications
@@ -86,13 +86,19 @@ docs/
     panel-2026-12-18.md   Synthetic UXR triad findings, fixes and remaining follow-ups
     uxd-panel-2026-12-19.md Synthetic craft UXD panel (6 UXD experts + director) decisions
   references.md           prior art and clean-room boundaries
+  third-party/
+    torph-compose-LICENSE.txt  MIT notice for Torph text morphing
 tools/
   probe_bar9.py           accountless TCP probe: reads features, pushes notifications
+LICENSE                   Apache License 2.0
+NOTICE                    copyright and third-party notices
 PRODUCT.md                product facts (android-ux-skills)
+DESIGN.md                 Material 3 Expressive design tokens
+MOTION.md                 motion language contract
 ```
 
 Research artifacts (APK copies, decompiled output, extracted strings, prior-art clones) live
-**outside this repo**, in `local analysis/`, and are gitignored from the start.
+**outside this repo** and are never committed.
 
 ## Clean-room policy
 
@@ -122,4 +128,6 @@ on the device and in captures:
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+Licensed under the **Apache License, Version 2.0** — see [`LICENSE`](LICENSE) and
+[`NOTICE`](NOTICE). Third-party notices are listed in `NOTICE` and
+[`docs/third-party/`](docs/third-party/).

@@ -1,10 +1,10 @@
 # Sony | BRAVIA Connect — app analysis
 
 Reference subject: **Sony | BRAVIA Connect**, package `jp.co.sony.hes.home`, version
-**3.11.0** (versionCode `31100073`), pulled from the user's reference Android phone on 2026-12-18.
+**3.11.0** (versionCode `31100073`), pulled from the  reference Android phone on 2026-12-18.
 
 Analysis was done on copies kept outside this repository
-(`local analysis/apktool`, `…/jadx`, `…/unpack-split`, `…/libapp.strings`).
+(local scratch tooling outside the repository).
 Only protocol facts and product observations are recorded here.
 
 ## Shape of the app
@@ -46,7 +46,7 @@ Only protocol facts and product observations are recorded here.
 | Support chatbot | `https://www.sony.com/electronics/support/digibot/api/v1/…` |
 
 Sign-in returns to the custom scheme `ssh-app://signin`. The app registers the device to
-the user's Sony account over BLE, caches per-device state with a `capabilityId` and
+the  Sony account over BLE, caches per-device state with a `capabilityId` and
 `attributeId`, and acquires per-device Seeds session keys for the local gRPC plane.
 
 ## Local protocols used by the app

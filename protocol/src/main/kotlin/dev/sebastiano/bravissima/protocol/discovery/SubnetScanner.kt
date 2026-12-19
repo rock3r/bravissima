@@ -24,7 +24,7 @@ data class ScannedSoundbar(val host: String, val modelName: String) {
 
 /**
  * Cross-VLAN discovery fallback: mDNS multicast does not cross VLANs, so when the user
- * supplies a /24 subnet prefix (e.g. `192.0.2` or `192.0.2.0/24`) we probe port 33336
+ * supplies a /24 subnet prefix (e.g. `192.168.0` or `192.168.0.0/24`) we probe port 33336
  * on each host and identify soundbars by their unauthenticated `system.modeltype` reply.
  *
  * Calls are user-initiated only, run concurrently off the main thread, and are bounded by

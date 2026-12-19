@@ -114,7 +114,7 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
         _scanError.value = null
         if (SubnetScanner.hostsFor(prefix) == null) {
             _scanResults.value = emptyList()
-            _scanError.value = "Enter a /24 network like 192.0.2"
+            _scanError.value = "Enter a /24 network like 192.168.0"
             return
         }
         viewModelScope.launch {

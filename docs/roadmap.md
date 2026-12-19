@@ -5,9 +5,9 @@ gRPC transport later if the user wants it.
 
 ## M0 — Research, scoping, clean-room setup (done)
 
-- [x] Pull BRAVIA Connect 3.11.0 from the reference Android phone; analyze manifest, Flutter assets,
+- [x] Analyze BRAVIA Connect 3.11.0 (manifest, Flutter assets,
       GATT map, cloud/local endpoints (artifacts kept outside repo).
-- [x] Probe the Bar 9 from VLAN A: mDNS, BLE GATT, TCP 33336, HTTP 54545, gRPC 55051.
+- [x] Probe the Bar 9 across routed VLANs/subnets: mDNS, BLE GATT, TCP 33336, HTTP 54545, gRPC 55051.
 - [x] Verify accountless bootstrap (`set system.externalcontrol on`) and push notifications.
 - [x] Verify gRPC handshake rejects arbitrary HMAC keys; record capability JSON fixture.
 - [x] Write protocol specs, device/app research, scoping matrix, architecture, UX brief.
@@ -42,7 +42,7 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 - Android manifest: permissions (`INTERNET`, `ACCESS_NETWORK_STATE`,
   `CHANGE_WIFI_MULTICAST_STATE`, `POST_NOTIFICATIONS` only if notifications used), no
   location/BLE needed for TCP/mDNS; exported components minimal; no orientation locks.
-- **Exit:** debug build installs on the reference Android phone; navigable adaptive shell; Studio
+- **Exit:** debug build installs on an Android phone/emulator; navigable adaptive shell; Studio
   theme applied; `adaptive detect --tier 3` clean; unit tests pass.
 
 ## M3 — Onboarding + Remote UI — core done

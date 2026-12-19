@@ -4,7 +4,7 @@
 
 Small standard-library probe for the accountless TCP control plane (port 33336)
 described in `docs/protocol/lan-tcp.md`. Works from any machine that can route to the
-soundbar (including another VLAN).
+soundbar (including another VLAN/subnet).
 
 ```sh
 # read-only probe of the everyday features

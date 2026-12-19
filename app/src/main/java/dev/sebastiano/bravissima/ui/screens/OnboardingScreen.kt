@@ -90,7 +90,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     var userRequestedSearch by rememberSaveable { mutableStateOf(false) }
     var discoveryStarted by rememberSaveable { mutableStateOf(false) }
     var showNetworkTools by rememberSaveable { mutableStateOf(false) }
-    var subnetPrefix by rememberSaveable { mutableStateOf("192.0.2") }
+    var subnetPrefix by rememberSaveable { mutableStateOf("192.168.0") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
@@ -528,7 +528,7 @@ private fun DiscoveryPane(
             OutlinedTextField(
                 value = manualIp,
                 onValueChange = onManualIpChange,
-                label = { Text("Soundbar IP address (e.g. 192.0.2.10)") },
+                label = { Text("Soundbar IP address (e.g. 192.168.0.10)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -558,7 +558,7 @@ private fun DiscoveryPane(
             OutlinedTextField(
                 value = subnetPrefix,
                 onValueChange = onSubnetPrefixChange,
-                label = { Text("Subnet (e.g. 192.0.2)") },
+                label = { Text("Subnet (e.g. 192.168.0)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),

@@ -11,7 +11,7 @@ official app gates everything behind cloud auth.
 
 1. **Accountless**: never require a Sony account, OAuth, or cloud service to discover,
    enable, configure, or control the soundbar.
-2. **Cross-VLAN**: works with the phone on VLAN A and the soundbar on VLAN B (unicast
+2. **Cross-VLAN**: works with the phone and soundbar on different VLANs/subnets (unicast
    works; mDNS via reflector or stored IP).
 3. **Fast surfaces**: home-screen widgets and Quick Settings toggles/popups.
 4. **Feature parity**: cover the official app's soundbar features as fully as the device
@@ -37,7 +37,7 @@ official app gates everything behind cloud auth.
 | Constraint | Evidence |
 |---|---|
 | Reference device | BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, fw `001.441`, EU) |
-| Cross-VLAN reachability | VLAN A → 192.0.2.10: TCP 33336, HTTP 54545, gRPC 55051 all reachable; mDNS `_sonysmarthome._tcp` visible |
+| Cross-VLAN reachability | Across routed VLANs/subnets: TCP 33336, HTTP 54545, gRPC 55051 reachable; mDNS `_sonysmarthome._tcp` visible |
 | Accountless control exists | TCP 33336 is unauthenticated; `set system.externalcontrol on` works while it is off |
 | Accountless push state | TCP `notify` messages broadcast to connected sockets |
 | Accountless diagnostics | HTTP 54545 FCGI reads network/system info |
