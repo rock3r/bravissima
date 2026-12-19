@@ -36,6 +36,7 @@ class DeviceRepository(
     val controller: SoundbarController,
     private val healLookup: suspend (StoredDevice) -> DiscoveredSoundbar? = { null },
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val onForgetCleanup: suspend () -> Unit = {},
 ) {
     val state: StateFlow<SoundbarState> = controller.state
 
@@ -121,7 +122,11 @@ class DeviceRepository(
     }
 
     /** Connect to a host from onboarding; saves it only once the bar is reachable and usable. */
-    suspend fun connectAndSave(host: String, discovered: DiscoveredSoundbar? = null): Boolean {
+    suspend fun connectAndSave(
+        host: String,
+        discovered: DiscoveredSoundbar? = null,
+        acceptNoticeOnSuccess: Boolean = false,
+    ): Boolean {
         val trimmed = host.trim()
         if (trimmed.isEmpty()) return false
         manualDisconnect = false
@@ -141,6 +146,7 @@ class DeviceRepository(
                         displayName = friendly?.takeIf { it.isNotBlank() } ?: discovered?.displayName,
                     ),
                 )
+                if (acceptNoticeOnSuccess) store.setNoticeAccepted(true)
             }
             ok
         }
@@ -151,7 +157,9 @@ class DeviceRepository(
         manualDisconnect = false
         connectMutex.withLock {
             if (controller.state.value.link == LinkPhase.CONNECTED) return
-            var ok = controller.connect(DeviceEndpoint(device.host), enableExternalControl = true)
+            // Never silently re-enable External Control on reconnect/refresh: if the user turned
+            // it off on the soundbar, surface that instead of reversing their choice.
+            var ok = controller.connect(DeviceEndpoint(device.host), enableExternalControl = false)
             if (!ok && allowHeal && !manualDisconnect && !device.uniqueId.isNullOrBlank() &&
                 nowMillis() - lastHealAttemptAt >= HEAL_COOLDOWN_MS
             ) {
@@ -164,7 +172,7 @@ class DeviceRepository(
                         modelName = healed.identifiedModelName ?: healed.modelName.ifBlank { device.modelName },
                         displayName = healed.friendlyName?.takeIf { it.isNotBlank() } ?: device.displayName,
                     )
-                    ok = controller.connect(DeviceEndpoint(newHost), enableExternalControl = true)
+                    ok = controller.connect(DeviceEndpoint(newHost), enableExternalControl = false)
                     if (ok) {
                         store.saveDevice(updated)
                         _stored.value = updated
@@ -234,11 +242,15 @@ class DeviceRepository(
         }
         controller.disconnect()
         store.clearDevice()
+        // Forget means forget: reset the one-time consent and wipe the optional authenticated
+        // credentials, background renewal work and cached widget/Quick Settings surfaces.
+        store.setNoticeAccepted(false)
         _stored.value = null
+        runCatching { onForgetCleanup() }
         _forgetNotice.value = if (wasOn && !turnedOff) {
-            "Bravissima could not turn External Control off remotely. The soundbar may still accept " +
-                "unauthenticated LAN control on TCP 33336 — turn External Control off in the soundbar's " +
-                "own settings (Setup → Advanced Settings → External Control) or from your TV menu."
+            "External Control may still be on. Turn it off in the soundbar's advanced settings " +
+                "(Setup → Advanced Settings → External Control) to prevent other devices on your " +
+                "network from controlling it."
         } else {
             null
         }

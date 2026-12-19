@@ -103,11 +103,11 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
         _routeRequest.value = null
     }
 
-    fun connect(host: String, discovered: DiscoveredSoundbar?) {
+    fun connect(host: String, discovered: DiscoveredSoundbar?, acceptNoticeOnSuccess: Boolean = false) {
         viewModelScope.launch {
             _busy.value = true
             try {
-                repository.connectAndSave(host, discovered)
+                repository.connectAndSave(host, discovered, acceptNoticeOnSuccess)
             } finally {
                 _busy.value = false
             }
@@ -160,6 +160,8 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun startGrpcSignIn(): String? = grpcRepository.startSignIn()
+
+    fun cancelGrpcSignIn(message: String? = null) = grpcRepository.cancelSignIn(message)
 
     fun handleGrpcAuthRedirect(uri: String) {
         grpcRepository.completeSignIn(uri)

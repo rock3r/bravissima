@@ -107,6 +107,19 @@ class SoundbarControllerTest {
     }
 
     @Test
+    fun refreshAllDoesNotReEnableExternalControlTurnedOffOnBar() = runTest {
+        val fake = fakeWith()
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        assertTrue(controller.connect(endpoint, enableExternalControl = false))
+        fake.responses["system.externalcontrol"] = "off"
+        // Simulate the user intentionally switching External Control off on the soundbar.
+        assertFalse(controller.refreshAll())
+        assertTrue(fake.setCalls.none { it.first == "system.externalcontrol" })
+        assertEquals(false, controller.state.value.externalControlOn)
+        assertTrue(controller.state.value.lastError!!.contains("External Control"))
+    }
+
+    @Test
     fun optimisticSetConfirmsAndSendsTypedValue() = runTest {
         val fake = fakeWith()
         val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)

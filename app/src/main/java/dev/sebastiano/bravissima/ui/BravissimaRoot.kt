@@ -3,8 +3,17 @@ package dev.sebastiano.bravissima.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -110,14 +119,22 @@ private enum class TopLevelDestination(
 fun BravissimaRoot(vm: BravissimaViewModel) {
     val context = LocalContext.current
     var hasLocalNetwork by remember { mutableStateOf(hasLocalNetworkPermission(context)) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { granted -> hasLocalNetwork = granted }
-
-    LaunchedEffect(Unit) {
-        if (!hasLocalNetwork) {
-            permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    ) { granted ->
+        hasLocalNetwork = granted
+        permissionDenied = !granted
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasLocalNetwork = hasLocalNetworkPermission(context)
+            }
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val loaded by vm.loaded.collectAsStateWithLifecycle()
@@ -126,7 +143,18 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         when {
             !hasLocalNetwork -> LocalNetworkPermissionScreen(
+                denied = permissionDenied,
                 onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+                onOpenSettings = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
             )
             !loaded -> LoadingScreen()
             stored == null -> OnboardingScreen(vm)
@@ -159,7 +187,11 @@ private fun LoadingScreen() {
 }
 
 @Composable
-private fun LocalNetworkPermissionScreen(onRequest: () -> Unit) {
+private fun LocalNetworkPermissionScreen(
+    denied: Boolean,
+    onRequest: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -169,22 +201,32 @@ private fun LocalNetworkPermissionScreen(onRequest: () -> Unit) {
         SoundFieldOrb(OrbStyle.CONNECTING, Modifier.height(120.dp).fillMaxWidth())
         Spacer(Modifier.height(20.dp))
         Text(
-            "Allow local network access",
+            "Connect to your soundbar",
             style = MaterialTheme.typography.headlineSmall,
             color = cs.onSurface,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Bravissima talks to your soundbar directly on your own Wi-Fi or Ethernet network. " +
-                "Android needs permission to reach devices on the local network. Nothing is sent to the internet.",
+            if (denied) {
+                "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
+            } else {
+                "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("Allow local network access")
+        Button(
+            onClick = if (denied) onOpenSettings else onRequest,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(if (denied) "Open app settings" else "Continue")
+        }
+        if (denied) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onRequest) { Text("Try again") }
         }
     }
 }
@@ -202,6 +244,7 @@ private fun MainShell(vm: BravissimaViewModel) {
     val managementError by vm.managementError.collectAsStateWithLifecycle()
     val grpcState by vm.grpcState.collectAsStateWithLifecycle()
     var delayedOfflineError by remember { mutableStateOf<String?>(null) }
+    var offlineSinceElapsed by remember { mutableStateOf<Long?>(null) }
     val backStack = rememberNavBackStack(RemoteRoute)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
@@ -322,6 +365,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onRefreshManagement = vm::refreshManagement,
                                 grpcState = grpcState,
                                 onStartGrpcSignIn = vm::startGrpcSignIn,
+                                onCancelGrpcSignIn = vm::cancelGrpcSignIn,
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
                                 onRefreshGrpc = vm::refreshGrpc,
@@ -346,33 +390,42 @@ private fun MainShell(vm: BravissimaViewModel) {
                         )
                     }
                     val error = state.lastError
-                    // Connection failures are retried automatically by the repository; wait
-                    // before raising an alarm so a brief browser handoff/network blip never
-                    // flashes a false "can't reach the soundbar" notice. In-session command
-                    // failures (still CONNECTED) stay immediate.
+                    // Connection failures are retried automatically. Keep one persistent
+                    // offline-since timestamp across DISCONNECTED/CONNECTING transitions so
+                    // repeated reconnect attempts cannot indefinitely postpone the notice.
                     LaunchedEffect(error, state.link) {
-                        if (error.isNullOrBlank()) {
-                            delayedOfflineError = null
-                        } else if (state.link == LinkPhase.DISCONNECTED) {
-                            delayedOfflineError = null
-                            delay(8_000)
-                            if (state.lastError == error && state.link == LinkPhase.DISCONNECTED) {
+                        when {
+                            state.link == LinkPhase.CONNECTED -> {
+                                offlineSinceElapsed = null
+                                delayedOfflineError = if (error.isNullOrBlank()) null else error
+                            }
+                            state.link == LinkPhase.CONNECTING -> {
+                                // Preserve offlineSinceElapsed; hide the notice while trying.
+                                delayedOfflineError = null
+                            }
+                            !error.isNullOrBlank() -> {
+                                if (offlineSinceElapsed == null) {
+                                    offlineSinceElapsed = SystemClock.elapsedRealtime()
+                                }
+                                val remaining = 8_000L - (SystemClock.elapsedRealtime() - (offlineSinceElapsed ?: 0L))
+                                if (remaining > 0) delay(remaining)
                                 delayedOfflineError = error
                             }
-                        } else if (state.link == LinkPhase.CONNECTED) {
-                            delayedOfflineError = error
-                        } else {
-                            delayedOfflineError = null
+                            else -> delayedOfflineError = null
                         }
                     }
                     val shownError = delayedOfflineError
                     if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
                         FloatingNotice(
                             text = shownError,
-                            primaryLabel = "Retry",
+                            primaryLabel = if (state.link == LinkPhase.DISCONNECTED) "Retry" else "Refresh",
                             onPrimary = vm::retry,
                             secondaryLabel = "Dismiss",
-                            onSecondary = vm::dismissError,
+                            onSecondary = {
+                                vm.dismissError()
+                                delayedOfflineError = null
+                                offlineSinceElapsed = null
+                            },
                         )
                     }
                 }

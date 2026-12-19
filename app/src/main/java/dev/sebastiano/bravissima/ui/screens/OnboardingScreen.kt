@@ -82,7 +82,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val scanRunning by vm.scanRunning.collectAsStateWithLifecycle()
     val scanResults by vm.scanResults.collectAsStateWithLifecycle()
     val scanError by vm.scanError.collectAsStateWithLifecycle()
-    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
+    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = false)
     val forgetNotice by vm.forgetNotice.collectAsStateWithLifecycle()
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
 
@@ -111,12 +111,13 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
 
     val connecting = busy || state.link == LinkPhase.CONNECTING
     val hits = DiscoveryMerger.merge(discovered, scanResults)
-    val revealNetworkTools = showNetworkTools ||
-        (!searchAllowed && hits.isEmpty()) ||
-        (searchAllowed && discoveryStarted && !scanning && hits.isEmpty())
+    // Keep failure recovery user-driven: do not auto-expand both manual tools; the
+    // "Connect by IP" affordance is always available below.
+    val revealNetworkTools = showNetworkTools
+    val hasSupportedHit = hits.any { it.supported }
 
-    LaunchedEffect(hits.isNotEmpty()) {
-        if (hits.isNotEmpty()) vm.stopDiscovery()
+    LaunchedEffect(hasSupportedHit) {
+        if (hasSupportedHit) vm.stopDiscovery()
     }
 
     fun startConnect(host: String, device: DiscoveredSoundbar?) {
@@ -157,8 +158,9 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
             confirmButton = {
                 Button(onClick = {
                     pending = null
-                    vm.acceptNotice()
-                    vm.connect(request.host, request.device)
+                    // Persist the consent only after the connection actually succeeds, so a
+                    // failed probe can never bypass the disclosure on the next device.
+                    vm.connect(request.host, request.device, acceptNoticeOnSuccess = true)
                 }) { Text("Turn on & connect") }
             },
             dismissButton = {

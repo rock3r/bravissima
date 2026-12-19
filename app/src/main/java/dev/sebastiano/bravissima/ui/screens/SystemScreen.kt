@@ -164,6 +164,7 @@ fun SystemScreen(
     onRefreshManagement: () -> Unit,
     grpcState: GrpcUiState,
     onStartGrpcSignIn: () -> String?,
+    onCancelGrpcSignIn: (String?) -> Unit,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -285,6 +286,7 @@ fun SystemScreen(
                                     onRefreshManagement = onRefreshManagement,
                                     grpcState = grpcState,
                                     onStartGrpcSignIn = onStartGrpcSignIn,
+                                    onCancelGrpcSignIn = onCancelGrpcSignIn,
                                     onImportGrpcKeys = onImportGrpcKeys,
                                     onRemoveGrpcKeys = onRemoveGrpcKeys,
                                     onRefreshGrpc = onRefreshGrpc,
@@ -322,6 +324,7 @@ fun SystemScreen(
                             onRefreshManagement = onRefreshManagement,
                             grpcState = grpcState,
                             onStartGrpcSignIn = onStartGrpcSignIn,
+                            onCancelGrpcSignIn = onCancelGrpcSignIn,
                             onImportGrpcKeys = onImportGrpcKeys,
                             onRemoveGrpcKeys = onRemoveGrpcKeys,
                             onRefreshGrpc = onRefreshGrpc,
@@ -389,6 +392,7 @@ private fun SystemCategoryContent(
     onRefreshManagement: () -> Unit,
     grpcState: GrpcUiState,
     onStartGrpcSignIn: () -> String?,
+    onCancelGrpcSignIn: (String?) -> Unit,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -408,6 +412,7 @@ private fun SystemCategoryContent(
         GrpcExtendedCard(
             grpcState = grpcState,
             onStartGrpcSignIn = onStartGrpcSignIn,
+            onCancelGrpcSignIn = onCancelGrpcSignIn,
             onImportGrpcKeys = onImportGrpcKeys,
             onRemoveGrpcKeys = onRemoveGrpcKeys,
             onRefreshGrpc = onRefreshGrpc,
@@ -813,6 +818,7 @@ private fun BravissimaGroupCard(
 private fun GrpcExtendedCard(
     grpcState: GrpcUiState,
     onStartGrpcSignIn: () -> String?,
+    onCancelGrpcSignIn: (String?) -> Unit,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -827,6 +833,8 @@ private fun GrpcExtendedCard(
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
+        }.onFailure {
+            onCancelGrpcSignIn("Couldn't open a browser for Sony sign-in.")
         }
     }
     var showImport by remember { mutableStateOf(false) }
@@ -876,7 +884,17 @@ private fun GrpcExtendedCard(
         if (grpcState.signingIn) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                Text("Complete Sony sign-in in your browser…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("Complete Sony sign-in in your browser…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onCancelGrpcSignIn(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel")
+                }
+            }
+            grpcState.error?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+            }
+            TextButton(onClick = { launchSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Try again")
             }
         } else if (!grpcState.configured || grpcState.reauthRequired) {
             Button(
@@ -889,6 +907,13 @@ private fun GrpcExtendedCard(
                 Spacer(Modifier.height(6.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
+            if (grpcState.configured) {
+                OutlinedButton(
+                    onClick = { confirmRemove = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (grpcState.accountBacked) "Sign out" else "Remove keys") }
+            }
             TextButton(onClick = { showImport = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Advanced: import keys JSON")
             }
@@ -896,8 +921,8 @@ private fun GrpcExtendedCard(
         } else {
             val status = when {
                 grpcState.connecting -> "Connecting authenticated session…"
-                grpcState.connected -> "Connected"
                 grpcState.error != null -> grpcState.error
+                grpcState.connected -> "Connected"
                 else -> "Not connected"
             }
             InfoRow("Status", status)

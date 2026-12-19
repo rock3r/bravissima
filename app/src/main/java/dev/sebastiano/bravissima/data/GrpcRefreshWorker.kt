@@ -56,12 +56,17 @@ class GrpcKeyRefreshWorker(
             val auth = SeedsAuthClient()
             val tokens = auth.refreshTokens(refreshToken)
             val fresh = auth.fetchSessionKeys(tokens.accessToken, material.deviceId, tokens, refreshToken)
-            store.save(GrpcProtocol.encodeKeyMaterial(fresh))
+            if (!store.saveIfCurrent(material, GrpcProtocol.encodeKeyMaterial(fresh))) {
+                // Signed out, forgotten or switched account while the request was in flight.
+                return Result.success()
+            }
+            store.recordRefreshSuccess()
             Result.success()
         } catch (e: Exception) {
+            store.recordRefreshFailure()
             // Transient network/Seeds failures retry with backoff; a revoked refresh token
             // cannot be fixed in the background and will surface as "sign in again" on open.
-            val revoked = e.message?.contains("HTTP 400") == true || e.message?.contains("HTTP 401") == true
+            val revoked = GrpcRefreshPolicy.isAuthRefreshRejection(e)
             if (revoked) Result.success() else if (runAttemptCount < 3) Result.retry() else Result.success()
         }
     }

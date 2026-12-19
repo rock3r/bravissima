@@ -237,12 +237,17 @@ class SoundbarController(
     suspend fun refreshAll(): Boolean {
         val t = transport ?: return false
         return try {
-            val externalOk = bootstrapExternalControl(t, allowEnable = true)
+            // Refresh must observe, not reverse, a deliberate External Control opt-out.
+            val externalOk = bootstrapExternalControl(t, allowEnable = false)
             if (externalOk) {
                 probeFeatures(t)
                 if (_state.value.link == LinkPhase.CONNECTED) {
                     _state.update { it.copy(lastError = null) }
                     startPolling(t)
+                }
+            } else {
+                _state.update {
+                    it.copy(lastError = "External Control is off. Enable it to control the soundbar.")
                 }
             }
             externalOk && _state.value.link == LinkPhase.CONNECTED

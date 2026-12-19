@@ -17,10 +17,12 @@ import dev.sebastiano.bravissima.protocol.transport.TcpSoundbarTransport
 import androidx.glance.appwidget.updateAll
 import dev.sebastiano.bravissima.quick.QuickSurfaceProjector
 import dev.sebastiano.bravissima.quick.SurfaceCache
+import dev.sebastiano.bravissima.quick.requestTileRefresh
 import dev.sebastiano.bravissima.widget.SoundbarWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -45,34 +47,46 @@ class AppContainer(context: Context) {
     )
     val discovery = DiscoveryManager(context.applicationContext)
     val surfaceCache = SurfaceCache(context.applicationContext)
-    val repository = DeviceRepository(
+    private val appContext = context.applicationContext
+    private val grpcKeyStore = GrpcKeyStore(appContext)
+    val repository: DeviceRepository = DeviceRepository(
         scope = appScope,
         store = deviceStore,
         controller = controller,
         healLookup = { device -> device.uniqueId?.let { discovery.findMatching(it) } },
+        onForgetCleanup = {
+            grpcRepository.removeKeys()
+            surfaceCache.clear()
+            requestTileRefresh(appContext)
+            runCatching { SoundbarWidget().updateAll(appContext) }
+        },
     )
-    private val grpcKeyStore = GrpcKeyStore(context.applicationContext)
-    val grpcRepository = GrpcRepository(
+    val grpcRepository: GrpcRepository = GrpcRepository(
         scope = appScope,
         keyStore = grpcKeyStore,
         uniqueIdProvider = { repository.stored.value?.uniqueId },
-        scheduleBackgroundRefresh = { GrpcRefreshScheduler.schedule(context.applicationContext) },
-        cancelBackgroundRefresh = { GrpcRefreshScheduler.cancel(context.applicationContext) },
+        scheduleBackgroundRefresh = { GrpcRefreshScheduler.schedule(appContext) },
+        cancelBackgroundRefresh = { GrpcRefreshScheduler.cancel(appContext) },
     )
-    private val appContext = context.applicationContext
 
     init {
         // Resume background key refresh for existing signed-in installs after upgrade/boot.
         if (grpcKeyStore.hasStoredKeyMaterial()) GrpcRefreshScheduler.schedule(context.applicationContext)
-        // Keep the warm cache and home-screen widgets in sync with relevant state fields only.
+        // Observe link *and* stored host: on first setup the link becomes CONNECTED just before
+        // the device is persisted, so watching link alone misses the initial authenticated attach.
         appScope.launch {
-            repository.state.map { it.link }.distinctUntilChanged().collect { link ->
-                when (link) {
-                    LinkPhase.CONNECTED -> repository.stored.value?.host?.let { grpcRepository.onDeviceConnected(it) }
-                    LinkPhase.DISCONNECTED -> grpcRepository.onDeviceDisconnected()
-                    LinkPhase.CONNECTING -> Unit
+            combine(
+                repository.state.map { it.link }.distinctUntilChanged(),
+                repository.stored.map { it?.host }.distinctUntilChanged(),
+            ) { link, host -> link to host }
+                .distinctUntilChanged()
+                .collect { (link, host) ->
+                    when (link) {
+                        LinkPhase.CONNECTED -> host?.let { grpcRepository.onDeviceConnected(it) }
+                        LinkPhase.DISCONNECTED -> grpcRepository.onDeviceDisconnected()
+                        LinkPhase.CONNECTING -> Unit
+                    }
                 }
-            }
         }
         appScope.launch {
             repository.state

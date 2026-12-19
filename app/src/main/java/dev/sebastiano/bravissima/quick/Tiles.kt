@@ -1,6 +1,8 @@
 package dev.sebastiano.bravissima.quick
 
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -22,19 +24,14 @@ class SoundbarTileService : TileService() {
             container.surfaceCache.read(),
         )
         tile.label = getString(R.string.tile_soundbar)
-        tile.subtitle = when {
-            !snapshot.available -> "Offline"
-            snapshot.powerOn == true -> buildString {
-                append("On")
-                snapshot.volume?.let { append(" · Volume $it") }
-                if (snapshot.muted == true) append(" · Muted")
-            }
-            snapshot.powerOn == false -> "Standby"
-            snapshot.link == LinkPhase.CONNECTED -> "Connected"
-            else -> "Last seen"
+        // Use the shared projector so cached/offline state is always labelled "Last seen"
+        // instead of masquerading as a live "On · Volume 27".
+        tile.subtitle = QuickSurfaceProjector.statusLine(snapshot).let { line ->
+            if (!snapshot.live && snapshot.available && line == "Last seen") "Last seen" else line
         }
         tile.state = when {
             !snapshot.available -> Tile.STATE_INACTIVE
+            !snapshot.live -> Tile.STATE_INACTIVE
             snapshot.powerOn == false -> Tile.STATE_INACTIVE
             snapshot.powerOn == true -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
@@ -109,6 +106,21 @@ abstract class BaseToggleTileService : TileService() {
                 tileNow.subtitle = QuickSurfaceProjector.tileSubtitle(feature, refreshed)
                 tileNow.updateTile()
             }
+        }
+    }
+}
+
+/** Asks System UI to redraw all Bravissima tiles after cached surface state is cleared. */
+fun requestTileRefresh(context: Context) {
+    listOf(
+        SoundbarTileService::class.java,
+        NightModeTileService::class.java,
+        SoundFieldTileService::class.java,
+        VoiceEnhancerTileService::class.java,
+        PowerTileService::class.java,
+    ).forEach { service ->
+        runCatching {
+            TileService.requestListeningState(context, ComponentName(context, service))
         }
     }
 }

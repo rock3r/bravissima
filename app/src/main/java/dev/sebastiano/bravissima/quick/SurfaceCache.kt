@@ -48,6 +48,10 @@ class SurfaceCache(context: Context) {
             .apply()
     }
 
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+
     private fun android.content.SharedPreferences.optBoolean(key: String): Boolean? =
         if (contains(key)) getBoolean(key, false) else null
 
