@@ -44,12 +44,16 @@ class AppContainer(context: Context) {
     )
     val discovery = DiscoveryManager(context.applicationContext)
     val surfaceCache = SurfaceCache(context.applicationContext)
-    val grpcRepository = GrpcRepository(appScope, GrpcKeyStore(context.applicationContext))
     val repository = DeviceRepository(
         scope = appScope,
         store = deviceStore,
         controller = controller,
         healLookup = { device -> device.uniqueId?.let { discovery.findMatching(it) } },
+    )
+    val grpcRepository = GrpcRepository(
+        scope = appScope,
+        keyStore = GrpcKeyStore(context.applicationContext),
+        uniqueIdProvider = { repository.stored.value?.uniqueId },
     )
     private val appContext = context.applicationContext
 

@@ -4,21 +4,31 @@ import dev.sebastiano.bravissima.protocol.grpc.GrpcClient
 import dev.sebastiano.bravissima.protocol.grpc.GrpcKeyMaterial
 import dev.sebastiano.bravissima.protocol.grpc.GrpcProtocol
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 data class GrpcUiState(
     val configured: Boolean = false,
+    val accountBacked: Boolean = false,
+    val signingIn: Boolean = false,
     val connecting: Boolean = false,
     val connected: Boolean = false,
+    val reauthRequired: Boolean = false,
     val error: String? = null,
     val deviceId: String? = null,
     val keyId: String? = null,
@@ -27,12 +37,17 @@ data class GrpcUiState(
 )
 
 /**
- * Optional authenticated gRPC session. Keys are imported by the user, encrypted at rest with
- * Android Keystore, and only ever used against the soundbar's local port 55051.
+ * Optional authenticated gRPC session.
+ * - Primary path: Sony Seeds OAuth (PKCE) via browser + automatic token/key refresh.
+ * - Advanced fallback: manual import of session-keys JSON.
+ * All credentials live encrypted in Android Keystore-backed storage and never leave the
+ * device except as authenticated requests to the soundbar (and explicit Sony sign-in calls).
  */
 class GrpcRepository(
     private val scope: CoroutineScope,
     private val keyStore: GrpcKeyStore,
+    private val auth: SeedsAuthClient = SeedsAuthClient(),
+    private val uniqueIdProvider: () -> String? = { null },
 ) {
     private val _state = MutableStateFlow(GrpcUiState())
     val state: StateFlow<GrpcUiState> = _state.asStateFlow()
@@ -41,6 +56,7 @@ class GrpcRepository(
     private var client: GrpcClient? = null
     private var connectionJob: Job? = null
     private var pollJob: Job? = null
+    private val json = Json { ignoreUnknownKeys = true }
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -49,25 +65,93 @@ class GrpcRepository(
                 _state.update {
                     it.copy(
                         configured = true,
+                        accountBacked = material.refreshToken != null,
                         deviceId = material.deviceId,
                         keyId = material.keyId,
                         expiresAtMillis = material.expiresAtMillis,
+                        reauthRequired = material.isExpired(),
                     )
                 }
-                if (host != null) connect(host!!)
+                if (host != null) host?.let { connect(it) }
             }
         }
     }
 
-    /** Validates and saves user-supplied keys; returns null on success or an error message. */
-    fun importKeys(json: String): String? {
-        val material = runCatching { GrpcProtocol.parseKeyMaterial(json) }
+    // ---- OAuth sign-in ----
+    /** Starts PKCE sign-in and returns the browser URL, or null if local state could not be stored. */
+    fun startSignIn(): String? {
+        val pkce = auth.createPkce()
+        val pending = buildJsonObject {
+            put("verifier", JsonPrimitive(pkce.verifier))
+            put("state", JsonPrimitive(pkce.state))
+        }.toString()
+        return runCatching {
+            keyStore.savePendingAuth(pending)
+            auth.buildAuthorizeUrl(pkce)
+        }.onSuccess {
+            _state.update { it.copy(signingIn = true, error = null) }
+        }.onFailure { e ->
+            _state.update { it.copy(error = e.message ?: "Could not start sign-in") }
+        }.getOrNull()
+    }
+
+    fun completeSignIn(redirectUri: String) {
+        scope.launch(Dispatchers.IO) {
+            val pendingRaw = keyStore.loadPendingAuth()
+            val pending = pendingRaw?.let { raw ->
+                runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            }
+            val verifier = (pending?.get("verifier") as? JsonPrimitive)?.contentOrNull
+            val expectedState = (pending?.get("state") as? JsonPrimitive)?.contentOrNull
+            if (verifier.isNullOrBlank() || expectedState.isNullOrBlank()) {
+                _state.update { it.copy(signingIn = false, error = "Sign-in session expired — start again") }
+                return@launch
+            }
+            val parsed = auth.parseRedirect(redirectUri)
+            if (parsed == null) {
+                _state.update { it.copy(signingIn = false, error = "Sign-in was cancelled or returned no code") }
+                return@launch
+            }
+            val (code, returnedState) = parsed
+            if (returnedState != null && returnedState != expectedState) {
+                _state.update { it.copy(signingIn = false, error = "Sign-in state mismatch — start again") }
+                return@launch
+            }
+            _state.update { it.copy(signingIn = true, error = null) }
+            runCatching {
+                val tokens = auth.exchangeCode(code, verifier)
+                val devices = auth.listDevices(tokens.accessToken)
+                val device = auth.selectSpeaker(devices, uniqueIdProvider())
+                val material = auth.fetchSessionKeys(tokens.accessToken, device.deviceId, tokens, tokens.refreshToken)
+                keyStore.save(GrpcProtocol.encodeKeyMaterial(material))
+                keyStore.clearPendingAuth()
+                material
+            }.onSuccess { material ->
+                _state.value = GrpcUiState(
+                    configured = true,
+                    accountBacked = material.refreshToken != null,
+                    deviceId = material.deviceId,
+                    keyId = material.keyId,
+                    expiresAtMillis = material.expiresAtMillis,
+                )
+                host?.let { connect(it) }
+            }.onFailure { e ->
+                keyStore.clearPendingAuth()
+                _state.update { it.copy(signingIn = false, error = e.message ?: "Sony sign-in failed") }
+            }
+        }
+    }
+
+    /** Validates and saves user-supplied keys (advanced fallback). */
+    fun importKeys(jsonText: String): String? {
+        val material = runCatching { GrpcProtocol.parseKeyMaterial(jsonText) }
             .getOrElse { return it.message ?: "Invalid key JSON" }
-        if (material.isExpired()) return "These session keys are already expired — import fresh keys."
-        val saved = runCatching { keyStore.save(json) }
+        if (material.isExpired()) return "These session keys are already expired — sign in or import fresh keys."
+        runCatching { keyStore.save(jsonText) }
             .getOrElse { return it.message ?: "Could not store keys securely" }
         _state.value = GrpcUiState(
             configured = true,
+            accountBacked = material.refreshToken != null,
             deviceId = material.deviceId,
             keyId = material.keyId,
             expiresAtMillis = material.expiresAtMillis,
@@ -85,6 +169,7 @@ class GrpcRepository(
         _state.value = GrpcUiState()
     }
 
+    // ---- Device session ----
     fun onDeviceConnected(deviceHost: String) {
         host = deviceHost
         connect(deviceHost)
@@ -104,7 +189,7 @@ class GrpcRepository(
         client?.close()
         client = null
         connectionJob = scope.launch(Dispatchers.IO) {
-            val material = keyStore.load()
+            var material = keyStore.load()
             if (material == null) {
                 _state.update { it.copy(configured = false, connecting = false, connected = false) }
                 return@launch
@@ -112,6 +197,7 @@ class GrpcRepository(
             _state.update {
                 it.copy(
                     configured = true,
+                    accountBacked = material.refreshToken != null,
                     connecting = true,
                     connected = false,
                     error = null,
@@ -120,51 +206,94 @@ class GrpcRepository(
                     expiresAtMillis = material.expiresAtMillis,
                 )
             }
-            if (material.isExpired()) {
-                _state.update { it.copy(connecting = false, error = "Session keys expired — import fresh keys.") }
-                return@launch
-            }
-            val newClient = GrpcClient(deviceHost)
+            var refreshedOnce = false
             try {
-                newClient.connect(material)
-                client = newClient
-                _state.update { it.copy(connecting = false, connected = true, error = null) }
-                refreshInternal(newClient)
-                newClient.startNotify(
-                    scope = scope,
-                    onDelta = { path, value ->
-                        if (path in GrpcCatalog.allPaths) {
-                            _state.update { st -> st.copy(values = st.values + (path to value)) }
-                        }
-                    },
-                    onClosed = { error ->
-                        if (client === newClient) {
-                            client = null
-                            _state.update {
-                                it.copy(
-                                    connected = false,
-                                    connecting = false,
-                                    error = error ?: "Authenticated gRPC stream closed",
-                                )
-                            }
-                        }
-                    },
-                )
-                pollJob = scope.launch(Dispatchers.IO) {
-                    while (isActive && client === newClient) {
-                        delay(3_000)
-                        if (client === newClient) runCatching { refreshInternal(newClient) }
-                    }
+                // Proactively refresh session keys an hour before expiry when we have a refresh token.
+                val expires = material.expiresAtMillis
+                if (expires != null && expires - System.currentTimeMillis() <= REFRESH_BUFFER_MS) {
+                    material = refreshMaterial(material)
+                    refreshedOnce = true
                 }
+                val newClient = GrpcClient(deviceHost)
+                try {
+                    newClient.connect(material)
+                } catch (first: Exception) {
+                    // Reactive refresh: if auth/handshake failed try one OAuth refresh when possible.
+                    if (!refreshedOnce && material.refreshToken != null) {
+                        runCatching { newClient.close() }
+                        material = refreshMaterial(material)
+                        refreshedOnce = true
+                        val retry = GrpcClient(deviceHost)
+                        retry.connect(material)
+                        attach(retry, deviceHost)
+                        return@launch
+                    }
+                    throw first
+                }
+                attach(newClient, deviceHost)
             } catch (e: Exception) {
-                runCatching { newClient.close() }
+                val needsAuth = keyStore.load()?.let { it.isExpired() || e.message?.contains("expired", true) == true } == true ||
+                    e.message?.contains("INVALID_ARGUMENT", true) == true ||
+                    e.message?.contains("UNAUTHENTICATED", true) == true
                 _state.update {
                     it.copy(
                         connecting = false,
                         connected = false,
-                        error = e.message ?: "Could not connect with these keys",
+                        reauthRequired = needsAuth || (material.refreshToken == null && material.isExpired()),
+                        error = e.message ?: "Could not connect the authenticated session",
                     )
                 }
+            }
+        }
+    }
+
+    private fun refreshMaterial(material: GrpcKeyMaterial): GrpcKeyMaterial {
+        val refreshToken = material.refreshToken
+            ?: throw IOException("Sony session expired — sign in again")
+        val tokens = auth.refreshTokens(refreshToken)
+        val fresh = auth.fetchSessionKeys(tokens.accessToken, material.deviceId, tokens, refreshToken)
+        keyStore.save(GrpcProtocol.encodeKeyMaterial(fresh))
+        _state.update {
+            it.copy(
+                configured = true,
+                accountBacked = true,
+                deviceId = fresh.deviceId,
+                keyId = fresh.keyId,
+                expiresAtMillis = fresh.expiresAtMillis,
+                reauthRequired = false,
+            )
+        }
+        return fresh
+    }
+
+    private fun attach(newClient: GrpcClient, deviceHost: String) {
+        client = newClient
+        _state.update { it.copy(connecting = false, connected = true, error = null, reauthRequired = false) }
+        scope.launch(Dispatchers.IO) { runCatching { refreshInternal(newClient) } }
+        newClient.startNotify(
+            scope = scope,
+            onDelta = { path, value ->
+                if (path in GrpcCatalog.allPaths) {
+                    _state.update { st -> st.copy(values = st.values + (path to value)) }
+                }
+            },
+            onClosed = { error ->
+                if (client === newClient) {
+                    client = null
+                    _state.update {
+                        it.copy(
+                            connected = false,
+                            connecting = false,
+                            error = error ?: "Authenticated gRPC stream closed",
+                        )
+                    }
+                }
+            },
+        )
+        pollJob = scope.launch(Dispatchers.IO) {
+            while (isActive && client === newClient) {
+                delay(3_000)
+                if (client === newClient) runCatching { refreshInternal(newClient) }
             }
         }
     }
@@ -222,5 +351,9 @@ class GrpcRepository(
                 runCatching { refreshInternal(c) }
             }
         }
+    }
+
+    private companion object {
+        const val REFRESH_BUFFER_MS = 3_600_000L
     }
 }

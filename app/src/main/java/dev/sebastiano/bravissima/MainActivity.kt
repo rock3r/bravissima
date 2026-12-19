@@ -33,12 +33,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         vm.requestRoute(intent.getStringExtra(EXTRA_ROUTE))
+        handleAuthRedirect(intent)
+    }
+
+    private fun handleAuthRedirect(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "ssh-app" && data.host == "signin") {
+            vm.handleGrpcAuthRedirect(data.toString())
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         vm.requestRoute(intent?.getStringExtra(EXTRA_ROUTE))
+        handleAuthRedirect(intent)
         val store = (application as BravissimaApplication).container.deviceStore
         setContent {
             val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)

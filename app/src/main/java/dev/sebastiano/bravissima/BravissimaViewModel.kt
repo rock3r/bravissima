@@ -159,6 +159,10 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun startGrpcSignIn(): String? = grpcRepository.startSignIn()
+
+    fun handleGrpcAuthRedirect(uri: String) = grpcRepository.completeSignIn(uri)
+
     fun importGrpcKeys(json: String): String? = grpcRepository.importKeys(json)
 
     fun removeGrpcKeys() = grpcRepository.removeKeys()

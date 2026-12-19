@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 — 2026-12-20
+
+- Add in-app **Sony Seeds OAuth 2 + PKCE sign-in** (browser/Custom Tabs, `ssh-app://signin`
+  deep-link capture, token exchange, device lookup by soundbar unique ID, session-key
+  fetch) with public BRAVIA Connect client identifiers observed from the official APK.
+- **Automatic session-key refresh** via refresh_token one hour before expiry, plus one
+  reactive refresh/retry on handshake auth failure; re-authentication prompt when refresh
+  fails. No manual re-keying or rebuild when keys expire.
+- Keep encrypted manual session-keys import as an advanced fallback; add sign-out wipe of
+  tokens/keys/pending PKCE state; manifest `allowBackup=false`.
+- Add fake-Seeds HTTP tests for PKCE URL, token exchange/refresh, device selection and key
+  fetch; build/version bumped to 1.2.0.
+
 ## 1.1.0 — 2026-12-20
 
 - Add optional **authenticated gRPC extras** using user-supplied Sony Seeds session keys:

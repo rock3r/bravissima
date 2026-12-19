@@ -2,6 +2,8 @@ package dev.sebastiano.bravissima.ui.screens
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -153,6 +155,7 @@ fun SystemScreen(
     managementError: String?,
     onRefreshManagement: () -> Unit,
     grpcState: GrpcUiState,
+    onStartGrpcSignIn: () -> String?,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -273,6 +276,7 @@ fun SystemScreen(
                                     managementError = managementError,
                                     onRefreshManagement = onRefreshManagement,
                                     grpcState = grpcState,
+                                    onStartGrpcSignIn = onStartGrpcSignIn,
                                     onImportGrpcKeys = onImportGrpcKeys,
                                     onRemoveGrpcKeys = onRemoveGrpcKeys,
                                     onRefreshGrpc = onRefreshGrpc,
@@ -309,6 +313,7 @@ fun SystemScreen(
                             managementError = managementError,
                             onRefreshManagement = onRefreshManagement,
                             grpcState = grpcState,
+                            onStartGrpcSignIn = onStartGrpcSignIn,
                             onImportGrpcKeys = onImportGrpcKeys,
                             onRemoveGrpcKeys = onRemoveGrpcKeys,
                             onRefreshGrpc = onRefreshGrpc,
@@ -375,6 +380,7 @@ private fun SystemCategoryContent(
     managementError: String?,
     onRefreshManagement: () -> Unit,
     grpcState: GrpcUiState,
+    onStartGrpcSignIn: () -> String?,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -393,6 +399,7 @@ private fun SystemCategoryContent(
     if (showAll || categoryId == "extended") {
         GrpcExtendedCard(
             grpcState = grpcState,
+            onStartGrpcSignIn = onStartGrpcSignIn,
             onImportGrpcKeys = onImportGrpcKeys,
             onRemoveGrpcKeys = onRemoveGrpcKeys,
             onRefreshGrpc = onRefreshGrpc,
@@ -797,6 +804,7 @@ private fun BravissimaGroupCard(
 @Composable
 private fun GrpcExtendedCard(
     grpcState: GrpcUiState,
+    onStartGrpcSignIn: () -> String?,
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onRefreshGrpc: () -> Unit,
@@ -804,6 +812,15 @@ private fun GrpcExtendedCard(
     onSendGrpcTransport: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    fun launchSignIn() {
+        val url = onStartGrpcSignIn() ?: return
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
     var showImport by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     if (showImport) {
@@ -841,54 +858,74 @@ private fun GrpcExtendedCard(
     }
     BravissimaGroupCard("Authenticated extras") {
         Text(
-            "Optional gRPC extras (now playing, transport, extended sound and speaker settings) using session keys you supply. " +
-                "Bravissima never contacts Sony services; keys are encrypted on this device and excluded from backups.",
+            "Optional authenticated gRPC extras (now playing, transport, extended sound and speaker settings). " +
+                "Sign in with your Sony account to obtain and refresh session keys automatically, or import keys manually. " +
+                "Credentials are encrypted on this device and excluded from backups.",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
-        if (!grpcState.configured) {
-            FilledTonalButton(
-                onClick = { showImport = true },
-                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Import session keys") }
-            return@BravissimaGroupCard
-        }
-        val status = when {
-            grpcState.connecting -> "Connecting authenticated session…"
-            grpcState.connected -> "Connected"
-            grpcState.error != null -> grpcState.error
-            else -> "Not connected"
-        }
-        InfoRow("Status", status)
-        grpcState.expiresAtMillis?.let { expires ->
-            val remaining = expires - System.currentTimeMillis()
-            val expiry = when {
-                remaining <= 0 -> "Expired — import fresh keys"
-                remaining < 3_600_000 -> "${remaining / 60_000} min remaining"
-                remaining < 86_400_000 -> "${remaining / 3_600_000} h remaining"
-                else -> "${remaining / 86_400_000} days remaining"
+        if (grpcState.signingIn) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                Text("Complete Sony sign-in in your browser…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            InfoRow("Key validity", expiry)
-        }
-        grpcState.deviceId?.let { InfoRow("Device ID", it) }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (grpcState.connected) {
-                FilledTonalButton(
-                    onClick = onRefreshGrpc,
+        } else if (!grpcState.configured || grpcState.reauthRequired) {
+            Button(
+                onClick = { launchSignIn() },
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(if (grpcState.reauthRequired) "Sign in with Sony again" else "Sign in with Sony")
+            }
+            grpcState.error?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+            }
+            TextButton(onClick = { showImport = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Advanced: import keys JSON")
+            }
+            if (!grpcState.configured) return@BravissimaGroupCard
+        } else {
+            val status = when {
+                grpcState.connecting -> "Connecting authenticated session…"
+                grpcState.connected -> "Connected"
+                grpcState.error != null -> grpcState.error
+                else -> "Not connected"
+            }
+            InfoRow("Status", status)
+            InfoRow("Sign-in", if (grpcState.accountBacked) "Sony account (auto-refreshing keys)" else "Imported session keys")
+            grpcState.expiresAtMillis?.let { expires ->
+                val remaining = expires - System.currentTimeMillis()
+                val expiry = when {
+                    remaining <= 0 -> "Expired — sign in again"
+                    remaining < 3_600_000 -> "${remaining / 60_000} min remaining (auto-refresh soon)"
+                    remaining < 86_400_000 -> "${remaining / 3_600_000} h remaining"
+                    else -> "${remaining / 86_400_000} days remaining"
+                }
+                InfoRow("Key validity", expiry)
+            }
+            grpcState.deviceId?.let { InfoRow("Device ID", it) }
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (grpcState.connected) {
+                    FilledTonalButton(
+                        onClick = onRefreshGrpc,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Refresh") }
+                }
+                OutlinedButton(
+                    onClick = { launchSignIn() },
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Refresh") }
+                ) { Text(if (grpcState.accountBacked) "Sign in again" else "Switch account") }
+                OutlinedButton(
+                    onClick = { confirmRemove = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Sign out") }
             }
-            OutlinedButton(
-                onClick = { showImport = true },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Replace keys") }
-            OutlinedButton(
-                onClick = { confirmRemove = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Remove") }
+            TextButton(onClick = { showImport = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Advanced: import keys JSON")
+            }
         }
         if (!grpcState.connected) return@BravissimaGroupCard
         Spacer(Modifier.height(10.dp))

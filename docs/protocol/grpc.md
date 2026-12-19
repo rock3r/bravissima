@@ -102,17 +102,30 @@ firmware update triggers; EULA/account info.
 Some of those are also missing from the local capability list and require
 vendor-specific handling; full parity is a research track, not a v1 promise.
 
-## Optional authenticated mode (1.1.0)
+## Optional authenticated mode (1.2.0)
 
-Bravissima ships an **opt-in, bring-your-own-keys** gRPC layer. It does not contact Sony
-services, does not implement OAuth or key retrieval, and never embeds credentials.
+Bravissima's default accountless mode still makes zero Sony cloud calls. The optional gRPC
+layer now also includes the same OAuth 2 + PKCE sign-in and automatic key refresh flow used
+by the official app, with an encrypted manual-import fallback.
 
-- **Import:** the user pastes a session-keys JSON object obtained through their own account
-  or tooling. Required fields: `device_id`, `key_id`, `hmac_key`; optional `session_key`,
-  `expires_at` (epoch s/ms or ISO-8601). No key material or fixture is committed.
-- **Storage:** encrypted with an Android Keystore AES-GCM key in app-private preferences;
-  `allowBackup=false` excludes it from backups. Remove/replace flow wipes the stored blob;
-  logs and UI state never contain the keys. Timestamps show expiry; expired keys are refused.
+- **Sign-in:** the app embeds the public BRAVIA Connect OAuth client identifier and IoT
+  `x-api-key` observed from the official APK analysis/community prior art. A Custom Tabs/
+  browser PKCE flow opens `https://v1.api.auth.seeds.services/user/authorize`; the
+  `ssh-app://signin` redirect returns to Bravissima via deep link. The code is exchanged at
+  `/token`; `/devices` selects the Speaker matching our saved mDNS unique id (or the sole
+  speaker); `POST /devices/{device_id}/session_keys` yields `key_id`/`hmac_key`/`session_key`
+  and expiry.
+- **Automatic refresh:** refresh_token → new access_token → new session keys is performed
+  proactively an hour before key expiry and reactively once if a handshake/auth fails. If
+  the refresh token is invalid/revoked, the UI asks for sign-in again; the accountless app
+  keeps working. No rebuild or computer needed when keys expire.
+- **Manual fallback:** the advanced dialog still accepts a session-keys JSON object
+  (`device_id`, `key_id`, `hmac_key`; optional `session_key`, `expires_at`) when someone
+  wants to supply keys directly. The app never embeds user key material or fixtures.
+- **Storage:** all credentials and pending PKCE state are encrypted with an Android Keystore
+  AES-GCM key in app-private preferences; `allowBackup=false` excludes them from backups.
+  Sign-out wipes stored tokens/keys and pending sign-in state; logs/UI state never contain
+  secrets.
 - **Transport:** `GrpcClient` (OkHttp channel, h2c `:55051`) runs `ConfirmSignin` →
   `ConfirmKeys` → `GetSessionRandom`, then HMAC-SHA256-signed `GetStatesWithAuth` /
   `ExecCommandWithAuth` and the `StartNotifyStates` stream. Requests are serialized; session
@@ -121,11 +134,9 @@ services, does not implement OAuth or key retrieval, and never embeds credential
   effect mode, subwoofer level, Voice Zoom level, DTS Dialog Control, A/V sync (ARC/HDMI/
   auto), center speaker mode/distance, subwoofer phase/position, wireless frequency band,
   CEC power-off sync, and wireless-speaker connection status. All failures fall back cleanly;
-  accountless TCP/HTTP remains the default and complete v1 surface.
-- **Not implemented here:** Sony cloud/OAuth, key retrieval/extraction tooling, firmware
-  triggers, test tones, Sound Field Optimization, account management, DSEE and other
-  research/phase-2 capabilities. Key material is temporary (~24 h); users must supply fresh
-  keys when expired.
-- **Testing:** wire codecs, key parsing/redaction, signing, and the gRPC client are covered
-  by unit tests against synthetic keys and a local fake gRPC server. A real-device
-  authenticated smoke test requires user-supplied Keys and is intentionally not automated.
+  accountless TCP/HTTP remains the default and complete surface.
+- **Not implemented:** firmware triggers, test tones, Sound Field Optimization, account
+  management, DSEE and other research/phase-2 capabilities.
+- **Testing:** wire codecs, key parsing/redaction/signing, OAuth HTTP client (fake Seeds
+  server), and gRPC client (local fake gRPC server) are unit tested. A real-device
+  authenticated smoke test requires a Sony account login and is intentionally not automated.

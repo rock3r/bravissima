@@ -25,6 +25,9 @@ data class GrpcKeyMaterial(
     val hmacKey: ByteArray,
     val sessionKey: ByteArray? = null,
     val expiresAtMillis: Long? = null,
+    val accessToken: String? = null,
+    val refreshToken: String? = null,
+    val accessTokenExpiresAtMillis: Long? = null,
 ) {
     fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
         expiresAtMillis != null && nowMillis >= expiresAtMillis
@@ -50,15 +53,37 @@ object GrpcProtocol {
         val hmacRaw = str("hmac_key", "hmacKey")
             ?: throw IllegalArgumentException("Missing hmac_key")
         val sessionRaw = str("session_key", "sessionKey")
-        val expiresRaw = (root["expires_at"] as? JsonPrimitive)?.contentOrNull ?: (root["expiresAt"] as? JsonPrimitive)?.contentOrNull
+        val expiresRaw = str("expires_at", "expiresAt", "session_keys_expires_at")
+            ?: (root["expires_at"] as? JsonPrimitive)?.contentOrNull
         val expiresMillis = parseExpiry(expiresRaw, (root["expires_in"] as? JsonPrimitive)?.contentOrNull)
+        val accessRaw = str("access_token", "accessToken")
+        val refreshRaw = str("refresh_token", "refreshToken")
+        val accessExpRaw = (root["access_token_expires_at"] as? JsonPrimitive)?.contentOrNull
         return GrpcKeyMaterial(
             deviceId = deviceId,
             keyId = keyId,
             hmacKey = decodeKey(hmacRaw, "hmac_key"),
             sessionKey = sessionRaw?.let { decodeKey(it, "session_key") },
             expiresAtMillis = expiresMillis,
+            accessToken = accessRaw,
+            refreshToken = refreshRaw,
+            accessTokenExpiresAtMillis = parseExpiry(accessExpRaw, (root["access_token_expires_in"] as? JsonPrimitive)?.contentOrNull),
         )
+    }
+
+    /** Serializes credentials for the app's encrypted store; never log the result. */
+    fun encodeKeyMaterial(material: GrpcKeyMaterial): String {
+        val obj = kotlinx.serialization.json.buildJsonObject {
+            put("device_id", JsonPrimitive(material.deviceId))
+            put("key_id", JsonPrimitive(material.keyId))
+            put("hmac_key", JsonPrimitive(material.hmacKey.joinToString("") { "%02x".format(it) }))
+            material.sessionKey?.let { put("session_key", JsonPrimitive(it.joinToString("") { b -> "%02x".format(b) })) }
+            material.expiresAtMillis?.let { put("expires_at", JsonPrimitive(it / 1000L)) }
+            material.accessToken?.let { put("access_token", JsonPrimitive(it)) }
+            material.refreshToken?.let { put("refresh_token", JsonPrimitive(it)) }
+            material.accessTokenExpiresAtMillis?.let { put("access_token_expires_at", JsonPrimitive(it / 1000L)) }
+        }
+        return obj.toString()
     }
 
     private fun parseExpiry(absolute: String?, relativeSeconds: String?): Long? {

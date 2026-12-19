@@ -319,6 +319,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 managementError = managementError,
                                 onRefreshManagement = vm::refreshManagement,
                                 grpcState = grpcState,
+                                onStartGrpcSignIn = vm::startGrpcSignIn,
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
                                 onRefreshGrpc = vm::refreshGrpc,

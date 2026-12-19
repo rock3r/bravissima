@@ -21,27 +21,44 @@ class GrpcKeyStore(context: Context) {
     fun save(materialJson: String) {
         val normalized = materialJson.trim()
         GrpcProtocol.parseKeyMaterial(normalized) // validate before persisting
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(normalized.toByteArray(Charsets.UTF_8))
-        val blob = cipher.iv + encrypted
-        prefs.edit().putString(KEY_MATERIAL, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
+        prefs.edit().putString(KEY_MATERIAL, encrypt(normalized)).apply()
     }
 
     fun load(): GrpcKeyMaterial? {
         val stored = prefs.getString(KEY_MATERIAL, null) ?: return null
-        return runCatching {
-            val blob = Base64.decode(stored, Base64.NO_WRAP)
-            val iv = blob.copyOfRange(0, IV_BYTES)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
-            val plain = cipher.doFinal(blob.copyOfRange(IV_BYTES, blob.size)).toString(Charsets.UTF_8)
-            GrpcProtocol.parseKeyMaterial(plain)
-        }.getOrNull()
+        return runCatching { GrpcProtocol.parseKeyMaterial(decrypt(stored)) }.getOrNull()
+    }
+
+    fun savePendingAuth(json: String) {
+        prefs.edit().putString(KEY_PENDING_AUTH, encrypt(json)).apply()
+    }
+
+    fun loadPendingAuth(): String? {
+        val stored = prefs.getString(KEY_PENDING_AUTH, null) ?: return null
+        return runCatching { decrypt(stored) }.getOrNull()
+    }
+
+    fun clearPendingAuth() {
+        prefs.edit().remove(KEY_PENDING_AUTH).apply()
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_MATERIAL).apply()
+        prefs.edit().remove(KEY_MATERIAL).remove(KEY_PENDING_AUTH).apply()
+    }
+
+    private fun encrypt(plain: String): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+    }
+
+    private fun decrypt(stored: String): String {
+        val blob = Base64.decode(stored, Base64.NO_WRAP)
+        val iv = blob.copyOfRange(0, IV_BYTES)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return cipher.doFinal(blob.copyOfRange(IV_BYTES, blob.size)).toString(Charsets.UTF_8)
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -61,6 +78,7 @@ class GrpcKeyStore(context: Context) {
     private companion object {
         const val PREFS = "grpc_credentials"
         const val KEY_MATERIAL = "keys_blob"
+        const val KEY_PENDING_AUTH = "pending_auth"
         const val ALIAS = "bravissima_grpc_keys"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

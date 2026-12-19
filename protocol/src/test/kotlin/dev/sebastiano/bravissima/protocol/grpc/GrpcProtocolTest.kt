@@ -31,6 +31,29 @@ class GrpcProtocolTest {
     }
 
     @Test
+    fun encodesAndReloadsFullCredentialBundleWithoutLeakingInToString() {
+        val material = GrpcKeyMaterial(
+            deviceId = "device-1",
+            keyId = "key-1",
+            hmacKey = hmacBytes,
+            sessionKey = ByteArray(32) { 7 },
+            expiresAtMillis = 1_900_000_000_000L,
+            accessToken = "access-token-value",
+            refreshToken = "refresh-token-value",
+            accessTokenExpiresAtMillis = 1_899_999_000_000L,
+        )
+        val encoded = GrpcProtocol.encodeKeyMaterial(material)
+        val parsed = GrpcProtocol.parseKeyMaterial(encoded)
+        assertEquals(material.deviceId, parsed.deviceId)
+        assertEquals(material.keyId, parsed.keyId)
+        assertArrayEquals(material.hmacKey, parsed.hmacKey)
+        assertEquals(material.expiresAtMillis, parsed.expiresAtMillis)
+        assertEquals("refresh-token-value", parsed.refreshToken)
+        assertEquals(material.accessTokenExpiresAtMillis, parsed.accessTokenExpiresAtMillis)
+        assertFalse(parsed.toString().contains("token"))
+    }
+
+    @Test
     fun rejectsInvalidKeyJson() {
         fun fails(json: String) = runCatching { GrpcProtocol.parseKeyMaterial(json) }.isFailure
         assertTrue(fails("[]"))

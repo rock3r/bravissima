@@ -117,10 +117,11 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 
 ## M6 — Phase 2: research / optional (only if the user opts in)
 
-- **Optional gRPC transport (partially landed in 1.1.0):** BYO session-keys JSON import,
-  Android Keystore encryption, no-backup, expiry/wipe, HMAC handshake/GetStates/Exec/Notify,
-  now-playing/transport and curated extended sound/speaker settings under System ›
-  Authenticated extras. No Sony cloud/OAuth/key retrieval. Real-key hardware smoke test is
+- **Optional gRPC transport (1.2.0):** Sony Seeds OAuth PKCE sign-in from the app,
+  automatic session-key refresh (1 h before expiry + reactive retry), encrypted Keystore
+  storage, no-backup, sign-out wipe, manual key import fallback, HMAC handshake/GetStates/
+  Exec/Notify, now-playing/transport and curated extended settings under System ›
+  Authenticated extras. Accountless mode remains zero-cloud. Real-key hardware smoke test is
   manual/private; Sound Field Optimization, test tones, firmware triggers and BLE-only models
   remain research tracks.
 - **BLE-only models** (HT-B600 family): Tandem-over-BLE transport, device registration/Wi-Fi
