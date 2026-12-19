@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.sebastiano.bravissima.data.GrpcUiState
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
@@ -42,6 +43,7 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
+import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
 import dev.sebastiano.bravissima.ui.components.QuickToggleGrid
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 
@@ -49,6 +51,8 @@ import dev.sebastiano.bravissima.ui.components.SoundbarHero
 fun RemoteScreen(
     state: SoundbarState,
     deviceName: String,
+    grpcState: GrpcUiState,
+    onSendGrpcTransport: (String) -> Unit,
     onRefresh: () -> Unit,
     onToggleFeature: (SoundbarFeature) -> Unit,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
@@ -60,23 +64,14 @@ fun RemoteScreen(
     val connecting = state.link == LinkPhase.CONNECTING
     val powerOn = state.powerOn
     val muted = state.toggle(SoundbarFeature.MUTE)
-    val volume = state.level(SoundbarFeature.VOLUME)
-    val input = state.choice(SoundbarFeature.INPUT)?.let { FeatureLabels.choice(SoundbarFeature.INPUT, it) }
     val controlsEnabled = connected && powerOn != false
 
-    val statusLine = buildString {
-        when {
-            connecting -> append("Connecting…")
-            !connected -> append("Reconnecting…")
-            powerOn == true -> {
-                append("On")
-                input?.let { append(" · $it") }
-                volume?.let { append(" · Volume $it") }
-                if (muted == true) append(" · Muted")
-            }
-            powerOn == false -> append("Standby")
-            else -> append("Connected")
-        }
+    val headerStatus = when {
+        connecting -> "Connecting…"
+        !connected -> "Reconnecting…"
+        powerOn == false -> "Standby"
+        state.lastError != null -> state.lastError
+        else -> null
     }
 
     Scaffold(
@@ -84,24 +79,20 @@ fun RemoteScreen(
         topBar = {
             BravissimaTopBar(
                 title = deviceName,
-                subtitle = statusLine,
+                subtitle = headerStatus,
                 onRefresh = onRefresh,
                 actions = {
-                    FilledTonalButton(
-                        onClick = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
-                        enabled = connected && powerOn != null,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.heightIn(min = 48.dp).semantics {
-                            contentDescription = if (powerOn == true) {
-                                "Soundbar on. Turn off"
-                            } else {
-                                "Soundbar off. Turn on"
-                            }
-                        },
-                    ) {
-                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (powerOn == true) "On" else "Turn on")
+                    if (powerOn == true) {
+                        FilledTonalButton(
+                            onClick = { onSetToggle(SoundbarFeature.POWER, false) },
+                            enabled = connected,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Turn off")
+                        }
                     }
                 },
             )
@@ -131,6 +122,7 @@ fun RemoteScreen(
                                 onToggleFeature = onToggleFeature,
                                 onSetLevel = onSetLevel,
                             )
+                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             InputCard(state, controlsEnabled, onSetChoice)
@@ -161,6 +153,7 @@ fun RemoteScreen(
                                 onToggleFeature = onToggleFeature,
                                 onSetLevel = onSetLevel,
                             )
+                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
                             OfflineHint(connected, connecting)
                         }
                         Column(
@@ -189,6 +182,7 @@ fun RemoteScreen(
                             onToggleFeature = onToggleFeature,
                             onSetLevel = onSetLevel,
                         )
+                        GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
                         InputCard(state, controlsEnabled, onSetChoice)
                         QuickSettingsCard(state, controlsEnabled, compact = false, onSetToggle = onSetToggle)
                         OfflineHint(connected, connecting)
@@ -215,7 +209,6 @@ private fun AcousticStageCard(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = cs.surfaceContainerLow,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -230,7 +223,7 @@ private fun AcousticStageCard(
                     muted = muted,
                     soundField = state.toggle(SoundbarFeature.SOUND_FIELD),
                     connecting = state.link == LinkPhase.CONNECTING,
-                    modifier = Modifier.widthIn(max = 200.dp).fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = 140.dp).fillMaxWidth(),
                 )
             }
             if (powerOn == false) {
@@ -296,7 +289,6 @@ private fun InputCard(
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = cs.surfaceContainerLow,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -329,13 +321,12 @@ private fun QuickSettingsCard(
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = cs.surfaceContainerLow,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!compact) {
                 Text(
-                    "Quick settings",
+                    "Sound shortcuts",
                     style = MaterialTheme.typography.titleMedium,
                     color = cs.onSurface,
                 )
@@ -355,11 +346,7 @@ private fun QuickSettingsCard(
 private fun OfflineHint(connected: Boolean, connecting: Boolean) {
     if (connected) return
     Text(
-        text = if (connecting) {
-            "Waking the soundbar. Cached controls unlock automatically once it answers."
-        } else {
-            "Waiting for the soundbar to come back. Controls will unlock automatically when it reconnects."
-        },
+        text = if (connecting) "Connecting…" else "Reconnecting…",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

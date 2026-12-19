@@ -102,7 +102,7 @@ firmware update triggers; EULA/account info.
 Some of those are also missing from the local capability list and require
 vendor-specific handling; full parity is a research track, not a v1 promise.
 
-## Optional authenticated mode (1.2.2)
+## Optional authenticated mode (1.3.0)
 
 Bravissima's default accountless mode still makes zero Sony cloud calls. The optional gRPC
 layer now also includes the same OAuth 2 + PKCE sign-in and automatic key refresh flow used
@@ -122,10 +122,11 @@ by the official app, with an encrypted manual-import fallback.
 - **Background refresh (WorkManager):** a network-constrained periodic worker runs every
   ~8 h (±2 h flex) to refresh tokens and fetch new session keys even when the app is not
   opened, persisting the Keystore-encrypted bundle for the next session. Sign-out cancels
-  the worker. The Authenticated extras card detects whether Bravissima is battery-optimized
-  or background-restricted (`PowerManager.isIgnoringBatteryOptimizations`,
-  `ActivityManager.isBackgroundRestricted`, refreshed on resume) and offers a shortcut to
-  system battery settings. WorkManager/Doze/OEM battery optimizations can still delay a run;
+  the worker. Settings › Sony account detects whether Bravissima is battery-optimized or
+  background-restricted (`PowerManager.isIgnoringBatteryOptimizations`,
+  `ActivityManager.isBackgroundRestricted`, refreshed on resume), shows a neutral
+  "Background activity: Optimized/Unrestricted/Restricted" row, warns only when restricted
+  or renewal failed, and offers a shortcut to app settings. WorkManager/Doze/OEM battery optimizations can still delay a run;
   if the refresh token is revoked/expired or the device has no network beyond key lifetime,
   the app asks for sign-in again on next open. Accountless users never schedule this work.
 - **Manual fallback:** the advanced dialog still accepts a session-keys JSON object

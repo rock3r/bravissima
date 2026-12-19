@@ -151,9 +151,9 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun dismissError() = repository.dismissError()
 
-    fun forgetDevice() {
+    fun forgetDevice(turnOffExternalControl: Boolean = true) {
         viewModelScope.launch {
-            repository.forgetDevice()
+            repository.forgetDevice(turnOffExternalControl)
             _managementInfo.value = null
             _managementError.value = null
         }

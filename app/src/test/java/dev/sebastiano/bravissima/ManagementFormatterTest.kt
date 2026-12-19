@@ -24,7 +24,7 @@ class ManagementFormatterTest {
                 "system.version" to "001.441",
             ),
         ).toMap()
-        assertEquals("Wi-Fi", rows["Management connection"])
+        assertEquals("Wi-Fi", rows["Connection type"])
         assertEquals("Online", rows["Internet status"])
         assertEquals("Excellent", rows["Wi-Fi signal"])
         assertEquals("WPA / WPA2 / WPA3", rows["Wi-Fi security"])

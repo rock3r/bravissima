@@ -20,18 +20,18 @@ object FeatureLabels {
         SoundbarFeature.IMAX_ENHANCED -> "IMAX Enhanced"
         SoundbarFeature.AV_SYNC -> "A/V sync"
         SoundbarFeature.DUAL_MONO -> "Dual mono"
-        SoundbarFeature.DRC -> "Dynamic Range Compressor"
-        SoundbarFeature.AUTO_VOLUME -> "Auto Volume"
-        SoundbarFeature.HDMI_CEC -> "Control for HDMI (CEC)"
-        SoundbarFeature.HDMI_PASSTHROUGH -> "HDMI passthrough"
-        SoundbarFeature.HDMI_STANDBY_LINK -> "HDMI standby link"
-        SoundbarFeature.HDMI_ARC -> "Audio return channel"
-        SoundbarFeature.BT_CONNECTION_QUALITY -> "Bluetooth sound quality"
+        SoundbarFeature.DRC -> "Dynamic range"
+        SoundbarFeature.AUTO_VOLUME -> "Auto volume"
+        SoundbarFeature.HDMI_CEC -> "HDMI control (CEC)"
+        SoundbarFeature.HDMI_PASSTHROUGH -> "HDMI standby passthrough"
+        SoundbarFeature.HDMI_STANDBY_LINK -> "TV power sync"
+        SoundbarFeature.HDMI_ARC -> "TV audio (ARC/eARC)"
+        SoundbarFeature.BT_CONNECTION_QUALITY -> "Connection priority"
         SoundbarFeature.BT_MODE -> "Bluetooth mode"
         SoundbarFeature.AUTO_STANDBY -> "Auto standby"
-        SoundbarFeature.NETWORK_BT_STANDBY -> "Network / Bluetooth standby"
-        SoundbarFeature.AUTO_UPDATE -> "Automatic software update"
-        SoundbarFeature.DEVICE_NAME -> "Device name"
+        SoundbarFeature.NETWORK_BT_STANDBY -> "Network and Bluetooth standby"
+        SoundbarFeature.AUTO_UPDATE -> "Automatic updates"
+        SoundbarFeature.DEVICE_NAME -> "Soundbar name"
         SoundbarFeature.EXTERNAL_CONTROL -> "External Control"
         SoundbarFeature.MODEL -> "Model"
         SoundbarFeature.FIRMWARE -> "Firmware version"
@@ -49,7 +49,7 @@ object FeatureLabels {
 
     /** Compact tile label used where space is tight (2×2 toggle tiles, QC sheet). */
     fun shortLabel(feature: SoundbarFeature): String = when (feature) {
-        SoundbarFeature.SPATIAL_360 -> "360 Sound Mapping"
+        SoundbarFeature.SPATIAL_360 -> "360 Spatial Mapping"
         else -> label(feature)
     }
 
@@ -90,29 +90,29 @@ object FeatureLabels {
     }
 
     fun hint(feature: SoundbarFeature): String? = when (feature) {
-        SoundbarFeature.BASS -> "Adjust bass from −10 to +10"
-        SoundbarFeature.REAR_VOLUME -> "Adjust rear speakers from −10 to +10"
-        SoundbarFeature.SOUND_FIELD -> "Turns the sound field processing on or off"
-        SoundbarFeature.SPATIAL_360 -> "Virtualizes overhead channels from your bar and rear speakers"
-        SoundbarFeature.VIRTUALIZER -> "Vertical surround processing for non-height sources"
+        SoundbarFeature.BASS -> null
+        SoundbarFeature.REAR_VOLUME -> null
+        SoundbarFeature.SOUND_FIELD -> "Adds a surround sound effect"
+        SoundbarFeature.SPATIAL_360 -> "Creates the impression of sound around and above you"
+        SoundbarFeature.VIRTUALIZER -> "Adds a sense of height to regular surround sound"
         SoundbarFeature.VOICE_ENHANCER -> "Makes dialogue easier to hear"
-        SoundbarFeature.NIGHT_MODE -> "Compresses loud peaks for late listening"
+        SoundbarFeature.NIGHT_MODE -> "Reduces sudden loud sounds"
         SoundbarFeature.VOICE_ZOOM -> "Boosts dialogue clarity"
-        SoundbarFeature.VOICE_ZOOM_LEVEL -> "Dialogue boost strength from 0 to 2"
-        SoundbarFeature.IMAX_ENHANCED -> "Optimized IMAX sound mode"
-        SoundbarFeature.AV_SYNC -> "Delays audio to match the picture, in milliseconds"
+        SoundbarFeature.VOICE_ZOOM_LEVEL -> null
+        SoundbarFeature.IMAX_ENHANCED -> null
+        SoundbarFeature.AV_SYNC -> "Delays audio to match the picture"
         SoundbarFeature.DUAL_MONO -> "Choose which audio feeds each speaker channel"
         SoundbarFeature.DRC -> "Compresses loud peaks on Dolby content"
         SoundbarFeature.AUTO_VOLUME -> "Keeps volume consistent between sources"
-        SoundbarFeature.HDMI_CEC -> "Control the bar with your TV remote"
-        SoundbarFeature.HDMI_PASSTHROUGH -> "Passes the HDMI input through when the bar is in standby"
-        SoundbarFeature.HDMI_STANDBY_LINK -> "Lets the TV turn the bar on and off"
-        SoundbarFeature.HDMI_ARC -> "Returns TV audio over HDMI (ARC or eARC)"
+        SoundbarFeature.HDMI_CEC -> "Control the soundbar with your TV remote"
+        SoundbarFeature.HDMI_PASSTHROUGH -> "Sends video and audio to the TV while the soundbar is in standby"
+        SoundbarFeature.HDMI_STANDBY_LINK -> "Turns the soundbar on and off with the TV"
+        SoundbarFeature.HDMI_ARC -> "Uses the HDMI connection to send TV audio to the soundbar"
         SoundbarFeature.BT_CONNECTION_QUALITY -> "Prioritize sound quality or a stable connection"
-        SoundbarFeature.AUTO_STANDBY -> "Powers the bar off after a period of inactivity"
-        SoundbarFeature.NETWORK_BT_STANDBY -> "Keeps the bar reachable on the network or Bluetooth"
-        SoundbarFeature.AUTO_UPDATE -> "Installs software updates automatically"
-        SoundbarFeature.DEVICE_NAME -> "Name shown on Bluetooth and the network"
+        SoundbarFeature.AUTO_STANDBY -> "Powers the soundbar off after a period of inactivity"
+        SoundbarFeature.NETWORK_BT_STANDBY -> "Keeps the soundbar reachable on the network or Bluetooth"
+        SoundbarFeature.AUTO_UPDATE -> null
+        SoundbarFeature.DEVICE_NAME -> null
         else -> null
     }
 }

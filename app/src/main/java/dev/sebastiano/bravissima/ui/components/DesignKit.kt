@@ -20,9 +20,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -96,28 +96,33 @@ fun BravissimaTopBar(
     subtitle: String?,
     onRefresh: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         modifier = modifier,
         windowInsets = WindowInsets(0, 0, 0, 0),
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+            }
+        },
         title = {
             Column {
                 Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
                 if (!subtitle.isNullOrBlank()) {
-                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Crossfade(
-                            targetState = subtitle,
-                            animationSpec = AppMotion.fastEffects(),
-                            label = "topbar-status",
-                        ) { text ->
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Crossfade(
+                        targetState = subtitle,
+                        animationSpec = AppMotion.fastEffects(),
+                        label = "topbar-status",
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -125,20 +130,8 @@ fun BravissimaTopBar(
         actions = {
             actions()
             if (onRefresh != null) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "More options")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Refresh soundbar state") },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onRefresh()
-                            },
-                        )
-                    }
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh soundbar state")
                 }
             }
         },
@@ -170,7 +163,6 @@ fun ContextStrip(
                 statusLine,
                 style = MaterialTheme.typography.labelMedium,
                 color = cs.onSurfaceVariant,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
@@ -200,17 +192,10 @@ fun QuickToggleTile(
         animationSpec = AppMotion.fastEffects(),
         label = "tile-content",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (on) cs.primary else cs.outlineVariant,
-        animationSpec = AppMotion.fastEffects(),
-        label = "tile-border",
-    )
-    val border = BorderStroke(if (on) 1.5.dp else 1.dp, borderColor)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = container,
         contentColor = content,
-        border = border,
         modifier = modifier
             .heightIn(min = if (compact) 56.dp else 68.dp)
             .toggleable(
@@ -233,15 +218,6 @@ fun QuickToggleTile(
                     color = content.copy(alpha = if (enabled) 1f else 0.45f),
                     maxLines = 2,
                 )
-                if (!compact) {
-                    Text(
-                        text = if (on) "On" else "Off",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = (if (on) cs.primary else cs.onSurfaceVariant).copy(
-                            alpha = if (enabled) 1f else 0.45f,
-                        ),
-                    )
-                }
             }
             if (!compact) {
                 BravissimaSwitch(checked = on, enabled = enabled)

@@ -1,0 +1,672 @@
+package dev.sebastiano.bravissima.ui.components
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+import dev.sebastiano.bravissima.ui.components.dismissOnEscape
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** User-facing state sentence for a Sony account row; no protocol or key jargon. */
+fun sonyAccountSummary(state: GrpcUiState): String = when {
+    state.signingIn -> "Signing in…"
+    !state.configured -> "Not set up"
+    state.reauthRequired -> "Sign in again"
+    state.connecting -> "Connecting…"
+    state.connected && state.accountBacked -> "Connected"
+    state.connected -> "Imported keys"
+    state.error != null -> "Connection issue"
+    state.accountBacked -> "Not connected"
+    else -> "Imported keys"
+}
+
+/** Expiry language that never promises automatic renewal for manually imported keys. */
+fun expirySummary(state: GrpcUiState, nowMillis: Long = System.currentTimeMillis()): String? {
+    val expires = state.expiresAtMillis ?: return null
+    val remaining = expires - nowMillis
+    return when {
+        remaining <= 0 -> "Expired"
+        remaining < 60_000 -> "Expires in under a minute"
+        remaining < 3_600_000 -> "Expires in ${remaining / 60_000} min"
+        remaining < 86_400_000 -> "Expires in ${remaining / 3_600_000} h"
+        else -> "Expires in ${remaining / 86_400_000} days"
+    }
+}
+
+fun formatRenewedAt(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestampMillis))
+    val cal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+    val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val sameDay = cal.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+        cal.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+    return if (sameDay) {
+        "Today, $time"
+    } else {
+        SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(timestampMillis))
+    }
+}
+
+@Composable
+private fun AuthenticatedGroupCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = cs.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            content()
+        }
+    }
+}
+
+/** Signed-in media controls shown on Remote only when a controllable session exists. */
+@Composable
+fun GrpcNowPlayingCard(
+    state: GrpcUiState,
+    onSendTransport: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!state.connected) return
+    val values = state.values
+    fun text(path: String): String? = (values[path] as? GrpcValue.Text)?.value?.takeIf { it.isNotBlank() }
+    val title = text("playback_control.title")
+    val artist = text("playback_control.artist")
+    val album = text("playback_control.album")
+    val playbackState = text("playback_control.playback_state")
+    val format = text("playback_control.audio_format")
+    val service = text("playback_control.service_name")
+    // A TV input reporting LPCM audio is not a controllable media session: only show the
+    // card once the soundbar actually reports media metadata or playback state.
+    if (title == null && artist == null && playbackState == null) return
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Now playing", style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+            if (title == null && artist == null) {
+                Text("Nothing playing", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            } else {
+                title?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = cs.onSurface, maxLines = 2) }
+                val subtitle = listOfNotNull(artist, album).joinToString(" · ")
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2)
+                }
+            }
+            val meta = listOfNotNull(
+                service,
+                format?.let { "Audio · ${it.replace('_', ' ').uppercase(Locale.getDefault())}" },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            state.error?.let { error ->
+                Text(error, style = MaterialTheme.typography.bodySmall, color = cs.error)
+            }
+            if (playbackState != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = { onSendTransport("prev") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous track")
+                    }
+                    IconButton(
+                        onClick = { onSendTransport(if (playbackState == "play") "pause" else "play") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            if (playbackState == "play") Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (playbackState == "play") "Pause" else "Play",
+                        )
+                    }
+                    IconButton(onClick = { onSendTransport("next") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next track")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GrpcSettingsGroupCard(
+    title: String,
+    settings: List<GrpcCatalog.Setting>,
+    values: Map<String, GrpcValue>,
+    onChange: (String, GrpcValue) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val visible = settings.filter { values.containsKey(it.path) }
+    if (visible.isEmpty()) return
+    AuthenticatedGroupCard(title) {
+        visible.forEachIndexed { index, setting ->
+            if (index > 0) Spacer(Modifier.height(6.dp))
+            GrpcSettingControl(setting, values[setting.path]) { onChange(setting.path, it) }
+        }
+    }
+}
+
+@Composable
+private fun GrpcSettingControl(
+    setting: GrpcCatalog.Setting,
+    value: GrpcValue?,
+    onChange: (GrpcValue) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    when (setting.kind) {
+        GrpcCatalog.Kind.READONLY -> {
+            InfoRow(setting.label, GrpcCatalog.displayValue(setting, value).replace('_', ' '))
+        }
+        GrpcCatalog.Kind.TOGGLE -> {
+            val on = (value as? GrpcValue.Bool)?.value ?: false
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .toggleable(value = on, role = Role.Switch) { onChange(GrpcValue.Bool(it)) }
+                    .semantics { stateDescription = if (on) "On" else "Off" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                    setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                }
+                Spacer(Modifier.width(12.dp))
+                BravissimaSwitch(checked = on, enabled = true)
+            }
+        }
+        GrpcCatalog.Kind.CHOICE -> {
+            val current = (value as? GrpcValue.Text)?.value
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                Spacer(Modifier.height(8.dp))
+                val options = setting.options
+                val longLabels = options.any { setting.labelFor(it).length > 18 }
+                ConnectedChoiceGrid(
+                    labels = options.map(setting::labelFor),
+                    selectedIndex = options.indexOf(current),
+                    enabled = true,
+                    columns = when {
+                        longLabels -> 1
+                        options.size >= 4 -> 2
+                        else -> options.size.coerceAtLeast(1)
+                    },
+                    onSelectIndex = { index -> options.getOrNull(index)?.let { onChange(GrpcValue.Text(it)) } },
+                )
+            }
+        }
+        GrpcCatalog.Kind.LEVEL -> {
+            var local by remember(setting.path, value) {
+                mutableFloatStateOf(((value as? GrpcValue.Integer)?.value ?: setting.min).toFloat())
+            }
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface, modifier = Modifier.weight(1f))
+                    Text(local.roundToInt().toString(), style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                }
+                setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(
+                        onClick = {
+                            val next = (local.roundToInt() - 1).coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("−") }
+                    Slider(
+                        value = local,
+                        onValueChange = { local = it },
+                        onValueChangeFinished = {
+                            val next = local.roundToInt().coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        valueRange = setting.min.toFloat()..setting.max.toFloat(),
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val next = (local.roundToInt() + 1).coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("+") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SonyAccountSection(
+    grpcState: GrpcUiState,
+    onStartGrpcSignIn: () -> String?,
+    onCancelGrpcSignIn: (String?) -> Unit,
+    onImportGrpcKeys: (String) -> String?,
+    onRemoveGrpcKeys: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    fun launchSignIn() {
+        val url = onStartGrpcSignIn() ?: return
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            onCancelGrpcSignIn("Couldn't open a browser for Sony sign-in.")
+        }
+    }
+    var showImport by remember { mutableStateOf(false) }
+    var showAdvancedImport by rememberSaveable { mutableStateOf(false) }
+    var showAdvancedDetails by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    if (showImport) {
+        ImportGrpcKeysDialog(
+            onDismiss = { showImport = false },
+            onImport = { text ->
+                val error = onImportGrpcKeys(text)
+                if (error == null) {
+                    showImport = false
+                    null
+                } else {
+                    error
+                }
+            },
+        )
+    }
+    if (confirmRemove) {
+        val backed = grpcState.accountBacked
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            modifier = Modifier.dismissOnEscape { confirmRemove = false },
+            icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+            title = { Text(if (backed) "Sign out of Sony?" else "Remove session keys?") },
+            text = {
+                Text("Additional controls will become unavailable. You can still control your soundbar over your home network.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmRemove = false
+                        onRemoveGrpcKeys()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
+                ) { Text(if (backed) "Sign out" else "Remove keys") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+        )
+    }
+
+    AuthenticatedGroupCard("Sony account", Modifier.then(modifier)) {
+        when {
+            grpcState.signingIn -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text(
+                        "Complete Sony sign-in in your browser…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                grpcState.error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                }
+                AdaptiveActionRow {
+                    OutlinedButton(onClick = { onCancelGrpcSignIn(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Cancel")
+                    }
+                    TextButton(onClick = { launchSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Try again")
+                    }
+                }
+            }
+            !grpcState.configured -> {
+                Text(
+                    "Additional controls",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "See what's playing and adjust more sound and speaker settings with your Sony account.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { launchSignIn() },
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Sign in with Sony") }
+                grpcState.error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                }
+                TextButton(
+                    onClick = { showAdvancedImport = !showAdvancedImport },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (showAdvancedImport) "Advanced options ▴" else "Advanced options ▾") }
+                if (showAdvancedImport) {
+                    OutlinedButton(
+                        onClick = { showImport = true },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Import session keys") }
+                }
+            }
+            grpcState.reauthRequired -> {
+                Text(
+                    "Sign in again to restore additional controls",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Your regular remote controls still work.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+                grpcState.error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { launchSignIn() },
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Sign in with Sony") }
+                OutlinedButton(
+                    onClick = { confirmRemove = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (grpcState.accountBacked) "Sign out" else "Remove keys") }
+            }
+            grpcState.accountBacked -> {
+                AccountBackedDetails(grpcState, launchSignIn = { launchSignIn() }, onSignOut = { confirmRemove = true })
+                Spacer(Modifier.height(4.dp))
+                TextButton(
+                    onClick = { showAdvancedDetails = !showAdvancedDetails },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (showAdvancedDetails) "Advanced details ▴" else "Advanced details ▾") }
+                if (showAdvancedDetails) {
+                    AccountAdvancedDetails(grpcState)
+                }
+            }
+            else -> {
+                InfoRow(
+                    "Connection",
+                    when {
+                        grpcState.connecting -> "Connecting…"
+                        grpcState.error != null -> grpcState.error
+                        grpcState.connected -> "Connected"
+                        else -> "Not connected"
+                    },
+                )
+                InfoRow("Sign-in", "Imported session keys")
+                InfoRow("Automatic renewal", "Off")
+                expirySummary(grpcState)?.let { InfoRow("Access", it) }
+                grpcState.error?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                }
+                Spacer(Modifier.height(6.dp))
+                AdaptiveActionRow {
+                    OutlinedButton(onClick = { showImport = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Replace keys")
+                    }
+                    OutlinedButton(
+                        onClick = { confirmRemove = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Remove keys") }
+                }
+                TextButton(onClick = { launchSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Sign in with Sony instead")
+                }
+                TextButton(
+                    onClick = { showAdvancedDetails = !showAdvancedDetails },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (showAdvancedDetails) "Advanced details ▴" else "Advanced details ▾") }
+                if (showAdvancedDetails) {
+                    AccountAdvancedDetails(grpcState)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveActionRow(content: @Composable () -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    if (fontScale >= 1.5f) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun AccountBackedDetails(
+    grpcState: GrpcUiState,
+    launchSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val status = when {
+        grpcState.connecting -> "Connecting…"
+        grpcState.error != null -> grpcState.error
+        grpcState.connected -> "Connected"
+        else -> "Not connected"
+    }
+    InfoRow("Connection", status)
+    InfoRow("Sign-in", "Sony account")
+    InfoRow("Automatic renewal", "On")
+    grpcState.lastRefreshedAtMillis?.let { InfoRow("Last renewed", formatRenewedAt(it)) }
+    BatteryOptimizationStatus(lastRefreshFailed = grpcState.lastRefreshFailed)
+    grpcState.error?.let {
+        Spacer(Modifier.height(4.dp))
+        Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+    }
+    Spacer(Modifier.height(6.dp))
+    AdaptiveActionRow {
+        OutlinedButton(onClick = launchSignIn, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Sign in again")
+        }
+        OutlinedButton(
+            onClick = onSignOut,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Sign out") }
+    }
+}
+
+@Composable
+private fun AccountAdvancedDetails(grpcState: GrpcUiState) {
+    grpcState.deviceId?.let { InfoRow("Device ID", it) }
+    expirySummary(grpcState)?.let { InfoRow("Session expiry", it) }
+    if (!grpcState.accountBacked) InfoRow("Renewal", "Not available for imported keys")
+}
+
+@Composable
+private fun BatteryOptimizationStatus(lastRefreshFailed: Boolean) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun ignoring(): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+    fun restricted(): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        return am.isBackgroundRestricted
+    }
+    var ignoringOptimization by remember { mutableStateOf(ignoring()) }
+    var backgroundRestricted by remember { mutableStateOf(restricted()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ignoringOptimization = ignoring()
+                backgroundRestricted = restricted()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val status = when {
+        backgroundRestricted -> "Restricted"
+        ignoringOptimization -> "Unrestricted"
+        else -> "Optimized"
+    }
+    InfoRow("Background activity", status)
+    if (backgroundRestricted || lastRefreshFailed) {
+        Text(
+            if (backgroundRestricted) {
+                "Background renewal may be delayed. Allow background activity to keep additional controls available."
+            } else {
+                "Access couldn't renew in the background. Check network or battery settings, or open Bravissima periodically."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${context.packageName}"),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Open app settings") }
+    }
+}
+
+@Composable
+private fun ImportGrpcKeysDialog(
+    onDismiss: () -> Unit,
+    onImport: (String) -> String?,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.dismissOnEscape(onDismiss),
+        icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+        title = { Text("Import session keys") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Paste a session-keys JSON object obtained through your own account or tooling. " +
+                        "Fields: device_id, key_id, hmac_key; optional: session_key, expires_at, " +
+                        "access_token, refresh_token. If it includes a refresh_token, Bravissima will " +
+                        "renew these keys with Sony in the background. Credentials stay encrypted on this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it; error = null },
+                    label = { Text("Session keys JSON") },
+                    placeholder = { Text("{\"device_id\":\"…\",\"key_id\":\"…\",\"hmac_key\":\"…\"}") },
+                    minLines = 5,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { error = onImport(text) },
+                enabled = text.isNotBlank(),
+            ) { Text("Import") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

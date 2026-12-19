@@ -109,7 +109,7 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
   region/language/manufacturer/timezone/temperature, network diagnostics, External Control
   consent + best-effort revocation.
 - Pushes/unsupported names confirmed not on TCP (`audio.dtsdialogcontrol`, `swphase`, etc.)
-  stay honestly hidden; HTTP 54545 read management is surfaced in System → Network &
+  stay honestly hidden; HTTP 54545 read management is surfaced in Settings → Connection &
   diagnostics (connection type, internet status, Wi-Fi strength/SSID/security, IPv4/DHCP/
   gateway/DNS, IPv6, wired/wireless MACs, AirPlay name/status) with its own refresh + error
   handling. Firmware trigger and router WLAN admin actions remain intentionally excluded.
@@ -122,8 +122,8 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
   background refresh while unused, battery/background-restriction detection with settings
   shortcut), encrypted Keystore storage, no-backup, sign-out wipe,
   manual key import fallback, HMAC handshake/GetStates/
-  Exec/Notify, now-playing/transport and curated extended settings under System ›
-  Authenticated extras. Accountless mode remains zero-cloud. Real-key hardware smoke test is
+  Exec/Notify, now-playing/transport on Remote and curated extended sound/speaker settings
+  under Sound; Sony account management lives in Settings › Sony account. Accountless mode remains zero-cloud. Real-key hardware smoke test is
   manual/private; Sound Field Optimization, test tones, firmware triggers and BLE-only models
   remain research tracks.
 - **BLE-only models** (HT-B600 family): Tandem-over-BLE transport, device registration/Wi-Fi

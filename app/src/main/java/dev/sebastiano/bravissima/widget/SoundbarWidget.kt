@@ -114,112 +114,88 @@ private fun CompactWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
         modifier = GlanceModifier.fillMaxSize()
             .background(GlanceTheme.colors.surface)
             .cornerRadius(26.dp)
-            .padding(6.dp),
+            .padding(4.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = GlanceModifier.fillMaxWidth().height(32.dp)
-                .clickable(actionStartActivity(openAppIntent))
-                .padding(start = 4.dp),
-            contentAlignment = Alignment.CenterStart,
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Box(
+                modifier = GlanceModifier.defaultWeight().height(48.dp)
+                    .clickable(actionStartActivity(openAppIntent))
+                    .padding(start = 4.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Column {
+                    Text(
+                        text = snapshot.name,
+                        maxLines = 2,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                    Text(
+                        text = statusText(snapshot),
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 9.sp,
+                        ),
+                    )
+                }
+            }
+            IconChip(
+                iconRes = R.drawable.ic_tile_power,
+                contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
+                enabled = snapshot.available && snapshot.powerOn != null,
+                active = snapshot.powerOn == true,
+                action = actionRunCallback<ToggleFeatureAction>(
+                    actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
+                ),
+            )
+        }
+        if (showVolume) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(36.dp)
+                    .clickable(actionStartActivity(openAppIntent))
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = snapshot.name,
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-                Text(
-                    text = statusText(snapshot),
-                    maxLines = 1,
+                    text = "Volume",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
                         fontSize = 10.sp,
                     ),
                 )
-            }
-        }
-        if (showVolume) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth().height(50.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = GlanceModifier.defaultWeight().height(48.dp)
-                        .clickable(actionStartActivity(openAppIntent))
-                        .padding(start = 4.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Column {
-                        Text(
-                            text = "Volume",
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurfaceVariant,
-                                fontSize = 10.sp,
-                            ),
-                        )
-                        Text(
-                            text = snapshot.volume?.let { "${it}" } ?: "—",
-                            maxLines = 1,
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurface,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        )
-                    }
-                }
-                IconChip(
-                    iconRes = R.drawable.ic_tile_power,
-                    contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
-                    enabled = snapshot.available && snapshot.powerOn != null,
-                    active = snapshot.powerOn == true,
-                    action = actionRunCallback<ToggleFeatureAction>(
-                        actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
+                Spacer(GlanceModifier.width(6.dp))
+                Text(
+                    text = snapshot.volume?.let { "${it}" } ?: "—",
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
                     ),
                 )
             }
-            Spacer(GlanceModifier.height(4.dp))
-            Row(modifier = GlanceModifier.fillMaxWidth()) {
-                VolumeStepChip(
-                    modifier = GlanceModifier.defaultWeight(),
-                    iconRes = R.drawable.ic_widget_minus,
-                    label = "Decrease volume",
-                    enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
-                    delta = -5,
-                )
-                Spacer(GlanceModifier.width(4.dp))
-                VolumeStepChip(
-                    modifier = GlanceModifier.defaultWeight(),
-                    iconRes = R.drawable.ic_widget_plus,
-                    label = "Increase volume",
-                    enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
-                    delta = 5,
-                )
-            }
-        } else {
-            Spacer(GlanceModifier.height(4.dp))
-            Row(modifier = GlanceModifier.fillMaxWidth()) {
-                VolumeStepChip(
-                    modifier = GlanceModifier.defaultWeight(),
-                    iconRes = R.drawable.ic_widget_minus,
-                    label = "Decrease volume",
-                    enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
-                    delta = -5,
-                )
-                Spacer(GlanceModifier.width(4.dp))
-                VolumeStepChip(
-                    modifier = GlanceModifier.defaultWeight(),
-                    iconRes = R.drawable.ic_widget_plus,
-                    label = "Increase volume",
-                    enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
-                    delta = 5,
-                )
-            }
+        }
+        Spacer(GlanceModifier.height(2.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth().height(48.dp)) {
+            VolumeStepChip(
+                modifier = GlanceModifier.defaultWeight(),
+                enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
+                delta = -5,
+            )
+            Spacer(GlanceModifier.width(4.dp))
+            VolumeStepChip(
+                modifier = GlanceModifier.defaultWeight(),
+                enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
+                delta = 5,
+            )
         }
     }
 }
@@ -270,27 +246,17 @@ private fun WideWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
             ),
         )
         Spacer(GlanceModifier.width(4.dp))
-        IconChip(
-            iconRes = R.drawable.ic_widget_mute,
-            contentDescription = if (snapshot.muted == true) "Unmute soundbar" else "Mute soundbar",
-            enabled = canControl && snapshot.muted != null,
-            active = snapshot.muted == true,
-            action = actionRunCallback<ToggleFeatureAction>(
-                actionParametersOf(FeatureKey to SoundbarFeature.MUTE.wireKey),
-            ),
+        VolumeStepChip(
+            modifier = GlanceModifier.width(48.dp),
+            enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
+            delta = -5,
         )
-        if (snapshot.supportsNightMode) {
-            Spacer(GlanceModifier.width(4.dp))
-            IconChip(
-                iconRes = R.drawable.ic_tile_night,
-                contentDescription = if (snapshot.nightMode == true) "Turn Night mode off" else "Turn Night mode on",
-                enabled = canControl,
-                active = snapshot.nightMode == true,
-                action = actionRunCallback<ToggleFeatureAction>(
-                    actionParametersOf(FeatureKey to SoundbarFeature.NIGHT_MODE.wireKey),
-                ),
-            )
-        }
+        Spacer(GlanceModifier.width(4.dp))
+        VolumeStepChip(
+            modifier = GlanceModifier.width(48.dp),
+            enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
+            delta = 5,
+        )
     }
 }
 
@@ -327,22 +293,23 @@ private fun IconChip(
 @Composable
 private fun VolumeStepChip(
     modifier: GlanceModifier,
-    iconRes: Int,
-    label: String,
     enabled: Boolean,
     delta: Int,
 ) {
     val action = actionRunCallback<AdjustVolumeAction>(actionParametersOf(DeltaKey to delta))
     val bg = if (enabled) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant
     val fg = if (enabled) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant
+    val label = if (delta > 0) "+$delta" else "−${-delta}"
     var chipModifier = modifier.height(48.dp).background(bg).cornerRadius(16.dp)
     if (enabled) chipModifier = chipModifier.clickable(action)
     Box(modifier = chipModifier, contentAlignment = Alignment.Center) {
-        Image(
-            provider = ImageProvider(iconRes),
-            contentDescription = label,
-            colorFilter = ColorFilter.tint(fg),
-            modifier = GlanceModifier.size(22.dp),
+        Text(
+            text = label,
+            style = TextStyle(
+                color = fg,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            ),
         )
     }
 }

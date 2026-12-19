@@ -228,14 +228,14 @@ class DeviceRepository(
         if (snapshot.link == LinkPhase.DISCONNECTED) connectStored() else controller.refreshAll()
     }
 
-    suspend fun forgetDevice() {
+    suspend fun forgetDevice(turnOffExternalControl: Boolean = true) {
         manualDisconnect = true
         reconnectJob?.cancel()
         reconnectJob = null
         // Best-effort: stop accepting unauthenticated LAN control before dropping the session.
         val wasOn = controller.state.value.externalControlOn == true
-        var turnedOff = !wasOn
-        if (wasOn) {
+        var turnedOff = !wasOn || !turnOffExternalControl
+        if (wasOn && turnOffExternalControl) {
             turnedOff = runCatching {
                 controller.set(SoundbarFeature.EXTERNAL_CONTROL, FeatureValue.Toggle(false))
             }.getOrDefault(false)
@@ -247,7 +247,7 @@ class DeviceRepository(
         store.setNoticeAccepted(false)
         _stored.value = null
         runCatching { onForgetCleanup() }
-        _forgetNotice.value = if (wasOn && !turnedOff) {
+        _forgetNotice.value = if (wasOn && turnOffExternalControl && !turnedOff) {
             "External Control may still be on. Turn it off in the soundbar's advanced settings " +
                 "(Setup → Advanced Settings → External Control) to prevent other devices on your " +
                 "network from controlling it."

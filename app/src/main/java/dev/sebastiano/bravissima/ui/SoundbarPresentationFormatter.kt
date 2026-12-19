@@ -28,7 +28,7 @@ object SoundbarPresentationFormatter {
         SoundbarFeature.LANGUAGE -> raw.replaceFirstChar { it.uppercase() }
         SoundbarFeature.MANUFACTURER -> raw.replaceFirstChar { it.uppercase() }
         SoundbarFeature.BT_MODE -> when (raw.lowercase()) {
-            "rx" -> "Receiver mode"
+            "rx" -> "Receiver"
             "tx" -> "Transmitter mode"
             else -> raw
         }

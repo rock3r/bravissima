@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.3.0 — 2026-12-20
+
+UX/UI cleanup from the independent GPT-6.3 Astra walkthrough critique, on top of the
+bug fixes landed in 1.2.3-era commits:
+
+- **Settings IA:** renamed System → Settings with a task-based landing page (Soundbar,
+  TV & HDMI, Bluetooth, Power & standby, Sony account, App colors & widgets, Connection
+  & diagnostics, About). Device name is now a dialog row; Forget lives under Soundbar with
+  an External Control opt-out checkbox; About no longer mixes in forget.
+- **Authenticated controls moved out of Settings:** Now playing appears on Remote only for
+  active controllable sessions; additional sound/speaker controls live in Sound (with
+  overlapping accountless controls hidden while connected); authenticated system/status
+  details live in Connection & diagnostics. Sony account is a state-driven management page
+  (signed out / signing in / healthy / imported / reauth) with neutral battery status,
+  last renewed, advanced details, and clearer sign-out/remove dialogs.
+- **Trust & privacy copy:** "No account required" instead of absolute no-cloud claims;
+  consent dialog explains External Control without port/VLAN jargon; manual import
+  disclosure explains optional refresh-token renewal; battery optimization is shown as
+  "Optimized" without warnings unless restricted or renewal fails.
+- **Remote & Quick Controls:** simplified Remote header (Turn off action, no healthy
+  subtitle), smaller hero, "Sound shortcuts" with no duplicate On/Off sublabels or tile
+  borders, Quick Controls opens fully expanded, adds power in both directions, removes
+  duplicate volume subtitle/borders, and uses "More sound settings".
+- **Onboarding:** rationale before Android's nearby-devices prompt with settings recovery;
+  compact hero; single searching/empty messages; manual IP entry and "Scan another
+  network" without protocol jargon; no auto-expanded manual tools.
+- **Widgets & Quick Settings:** cached main tile no longer looks live; widget volume chips
+  display their ±5 step, compact header has a 48 dp target, wide widget prioritises
+  volume −/+ over Night mode.
+- **Labels & diagnostics:** plain-English HDMI/Bluetooth/DRC labels and hints, consolidated
+  connection summary with collapsible technical details, TTS/announcement duplicate live
+  regions removed, adaptive account action layout for large fonts.
+
 ## 1.2.2 — 2026-12-20
 
 - Show background-refresh/battery-optimization posture in Authenticated extras: detects

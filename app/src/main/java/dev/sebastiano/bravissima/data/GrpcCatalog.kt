@@ -35,7 +35,7 @@ object GrpcCatalog {
         Setting(
             "sound_setting.sound_effect",
             "Sound effect mode",
-            "Requires authenticated gRPC; overrides the TCP sound-field/virtualizer split",
+            "Choose how the soundbar creates surround sound",
             Kind.CHOICE, Group.SOUND,
             options = listOf("360SSM", "Dolby Speaker Virtualizer", "Neural:X"),
             optionLabels = mapOf(
@@ -44,11 +44,11 @@ object GrpcCatalog {
                 "Neural:X" to "DTS Neural:X",
             ),
         ),
-        Setting("sound_setting.volume.subwoofer", "Subwoofer level", "Adjust subwoofer from −10 to +10", Kind.LEVEL, Group.SOUND, min = -10, max = 10),
-        Setting("sound_setting.voice_zoom", "Voice Zoom level", "Dialogue boost from −15 to +15", Kind.LEVEL, Group.SOUND, min = -15, max = 15),
-        Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", "Dialogue enhancement 0–6", Kind.LEVEL, Group.SOUND, min = 0, max = 6),
-        Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", "Delay in milliseconds, 0–300", Kind.LEVEL, Group.SOUND, min = 0, max = 300),
-        Setting("sound_setting.av_sync.hdmi_0", "A/V sync (HDMI)", "Delay in milliseconds, 0–300", Kind.LEVEL, Group.SOUND, min = 0, max = 300),
+        Setting("sound_setting.volume.subwoofer", "Subwoofer level", null, Kind.LEVEL, Group.SOUND, min = -10, max = 10),
+        Setting("sound_setting.voice_zoom", "Voice Zoom level", null, Kind.LEVEL, Group.SOUND, min = -15, max = 15),
+        Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", null, Kind.LEVEL, Group.SOUND, min = 0, max = 6),
+        Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
+        Setting("sound_setting.av_sync.hdmi_0", "A/V sync (HDMI)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
         Setting("sound_setting.av_sync.hdmi_auto", "HDMI A/V sync automatic", "Match the TV's audio delay automatically", Kind.TOGGLE, Group.SOUND),
         Setting("speaker_sound_setting.center_speaker_mode", "Center Speaker Mode", "Use the TV as the center channel", Kind.TOGGLE, Group.SPEAKERS),
         Setting(

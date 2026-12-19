@@ -26,7 +26,7 @@ object ManagementFormatter {
             raw[key]?.trim()?.takeIf { it.isNotEmpty() && !it.equals("ERR", true) && !it.equals("NAK", true) }
                 ?.let { add(label to transform(it)) }
         }
-        add("Management connection", "network.connectiontype") { v ->
+        add("Connection type", "network.connectiontype") { v ->
             when (v.lowercase()) {
                 "wireless" -> "Wi-Fi"
                 "wired" -> "Wired LAN"
@@ -37,7 +37,7 @@ object ManagementFormatter {
             if (v.equals("ok", true)) "Online" else v.replaceFirstChar { it.uppercase() }
         }
         add("Wi-Fi signal", "wlan.strength")
-        add("Wi-Fi network", "ssid.name")
+        add("Wi-Fi name", "ssid.name")
         add("Wi-Fi security", "ssid.auth") { v ->
             v.split('_').filter { it.isNotBlank() }.joinToString(" / ") { it.uppercase() }
         }

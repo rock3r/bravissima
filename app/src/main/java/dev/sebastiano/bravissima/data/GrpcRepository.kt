@@ -357,7 +357,7 @@ class GrpcRepository(
                         it.copy(
                             connected = false,
                             connecting = false,
-                            error = error ?: "Authenticated gRPC stream closed",
+                            error = error ?: "Additional controls disconnected",
                         )
                     }
                 }
@@ -400,7 +400,7 @@ class GrpcRepository(
                 _state.update {
                     it.copy(
                         values = if (previous == null) it.values - path else it.values + (path to previous),
-                        error = "Not connected to the authenticated session",
+                        error = "Not connected",
                     )
                 }
                 return@launch
@@ -423,7 +423,7 @@ class GrpcRepository(
             val c = client ?: return@launch
             val ok = runCatching { c.execCommand(GrpcCatalog.TRANSPORT_PATH, GrpcValue.Text(command)) }.getOrDefault(false)
             if (!ok) {
-                _state.update { it.copy(error = "Transport command failed") }
+                _state.update { it.copy(error = "Couldn't control playback") }
             } else {
                 delay(350)
                 runCatching { refreshInternal(c) }

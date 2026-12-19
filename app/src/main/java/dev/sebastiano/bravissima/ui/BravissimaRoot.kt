@@ -90,7 +90,7 @@ import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.screens.OnboardingScreen
 import dev.sebastiano.bravissima.ui.screens.RemoteScreen
 import dev.sebastiano.bravissima.ui.screens.SoundScreen
-import dev.sebastiano.bravissima.ui.screens.SystemScreen
+import dev.sebastiano.bravissima.ui.screens.SettingsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -112,7 +112,7 @@ private enum class TopLevelDestination(
 ) {
     Remote("Remote", Icons.Rounded.SettingsRemote, RemoteRoute),
     Sound("Sound", Icons.Rounded.GraphicEq, SoundRoute),
-    System("System", Icons.Rounded.Settings, SystemRoute),
+    Settings("Settings", Icons.Rounded.Settings, SystemRoute),
 }
 
 @Composable
@@ -328,6 +328,8 @@ private fun MainShell(vm: BravissimaViewModel) {
                             RemoteScreen(
                                 state = state,
                                 deviceName = deviceName,
+                                grpcState = grpcState,
+                                onSendGrpcTransport = vm::sendGrpcTransport,
                                 onRefresh = vm::retry,
                                 onToggleFeature = vm::toggle,
                                 onSetToggle = vm::setToggle,
@@ -339,6 +341,8 @@ private fun MainShell(vm: BravissimaViewModel) {
                             SoundScreen(
                                 state = state,
                                 deviceName = deviceName,
+                                grpcState = grpcState,
+                                onSetGrpcValue = vm::setGrpcValue,
                                 onRefresh = vm::retry,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
@@ -346,7 +350,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                             )
                         }
                         entry<SystemRoute> {
-                            SystemScreen(
+                            SettingsScreen(
                                 state = state,
                                 deviceHost = stored?.host,
                                 deviceName = deviceName,
@@ -368,9 +372,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onCancelGrpcSignIn = vm::cancelGrpcSignIn,
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
-                                onRefreshGrpc = vm::refreshGrpc,
                                 onSetGrpcValue = vm::setGrpcValue,
-                                onSendGrpcTransport = vm::sendGrpcTransport,
                             )
                         }
                     },

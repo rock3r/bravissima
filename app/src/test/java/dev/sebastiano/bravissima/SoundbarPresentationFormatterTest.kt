@@ -12,7 +12,7 @@ class SoundbarPresentationFormatterTest {
     fun formatsRawProtocolTokensAsPlainEnglish() {
         assertEquals("Europe", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.DESTINATION, "ce"))
         assertEquals("Wi-Fi", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.NETWORK_MODE, "wireless"))
-        assertEquals("Receiver mode", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.BT_MODE, "rx"))
+        assertEquals("Receiver", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.BT_MODE, "rx"))
         assertEquals("Europe/Rome (UTC+1)", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.TIMEZONE, "Europe/Rome|60"))
         assertEquals("51 °C (123 °F)", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.TEMPERATURE, "F:123 C:51"))
         assertEquals("Europe/Rome (UTC-3:30)", SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.TIMEZONE, "Europe/Rome|-210"))

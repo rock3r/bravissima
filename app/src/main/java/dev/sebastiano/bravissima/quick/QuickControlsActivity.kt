@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -112,6 +113,14 @@ class QuickControlsActivity : ComponentActivity() {
                         )
                         finish()
                     },
+                    onOpenSetup = {
+                        startActivity(
+                            Intent(this, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            },
+                        )
+                        finish()
+                    },
                     registerEscape = { handler -> onEscape = handler },
                 )
             }
@@ -125,9 +134,10 @@ private fun QuickControlsSheet(
     vm: BravissimaViewModel,
     onDismiss: () -> Unit,
     onOpenSound: () -> Unit,
+    onOpenSetup: () -> Unit,
     registerEscape: ((() -> Unit)?) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     fun hideThenDismiss() {
@@ -169,7 +179,12 @@ private fun QuickControlsSheet(
                     }
                 },
         ) {
-            QuickControlsContent(vm, onDismiss = { hideThenDismiss() }, onOpenSound = onOpenSound)
+            QuickControlsContent(
+                vm,
+                onDismiss = { hideThenDismiss() },
+                onOpenSound = onOpenSound,
+                onOpenSetup = onOpenSetup,
+            )
         }
     }
 }
@@ -179,6 +194,7 @@ private fun QuickControlsContent(
     vm: BravissimaViewModel,
     onDismiss: () -> Unit,
     onOpenSound: () -> Unit,
+    onOpenSetup: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
@@ -189,9 +205,28 @@ private fun QuickControlsContent(
     val muted = state.toggle(SoundbarFeature.MUTE)
     val title = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
         ?: stored?.displayName ?: "Soundbar"
-    val statusLine = soundbarStatusLine(state, includeInput = true)
+    val statusLine = when {
+        state.link == LinkPhase.CONNECTING -> "Connecting…"
+        state.link != LinkPhase.CONNECTED -> "Reconnecting…"
+        state.powerOn == false -> "Standby"
+        else -> "Connected"
+    }
 
     StateChangeAnnouncer(state)
+
+    if (stored == null) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Bravissima", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+            Text("No soundbar set up yet.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Button(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("Set up a soundbar")
+            }
+        }
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -202,22 +237,24 @@ private fun QuickControlsContent(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+                Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, maxLines = 2)
                 Text(statusLine, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            }
+            if (powerOn != null && state.supports(SoundbarFeature.POWER)) {
+                FilledTonalButton(
+                    onClick = { vm.setToggle(SoundbarFeature.POWER, powerOn != true) },
+                    enabled = connected,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (powerOn == true) "Turn off" else "Turn on")
+                }
+                Spacer(Modifier.width(4.dp))
             }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Rounded.Close, contentDescription = "Close quick controls")
-            }
-        }
-        if (powerOn == false) {
-            Button(
-                onClick = { vm.setToggle(SoundbarFeature.POWER, true) },
-                enabled = connected,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
-                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Turn on")
             }
         }
         if (state.supports(SoundbarFeature.VOLUME)) {
@@ -252,7 +289,6 @@ private fun QuickControlsContent(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = cs.surfaceContainerLow,
-            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -279,7 +315,9 @@ private fun QuickControlsContent(
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onOpenSound, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Open Sound →")
+                Text("More sound settings")
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
     }

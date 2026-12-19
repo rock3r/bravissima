@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -90,7 +91,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     var userRequestedSearch by rememberSaveable { mutableStateOf(false) }
     var discoveryStarted by rememberSaveable { mutableStateOf(false) }
     var showNetworkTools by rememberSaveable { mutableStateOf(false) }
-    var subnetPrefix by rememberSaveable { mutableStateOf("192.168.0") }
+    var subnetPrefix by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
@@ -135,18 +136,18 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
             onDismissRequest = { pending = null },
             modifier = Modifier.dismissOnEscape { pending = null },
             icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-            title = { Text("Turn on External Control?") },
+            title = { Text("Allow local remote control?") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Bravissima needs External Control on $target to send commands locally.",
+                        "Bravissima needs to enable External Control on $target.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(10.dp))
                     listOf(
-                        "Uses unencrypted TCP port 33336 on your local network.",
-                        "Any device that can reach $target on your Wi-Fi or VLANs can control it without a password.",
-                        "No Sony account or cloud. Turn it off in the soundbar's settings or when you forget the soundbar here.",
+                        "Commands aren't encrypted. Other devices that can reach $target may also control it without a password.",
+                        "Only enable this on a trusted network.",
+                        "You can turn External Control off in the soundbar's settings or when you forget the soundbar here.",
                     ).forEach { bullet ->
                         Row(Modifier.padding(vertical = 3.dp)) {
                             Text("•  ", style = MaterialTheme.typography.bodyMedium)
@@ -161,7 +162,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     // Persist the consent only after the connection actually succeeds, so a
                     // failed probe can never bypass the disclosure on the next device.
                     vm.connect(request.host, request.device, acceptNoticeOnSuccess = true)
-                }) { Text("Turn on & connect") }
+                }) { Text("Enable and connect") }
             },
             dismissButton = {
                 TextButton(onClick = { pending = null }) { Text("Cancel") }
@@ -254,7 +255,7 @@ private fun HeroPane(modifier: Modifier = Modifier) {
         color = cs.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +275,7 @@ private fun HeroPane(modifier: Modifier = Modifier) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Local · No account",
+                    text = "No account required",
                     style = MaterialTheme.typography.labelLarge,
                     color = cs.onTertiaryContainer,
                 )
@@ -292,18 +293,18 @@ private fun HeroPane(modifier: Modifier = Modifier) {
                     volume = 58,
                     muted = false,
                     soundField = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = 150.dp).fillMaxWidth(),
                 )
             }
             Text(
                 text = "Bravissima",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.headlineMedium,
                 color = cs.onSurface,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "Your BRAVIA Theatre soundbar, controlled on your LAN — no Sony account, no cloud.",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "Control your BRAVIA Theatre soundbar directly over your home network.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -365,16 +366,14 @@ private fun DiscoveryPane(
             }
         }
         Text("Find your soundbar", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
-        Text(
-            when {
-                scanning -> "Searching your Wi-Fi network for the soundbar…"
-                searchEnabled && hits.isNotEmpty() -> "Soundbar found. Pick it below, or connect another address."
-                searchEnabled -> "Nothing found nearby. Connect by IP or scan the subnet below."
-                else -> "Automatic nearby search is off. Enter the soundbar's IP address, scan its network, or search nearby."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-        )
+        val subtitle = when {
+            scanning -> "Searching your network…"
+            searchEnabled && hits.isNotEmpty() -> "Pick your soundbar, or connect another address."
+            else -> null
+        }
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        }
         if (!searchEnabled && hits.isEmpty() && !scanning) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -382,17 +381,17 @@ private fun DiscoveryPane(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoundFieldOrb(OrbStyle.SEARCHING, Modifier.height(84.dp).fillMaxWidth())
+                    SoundFieldOrb(OrbStyle.SEARCHING, Modifier.height(64.dp).fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Nearby search is off",
+                        "Search is off",
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "No local multicast is sent unless you ask. You can still connect with an IP address or scan below.",
+                        "You can still connect with an IP address or scan below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -403,12 +402,6 @@ private fun DiscoveryPane(
         }
         if (searchEnabled && scanning && hits.isEmpty()) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Looking for your soundbar…",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
         }
         hits.forEach { hit ->
             val supported = hit.supported
@@ -468,17 +461,17 @@ private fun DiscoveryPane(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoundFieldOrb(OrbStyle.EMPTY, Modifier.height(88.dp).fillMaxWidth())
+                    SoundFieldOrb(OrbStyle.EMPTY, Modifier.height(64.dp).fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "No soundbar found on this network",
+                        "No soundbar found",
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "If the soundbar is on another network or VLAN, enter its IP address or scan that network below.",
+                        "Check that your soundbar is on and connected to your network.",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -518,19 +511,15 @@ private fun DiscoveryPane(
         Spacer(Modifier.height(4.dp))
         if (!showNetworkTools) {
             TextButton(onClick = onShowNetworkTools) {
-                Text("Another network or VLAN? Enter IP or scan subnet")
+                Text("Connect by IP address")
             }
         } else {
-            Text("Soundbar on another network or VLAN?", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-            Text(
-                "Enter the soundbar's IP address (recommended: give it a fixed address on your router).",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
+            Text("Connect by IP address", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
             OutlinedTextField(
                 value = manualIp,
                 onValueChange = onManualIpChange,
-                label = { Text("Soundbar IP address (e.g. 192.168.0.10)") },
+                label = { Text("IP address") },
+                placeholder = { Text("192.168.2.236") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -548,19 +537,20 @@ private fun DiscoveryPane(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Don't know the IP? Scan that network's subnet",
+                "Scan another network",
                 style = MaterialTheme.typography.titleMedium,
                 color = cs.onSurface,
             )
             Text(
-                "Wi-Fi search doesn't cross VLANs. Scanning a /24 subnet checks each address's local control port; it only runs when you tap Scan.",
+                "Search this address range for compatible soundbars. Only scan networks you manage.",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = subnetPrefix,
                 onValueChange = onSubnetPrefixChange,
-                label = { Text("Subnet (e.g. 192.168.0)") },
+                label = { Text("Subnet") },
+                placeholder = { Text("192.168.2") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -574,7 +564,7 @@ private fun DiscoveryPane(
                 ),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
-                Text(if (scanRunning) "Scanning…" else "Scan subnet")
+                Text(if (scanRunning) "Scanning…" else "Scan network")
             }
             if (scanRunning) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
