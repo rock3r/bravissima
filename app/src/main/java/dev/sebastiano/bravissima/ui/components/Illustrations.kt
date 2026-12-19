@@ -38,45 +38,60 @@ fun SoundbarHero(
 ) {
     val colors = HardwareIllustrationTokens.colors()
     val active = !connecting && powerOn == true && muted != true
-    val target = if (active) ((volume ?: 0) / 100f).coerceIn(0f, 1f) else 0f
+    // Amplify the audible range into the illustration: even low listening levels visibly
+    // breathe, and ± volume steps expand/contract the field arcs with the shared spring.
+    val target = if (active) (0.18f + 0.82f * ((volume ?: 0) / 100f).coerceIn(0f, 1f)) else 0f
     val animated by animateFloatAsState(
         targetValue = target,
         animationSpec = AppMotion.defaultEffects(),
         label = "soundbar-wave-level",
+    )
+    val glow by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = AppMotion.defaultEffects(),
+        label = "soundbar-power-glow",
     )
     val motionScale = remember { mutableFloatStateOf(1f) }
     LaunchedEffect(Unit) {
         motionScale.floatValue = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     }
     val level = if (motionScale.floatValue == 0f) target else animated
+    val glowLevel = if (motionScale.floatValue == 0f) if (active) 1f else 0f else glow
     Canvas(modifier.aspectRatio(1.55f)) {
         val w = size.width
         val h = size.height
         val center = Offset(w * 0.5f, h * 0.58f)
 
-        // Tonal backdrop disc.
+        // Tonal backdrop disc grows slightly with the live level.
         drawCircle(
             color = colors.backdrop,
-            radius = w * 0.28f,
+            radius = w * (0.26f + 0.04f * level),
             center = center,
         )
+        if (glowLevel > 0.01f) {
+            drawCircle(
+                color = colors.waveActive.copy(alpha = 0.12f * glowLevel),
+                radius = w * (0.30f + 0.05f * level),
+                center = center,
+            )
+        }
 
         // Sound-field waves above the bar.
         val waveColor = if (active) colors.waveActive else colors.waveIdle
         val waveStrength = if (soundField == true) 1f else 0.55f
         if (active) {
             for (i in 1..3) {
-                val radius = w * (0.17f + i * 0.07f)
-                val alpha = (0.62f - i * 0.14f) * (0.35f + 0.65f * level) * waveStrength
+                val radius = w * (0.17f + i * 0.07f) * (0.90f + 0.28f * level)
+                val alpha = (0.82f - i * 0.17f) * (0.22f + 0.78f * level) * waveStrength
                 if (alpha > 0.02f) {
                     drawArc(
-                        color = waveColor.copy(alpha = alpha),
+                        color = waveColor.copy(alpha = alpha.coerceIn(0f, 1f)),
                         startAngle = 198f + i * 3f,
-                        sweepAngle = 144f - i * 6f,
+                        sweepAngle = 118f + 30f * level - i * 6f,
                         useCenter = false,
                         topLeft = Offset(center.x - radius, center.y - radius),
                         size = Size(radius * 2f, radius * 2f),
-                        style = Stroke(width = w * 0.014f),
+                        style = Stroke(width = w * (0.012f + 0.005f * level)),
                     )
                 }
             }

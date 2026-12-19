@@ -1,5 +1,8 @@
 package dev.sebastiano.bravissima.ui.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +63,7 @@ import dev.sebastiano.bravissima.protocol.model.ValueSpec
 import dev.sebastiano.bravissima.protocol.model.choiceOrNull
 import dev.sebastiano.bravissima.protocol.model.toggleOnOrNull
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.motion.AppMotion
 
 /** Shared M3 switch with non-colour ✓/× thumb glyphs so state never relies on colour alone. */
 @Composable
@@ -100,12 +106,19 @@ fun BravissimaTopBar(
             Column {
                 Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
+                    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Crossfade(
+                            targetState = subtitle,
+                            animationSpec = AppMotion.fastEffects(),
+                            label = "topbar-status",
+                        ) { text ->
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -177,9 +190,22 @@ fun QuickToggleTile(
     if (!snapshot.isAvailable) return
     val on = snapshot.value?.toggleOnOrNull ?: return
     val cs = MaterialTheme.colorScheme
-    val container = if (on) cs.secondaryContainer else cs.surfaceContainer
-    val content = if (on) cs.onSecondaryContainer else cs.onSurface
-    val border = BorderStroke(if (on) 1.5.dp else 1.dp, if (on) cs.primary else cs.outlineVariant)
+    val container by animateColorAsState(
+        targetValue = if (on) cs.secondaryContainer else cs.surfaceContainer,
+        animationSpec = AppMotion.fastEffects(),
+        label = "tile-container",
+    )
+    val content by animateColorAsState(
+        targetValue = if (on) cs.onSecondaryContainer else cs.onSurface,
+        animationSpec = AppMotion.fastEffects(),
+        label = "tile-content",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (on) cs.primary else cs.outlineVariant,
+        animationSpec = AppMotion.fastEffects(),
+        label = "tile-border",
+    )
+    val border = BorderStroke(if (on) 1.5.dp else 1.dp, borderColor)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = container,
@@ -356,13 +382,26 @@ fun ConnectedChoiceGrid(
                         }
                         val index = rowIndex * cols + colIndex
                         val selected = index == selectedIndex
-                        val bg = if (selected) cs.primary else Color.Transparent
-                        val fg = if (selected) cs.onPrimary else cs.onSurface
+                        val bg by animateColorAsState(
+                            targetValue = if (selected) cs.primary else Color.Transparent,
+                            animationSpec = AppMotion.fastEffects(),
+                            label = "choice-fill",
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = if (selected) cs.onPrimary else cs.onSurface,
+                            animationSpec = AppMotion.fastEffects(),
+                            label = "choice-ink",
+                        )
+                        val checkScale by animateFloatAsState(
+                            targetValue = if (selected) 1f else 0f,
+                            animationSpec = AppMotion.fastEffects(),
+                            label = "choice-check",
+                        )
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .background(bg)
+                                .drawBehind { drawRect(bg) }
                                 .selectable(
                                     selected = selected,
                                     enabled = enabled,
@@ -379,7 +418,13 @@ fun ConnectedChoiceGrid(
                                         Icons.Rounded.Check,
                                         contentDescription = null,
                                         tint = fg.copy(alpha = if (enabled) 1f else 0.45f),
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .graphicsLayer {
+                                                scaleX = checkScale
+                                                scaleY = checkScale
+                                                alpha = checkScale
+                                            },
                                     )
                                 }
                             }

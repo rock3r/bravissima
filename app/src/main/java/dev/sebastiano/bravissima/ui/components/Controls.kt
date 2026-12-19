@@ -26,6 +26,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.animation.core.animateFloatAsState
+import dev.sebastiano.bravissima.ui.motion.AppMotion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -244,7 +246,13 @@ fun FeatureSlider(
                     commit(sliderState.value.roundToInt())
                 },
                 track = { st ->
-                    val fraction = st.coercedValueAsFraction
+                    val rawFraction = st.coercedValueAsFraction
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = rawFraction,
+                        animationSpec = AppMotion.fastEffects(),
+                        label = "level-track-fill",
+                    )
+                    val fraction = if (st.isDragging) rawFraction else animatedFraction
                     androidx.compose.foundation.Canvas(
                         Modifier.fillMaxWidth().height(24.dp),
                     ) {

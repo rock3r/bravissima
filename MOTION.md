@@ -2,7 +2,8 @@
 
 ## Design system
 Material 3 Expressive (`MotionScheme.expressive()`): fast effects for frequent controls and
-feedback, default effects for larger changes, spatial motion only where it clarifies state.
+state feedback, default effects for larger state changes, spatial motion only when it
+clarifies state.
 
 ## Fallback
 Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMotion`; never
@@ -10,19 +11,24 @@ hard-code tween/spring literals at call sites.
 
 ## Specs
 
-### Hero sound-field waves
-- **Intent** — Respond immediately to volume/mute/power; flatten in standby, never bounce on repeated taps.
+### Hero sound-field waves and power glow
+- **Intent** — Immediate state feedback: waves and halo breathe with live volume, contract in mute/standby, and never bounce on repeated taps.
 - **Binding** — `AppMotion.defaultEffects` in `SoundbarHero`
 - **Tag** — `OBSERVED`
 
-### Connection and error status banner
-- **Intent** — Calm state-change clarity when the link connects, drops or errors; fade only, no slide at the top of the shell.
-- **Binding** — `AppMotion.fastEffects` in `LinkStatusBanner`
+### Connection and error status
+- **Intent** — Calm state-change clarity: status cross-fades in place and floating error/notice cards fade in without shifting the layout.
+- **Binding** — `AppMotion.fastEffects` in `BravissimaTopBar` and `BravissimaRoot`
 - **Tag** — `OBSERVED`
 
-### Stepped sliders and switches
-- **Intent** — Direct manipulation and optimistic state layers for tens-of-times-daily controls; no decorative motion on tracks.
-- **Binding** — Material 3 component state layers plus `AppMotion.fastEffects`
+### Volume slider track and steppers
+- **Intent** — Confirm a step immediately without deflecting the thumb: track fill eases while the thumb stays direct, including centre-zero bipolar tracks.
+- **Binding** — `AppMotion.fastEffects` in `FeatureSlider`
+- **Tag** — `OBSERVED`
+
+### Quick-toggle tiles and connected choice groups
+- **Intent** — Immediate, non-bouncing confirmation: container/ink colours ease and the check glyph scales into its fixed slot without reflowing neighbours.
+- **Binding** — `AppMotion.fastEffects` in `QuickToggleTile` and `ConnectedChoiceGrid`
 - **Tag** — `OBSERVED`
 
 ### Top-level destination change (Navigation 3)
@@ -30,9 +36,9 @@ hard-code tween/spring literals at call sites.
 - **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `NavDisplay`
 - **Tag** — `OBSERVED`
 
-### Settings list-detail pane change
-- **Intent** — Switching categories on wide screens is an in-place sibling change: gentle fade, no bounce.
-- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `SettingsScreen`
+### System category change
+- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce.
+- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `SystemScreen`
 - **Tag** — `OBSERVED`
 
 ### Quick Controls sheet
@@ -42,25 +48,31 @@ hard-code tween/spring literals at call sites.
 
 ### Onboarding hero entrance
 - **Intent** — Rare first-run moment gets one expressive settle onto a legible resting hero.
-- **Binding** — `AppMotion.defaultEffects` + `AppMotion.defaultSpatial` in `HeroPane`
+- **Binding** — `AppMotion.defaultEffects` + `AppMotion.defaultSpatial` in `OnboardingScreen`
+- **Tag** — `OBSERVED`
+
+### Switches and Material controls
+- **Intent** — Frequent controls use Material 3 expressive component defaults; optimistic writes confirm in place and roll back on refusal.
+- **Binding** — Material 3 component motion via `MotionScheme.expressive()`
 - **Tag** — `OBSERVED`
 
 ## Exceptions
-- `SoundbarHero` — animated waves snap to the resting level when `MotionDurationScale` is zero.
+- `SoundbarHero` — waves and glow snap to the resting level when `MotionDurationScale` is zero.
 - `SoundFieldOrb` — deliberately static artwork; no loop, safe under Remove Animations.
+- `FeatureSlider` — dragging uses the direct thumb fraction; only non-drag track fill eases.
 
 ## Frequency map
-- **Never animate** — hero wave loops, high-frequency switches, checkbox/chip selection feedback.
-- **Standard** — status banner, settings pane, destination cross-fade, sheet show/hide.
-- **Delight allowed** — onboarding hero entrance only.
+- **Never animate** — decorative loops, chart/list data rows, numeric readout counters.
+- **Standard** — status cross-fade, tile/choice colour and check, track fill, sheet, category fade.
+- **Delight allowed** — onboarding hero entrance; hero wave response to volume.
 
 ## Gestures and haptics
-Sheet drag uses Material 3 defaults; volume slider commits on `onValueChangeFinished`;
-no custom haptics in v1.
+Sheet drag uses Material 3 defaults; slider drag is direct, with track easing only after a
+step; volume steppers commit optimistically; no custom haptics in v1.
 
 ## Reduced motion
-All animated surfaces have a legible resting state; system animation scale zero snaps
-transitions and art; no in-app motion toggle.
+Every animated surface has a legible resting state; system animation scale zero snaps
+Compose transitions and Canvas art; no in-app motion toggle.
 
 ## Not in this codebase
 - Animated wave visualizers or decorative loops on frequent controls.
