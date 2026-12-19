@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 — 2026-12-20
+
+- Treat `audio.360ssm` as read-only on HT-A9000 firmware 001.441 (`set` returns ERR even
+  with Sound field on); remove it from auto/remote/Quick Controls interactive toggles so
+  tapping it no longer produces a refused-write error. Sound Field remains controllable;
+  gRPC Sound effect mode remains the signed-in control.
+
 ## 1.3.0 — 2026-12-20
 
 UX/UI cleanup from the independent GPT-6.3 Astra walkthrough critique, on top of the

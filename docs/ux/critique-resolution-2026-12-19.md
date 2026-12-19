@@ -25,8 +25,11 @@ Implemented in the bug-fix commit and v1.3.0:
   auto-discovery opt-out, no auto-expanded manual tools.
 
 Residual / follow-up:
-- Verify the real-bar relationship between Sound field and 360 Spatial Sound Mapping
-  (whether the latter is effective with Sound field off) before adding a dependency hint.
+- Real Bar 9 check: `audio.soundfield` toggles on/off with ACK, while `audio.360ssm`
+  returns ERR to `set` regardless of Sound field (and remains `on` while Sound field is
+  off). Treated as read-only on firmware 001.441 and removed from interactive accountless
+  toggles; the gRPC Sound effect mode is the control path when signed in. No dependency
+  hint invented.
 - Device verification still pending for signed-in Sony account UI, real-bar gRPC controls,
   WorkManager refresh/forget on the Pixel, and widget 2×2/4×1 on the real launcher.
 - Adaptive matrix items still needing hardware: Multi-Resume, trackpad click, stylus

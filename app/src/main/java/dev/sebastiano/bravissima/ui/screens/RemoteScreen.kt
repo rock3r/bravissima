@@ -314,7 +314,6 @@ private fun QuickSettingsCard(
     val features = listOf(
         SoundbarFeature.NIGHT_MODE,
         SoundbarFeature.SOUND_FIELD,
-        SoundbarFeature.SPATIAL_360,
         SoundbarFeature.VOICE_ENHANCER,
     )
     if (features.none { state.supports(it) }) return

@@ -64,7 +64,7 @@ enum class SoundbarFeature(
     BASS("main.bassstep", ValueSpec.Level(-10, 10), FeatureGroup.SOUND, writable = true),
     REAR_VOLUME("main.rearvolumestep", ValueSpec.Level(-10, 10), FeatureGroup.SOUND, writable = true),
     SOUND_FIELD("audio.soundfield", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
-    SPATIAL_360("audio.360ssm", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
+    SPATIAL_360("audio.360ssm", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = false),
     VIRTUALIZER("audio.virtualizer", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
     VOICE_ENHANCER(
         "audio.voiceenhancer",

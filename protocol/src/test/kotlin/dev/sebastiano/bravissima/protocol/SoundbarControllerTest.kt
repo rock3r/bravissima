@@ -107,6 +107,11 @@ class SoundbarControllerTest {
     }
 
     @Test
+    fun spatial360IsReadOnlyOnFirmware001441() {
+        assertFalse(SoundbarFeature.SPATIAL_360.writable)
+    }
+
+    @Test
     fun refreshAllDoesNotReEnableExternalControlTurnedOffOnBar() = runTest {
         val fake = fakeWith()
         val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)

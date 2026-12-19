@@ -74,7 +74,7 @@ available accountless (gRPC/auth plane only); 🔬 = research/not clean-room in 
 | Input / source select | TCP `main.input` (`tv`, `hdmi1`, `spotify`, `bluetooth`, `airplay2` detect-only) | ✅ |
 | Sound field on/off | TCP `audio.soundfield` | ✅ |
 | Sound effect mode (360SSM / Dolby Speaker Virtualizer / Neural:X) | gRPC `sound_setting.sound_effect`; TCP has `audio.360ssm` + `audio.virtualizer` but the mode-selection vocabulary is not confirmed | ◐ / ✗ |
-| 360SSM toggle | TCP `audio.360ssm` | ✅ |
+| 360SSM toggle | TCP `audio.360ssm` read-only on 001.441 (`set` ERR); gRPC `sound_effect` mode when signed in | ◐ |
 | Night mode | TCP `audio.nightmode` | ✅ |
 | Voice Enhancer | TCP `audio.voiceenhancer` (`upon`/`upoff`) | ✅ |
 | Voice Zoom / level | TCP `audio.voicezoom3`, `audio.voicezoom3step` | ✅ |

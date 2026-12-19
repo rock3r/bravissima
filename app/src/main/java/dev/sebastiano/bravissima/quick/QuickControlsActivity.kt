@@ -306,7 +306,6 @@ private fun QuickControlsContent(
             features = listOf(
                 SoundbarFeature.NIGHT_MODE,
                 SoundbarFeature.SOUND_FIELD,
-                SoundbarFeature.SPATIAL_360,
                 SoundbarFeature.VOICE_ENHANCER,
             ),
             state = state,

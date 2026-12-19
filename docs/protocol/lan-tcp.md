@@ -122,7 +122,7 @@ protocol docs verified on this family and device responses; treat anything marke
 | `main.bassstep` | RW level | `-10…10` with subwoofer; `0…2` (`min`/`mid`/`max`) without | label depends on connected sub |
 | `main.rearvolumestep` | RW level | `-10…10` | disabled without rear speakers |
 | `audio.soundfield` | RW toggle | `on` / `off` | sound field on/off, distinct from sound-effect mode |
-| `audio.360ssm` | RW toggle | `on` / `off` | 360 Spatial Sound Mapping |
+| `audio.360ssm` | RO toggle (observed; `set` returns ERR on 001.441) | `on` / `off` | 360 Spatial Sound Mapping (use gRPC sound effect mode to change when signed in) |
 | `audio.virtualizer` | RW toggle? | observed `off`; vocabulary unverified | discovered on the Bar 9; likely virtualizer on/off |
 | `audio.voiceenhancer` | RW toggle | `upon` / `upoff` | Voice Enhancer |
 | `audio.nightmode` | RW toggle | `on` / `off` | notifies (verified) |

@@ -90,21 +90,20 @@ fun SoundScreen(
         SoundbarFeature.BASS,
         SoundbarFeature.REAR_VOLUME,
         SoundbarFeature.AV_SYNC,
-    ).filter { state.supports(it) && it !in overriddenTcp }
+    ).filter { state.supports(it) && it !in overriddenTcp && it.writable }
     val choices = listOf(
         SoundbarFeature.IMAX_ENHANCED,
         SoundbarFeature.DRC,
         SoundbarFeature.DUAL_MONO,
-    ).filter { state.supports(it) && it !in overriddenTcp }
+    ).filter { state.supports(it) && it !in overriddenTcp && it.writable }
     val toggles = listOf(
         SoundbarFeature.SOUND_FIELD,
-        SoundbarFeature.SPATIAL_360,
         SoundbarFeature.VIRTUALIZER,
         SoundbarFeature.NIGHT_MODE,
         SoundbarFeature.VOICE_ENHANCER,
         SoundbarFeature.VOICE_ZOOM,
         SoundbarFeature.AUTO_VOLUME,
-    ).filter { state.supports(it) && it !in overriddenTcp }
+    ).filter { state.supports(it) && it !in overriddenTcp && it.writable }
 
     Scaffold(
         containerColor = cs.surface,
