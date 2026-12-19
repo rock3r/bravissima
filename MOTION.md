@@ -2,12 +2,10 @@
 
 ## Design system
 Material 3 Expressive (`MotionScheme.expressive()`): fast effects for frequent controls and
-state feedback, default effects for larger state changes, spatial motion only when it
-clarifies state.
+state feedback, default effects for larger state changes, spatial motion only when it clarifies state.
 
 ## Fallback
-Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMotion`; never
-hard-code tween/spring literals at call sites.
+Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMotion`; never hard-code tween/spring literals.
 
 ## Specs
 
@@ -24,6 +22,11 @@ hard-code tween/spring literals at call sites.
 ### Volume slider track and steppers
 - **Intent** — Confirm a step immediately without deflecting the thumb: track fill eases while the thumb stays direct, including centre-zero bipolar tracks.
 - **Binding** — `AppMotion.fastEffects` in `FeatureSlider`
+- **Tag** — `OBSERVED`
+
+### Numeric level readouts (Torph text morphing)
+- **Intent** — A step is legible immediately: digits roll/slide by place value on ±/external changes, stay direct while dragging, and snap under Remove Animations.
+- **Binding** — `TextMorph` with `AppMotion.textMorphDuration` (fast tier; `odometer()` for Volume, `numbers/groups/fade` for other levels)
 - **Tag** — `OBSERVED`
 
 ### Quick-toggle tiles and connected choice groups
@@ -62,17 +65,15 @@ hard-code tween/spring literals at call sites.
 - `FeatureSlider` — dragging uses the direct thumb fraction; only non-drag track fill eases.
 
 ## Frequency map
-- **Never animate** — decorative loops, chart/list data rows, numeric readout counters.
-- **Standard** — status cross-fade, tile/choice colour and check, track fill, sheet, category fade.
+- **Never animate** — decorative loops, chart/list data rows.
+- **Standard** — status cross-fade, text-digit morph, tile/choice colour and check, track fill, sheet, category fade.
 - **Delight allowed** — onboarding hero entrance; hero wave response to volume.
 
 ## Gestures and haptics
-Sheet drag uses Material 3 defaults; slider drag is direct, with track easing only after a
-step; volume steppers commit optimistically; no custom haptics in v1.
+Sheet drag uses Material 3 defaults; slider drag is direct, with track easing only after a step; steppers commit optimistically; no custom haptics in v1.
 
 ## Reduced motion
-Every animated surface has a legible resting state; system animation scale zero snaps
-Compose transitions and Canvas art; no in-app motion toggle.
+Every animated surface has a legible resting state; system animation scale zero snaps Compose transitions, Canvas art and Torph text; no in-app toggle.
 
 ## Not in this codebase
 - Animated wave visualizers or decorative loops on frequent controls.

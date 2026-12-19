@@ -28,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.animation.core.animateFloatAsState
 import dev.sebastiano.bravissima.ui.motion.AppMotion
+import des.c5inco.torph.compose.TextMorph
+import des.c5inco.torph.plugins.odometer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -183,12 +185,22 @@ fun FeatureSlider(
                 headerAction()
                 Spacer(Modifier.width(8.dp))
             }
-            Text(
+            // Text motion: digits slide/roll by place value as the level changes, snapping
+            // when system animations are disabled (Torph observes reduced motion; drags stay direct).
+            TextMorph(
                 text = "${sliderState.value.roundToInt()}$unit",
                 style = (if (prominent) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleMedium)
                     .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                 color = cs.onSurface,
-                textAlign = TextAlign.End,
+                duration = AppMotion.textMorphDuration,
+                maxLines = 1,
+                disabled = dragging,
+                plugins = if (feature == SoundbarFeature.VOLUME) {
+                    listOf(odometer())
+                } else {
+                    listOf(des.c5inco.torph.plugins.numbers(), des.c5inco.torph.plugins.groups(), des.c5inco.torph.plugins.fade())
+                },
+                modifier = Modifier,
             )
         }
         FeatureLabels.hint(feature)?.let { hint ->

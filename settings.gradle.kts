@@ -10,6 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://c5inco.github.io/torph-compose/maven") }
     }
 }
 

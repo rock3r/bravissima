@@ -84,6 +84,7 @@ dependencies {
     implementation("androidx.compose.material3.adaptive:adaptive-layout:1.4.0-alpha02")
     implementation("androidx.compose.material3.adaptive:adaptive-navigation3:1.4.0-alpha02")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("des.c5inco.torph:torph-compose:0.5.0")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")

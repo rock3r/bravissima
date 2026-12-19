@@ -43,3 +43,10 @@ protected (e.g. 17 U.S.C. § 1201(f) in the US, Article 6 of the EU Software Dir
 Sony, BRAVIA and BRAVIA Theatre are trademarks of their owners; Bravissima is unaffiliated
 and uses names only to identify the hardware. Nothing here is legal advice. No Sony cloud
 service is accessed by the app; credentials are never embedded.
+
+
+## Third-party runtime libraries
+
+- **Torph for Jetpack Compose** (MIT, © 2026 Chris Sinco, https://github.com/c5inco/torph-compose) —
+  used at runtime for level-readout text morphing (`TextMorph` / `odometer()`). No code copied.
+  License text: `docs/third-party/torph-compose-LICENSE.txt`.

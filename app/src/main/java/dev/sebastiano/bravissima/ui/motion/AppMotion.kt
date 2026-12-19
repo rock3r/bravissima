@@ -4,6 +4,8 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Motion bindings from MaterialTheme.motionScheme (Material 3 Expressive). Call sites never
@@ -22,4 +24,7 @@ object AppMotion {
 
     @Composable
     fun <T> fastSpatial(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.fastSpatialSpec()
+
+    /** Fast-tier duration for third-party text morphing (matches Material fast effects tier). */
+    val textMorphDuration: Duration = 200.milliseconds
 }
