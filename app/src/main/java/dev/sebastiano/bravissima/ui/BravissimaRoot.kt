@@ -199,6 +199,7 @@ private fun MainShell(vm: BravissimaViewModel) {
     val routeRequest by vm.routeRequest.collectAsStateWithLifecycle()
     val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
     val managementError by vm.managementError.collectAsStateWithLifecycle()
+    val grpcState by vm.grpcState.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(RemoteRoute)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
@@ -317,6 +318,12 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 managementInfo = managementInfo,
                                 managementError = managementError,
                                 onRefreshManagement = vm::refreshManagement,
+                                grpcState = grpcState,
+                                onImportGrpcKeys = vm::importGrpcKeys,
+                                onRemoveGrpcKeys = vm::removeGrpcKeys,
+                                onRefreshGrpc = vm::refreshGrpc,
+                                onSetGrpcValue = vm::setGrpcValue,
+                                onSendGrpcTransport = vm::sendGrpcTransport,
                             )
                         }
                     },

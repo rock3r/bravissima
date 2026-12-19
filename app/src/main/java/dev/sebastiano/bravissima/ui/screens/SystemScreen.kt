@@ -39,7 +39,16 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,6 +77,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.sebastiano.bravissima.BuildConfig
+import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -76,6 +88,7 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.ManagementFormatter
 import dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter
 import dev.sebastiano.bravissima.ui.components.BravissimaSwitch
+import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ContextStrip
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
@@ -99,6 +112,7 @@ private val systemCategories = listOf(
     SystemCategory("app", "App", Icons.Rounded.Palette),
     SystemCategory("soundbar", "Soundbar", Icons.Rounded.Speaker),
     SystemCategory("network", "Network & diagnostics", Icons.Rounded.Wifi),
+    SystemCategory("extended", "Authenticated extras", Icons.Rounded.AutoAwesome),
     SystemCategory("about", "About & forget", Icons.Rounded.Info),
 )
 
@@ -138,6 +152,12 @@ fun SystemScreen(
     managementInfo: Map<String, String>?,
     managementError: String?,
     onRefreshManagement: () -> Unit,
+    grpcState: GrpcUiState,
+    onImportGrpcKeys: (String) -> String?,
+    onRemoveGrpcKeys: () -> Unit,
+    onRefreshGrpc: () -> Unit,
+    onSetGrpcValue: (String, GrpcValue) -> Unit,
+    onSendGrpcTransport: (String) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
@@ -252,6 +272,12 @@ fun SystemScreen(
                                     managementInfo = managementInfo,
                                     managementError = managementError,
                                     onRefreshManagement = onRefreshManagement,
+                                    grpcState = grpcState,
+                                    onImportGrpcKeys = onImportGrpcKeys,
+                                    onRemoveGrpcKeys = onRemoveGrpcKeys,
+                                    onRefreshGrpc = onRefreshGrpc,
+                                    onSetGrpcValue = onSetGrpcValue,
+                                    onSendGrpcTransport = onSendGrpcTransport,
                                 )
                             }
                         }
@@ -282,6 +308,12 @@ fun SystemScreen(
                             managementInfo = managementInfo,
                             managementError = managementError,
                             onRefreshManagement = onRefreshManagement,
+                            grpcState = grpcState,
+                            onImportGrpcKeys = onImportGrpcKeys,
+                            onRemoveGrpcKeys = onRemoveGrpcKeys,
+                            onRefreshGrpc = onRefreshGrpc,
+                            onSetGrpcValue = onSetGrpcValue,
+                            onSendGrpcTransport = onSendGrpcTransport,
                         )
                     }
                 }
@@ -342,6 +374,12 @@ private fun SystemCategoryContent(
     managementInfo: Map<String, String>?,
     managementError: String?,
     onRefreshManagement: () -> Unit,
+    grpcState: GrpcUiState,
+    onImportGrpcKeys: (String) -> String?,
+    onRemoveGrpcKeys: () -> Unit,
+    onRefreshGrpc: () -> Unit,
+    onSetGrpcValue: (String, GrpcValue) -> Unit,
+    onSendGrpcTransport: (String) -> Unit,
 ) {
     val showAll = categoryId == "all"
     if (showAll || categoryId == "app") {
@@ -350,6 +388,16 @@ private fun SystemCategoryContent(
             autoDiscovery = autoDiscovery,
             onSetDynamicColor = onSetDynamicColor,
             onSetAutoDiscovery = onSetAutoDiscovery,
+        )
+    }
+    if (showAll || categoryId == "extended") {
+        GrpcExtendedCard(
+            grpcState = grpcState,
+            onImportGrpcKeys = onImportGrpcKeys,
+            onRemoveGrpcKeys = onRemoveGrpcKeys,
+            onRefreshGrpc = onRefreshGrpc,
+            onSetGrpcValue = onSetGrpcValue,
+            onSendGrpcTransport = onSendGrpcTransport,
         )
     }
     if (showAll || categoryId == "soundbar") {
@@ -741,6 +789,311 @@ private fun BravissimaGroupCard(
             }
             Spacer(Modifier.height(4.dp))
             content()
+        }
+    }
+}
+
+
+@Composable
+private fun GrpcExtendedCard(
+    grpcState: GrpcUiState,
+    onImportGrpcKeys: (String) -> String?,
+    onRemoveGrpcKeys: () -> Unit,
+    onRefreshGrpc: () -> Unit,
+    onSetGrpcValue: (String, GrpcValue) -> Unit,
+    onSendGrpcTransport: (String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var showImport by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    if (showImport) {
+        ImportGrpcKeysDialog(
+            onDismiss = { showImport = false },
+            onImport = { text ->
+                val error = onImportGrpcKeys(text)
+                if (error == null) {
+                    showImport = false
+                    null
+                } else {
+                    error
+                }
+            },
+        )
+    }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            modifier = Modifier.dismissOnEscape { confirmRemove = false },
+            icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+            title = { Text("Remove authenticated keys?") },
+            text = { Text("Bravissima will delete the stored session keys and disconnect the authenticated extras. Accountless TCP and HTTP features stay available.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmRemove = false
+                        onRemoveGrpcKeys()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
+                ) { Text("Remove keys") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+        )
+    }
+    BravissimaGroupCard("Authenticated extras") {
+        Text(
+            "Optional gRPC extras (now playing, transport, extended sound and speaker settings) using session keys you supply. " +
+                "Bravissima never contacts Sony services; keys are encrypted on this device and excluded from backups.",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (!grpcState.configured) {
+            FilledTonalButton(
+                onClick = { showImport = true },
+                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Import session keys") }
+            return@BravissimaGroupCard
+        }
+        val status = when {
+            grpcState.connecting -> "Connecting authenticated session…"
+            grpcState.connected -> "Connected"
+            grpcState.error != null -> grpcState.error
+            else -> "Not connected"
+        }
+        InfoRow("Status", status)
+        grpcState.expiresAtMillis?.let { expires ->
+            val remaining = expires - System.currentTimeMillis()
+            val expiry = when {
+                remaining <= 0 -> "Expired — import fresh keys"
+                remaining < 3_600_000 -> "${remaining / 60_000} min remaining"
+                remaining < 86_400_000 -> "${remaining / 3_600_000} h remaining"
+                else -> "${remaining / 86_400_000} days remaining"
+            }
+            InfoRow("Key validity", expiry)
+        }
+        grpcState.deviceId?.let { InfoRow("Device ID", it) }
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (grpcState.connected) {
+                FilledTonalButton(
+                    onClick = onRefreshGrpc,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Refresh") }
+            }
+            OutlinedButton(
+                onClick = { showImport = true },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Replace keys") }
+            OutlinedButton(
+                onClick = { confirmRemove = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Remove") }
+        }
+        if (!grpcState.connected) return@BravissimaGroupCard
+        Spacer(Modifier.height(10.dp))
+        GrpcNowPlaying(grpcState, onSendGrpcTransport)
+        listOf(
+            GrpcCatalog.Group.SOUND,
+            GrpcCatalog.Group.SPEAKERS,
+            GrpcCatalog.Group.SYSTEM,
+            GrpcCatalog.Group.STATUS,
+        ).forEach { group ->
+            val items = GrpcCatalog.settings.filter { it.group == group && grpcState.values.containsKey(it.path) }
+            if (items.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(group.title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+                Spacer(Modifier.height(4.dp))
+                items.forEach { setting ->
+                    GrpcSettingControl(
+                        setting = setting,
+                        value = grpcState.values[setting.path],
+                        onChange = { onSetGrpcValue(setting.path, it) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportGrpcKeysDialog(
+    onDismiss: () -> Unit,
+    onImport: (String) -> String?,
+) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.dismissOnEscape(onDismiss),
+        icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+        title = { Text("Import session keys") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Paste a session-keys JSON object you obtained through your own account or tooling. " +
+                        "Required fields: device_id, key_id, hmac_key; optional: session_key, expires_at. " +
+                        "No keys are sent anywhere and nothing is fetched from Sony.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it; error = null },
+                    label = { Text("Session keys JSON") },
+                    placeholder = { Text("{\"device_id\":\"…\",\"key_id\":\"…\",\"hmac_key\":\"…\"}") },
+                    minLines = 5,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { error = onImport(text) },
+                enabled = text.isNotBlank(),
+            ) { Text("Import") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun GrpcNowPlaying(state: GrpcUiState, onSendTransport: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val values = state.values
+    fun text(path: String): String? = (values[path] as? GrpcValue.Text)?.value?.takeIf { it.isNotBlank() }
+    val title = text("playback_control.title")
+    val artist = text("playback_control.artist")
+    val album = text("playback_control.album")
+    val playbackState = text("playback_control.playback_state")
+    val format = text("playback_control.audio_format")
+    val service = text("playback_control.service_name")
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfaceContainer,
+        border = BorderStroke(1.dp, cs.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Now playing", style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+            if (title == null && artist == null && service == null) {
+                Text("No active media session reported by the soundbar.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            } else {
+                if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = cs.onSurface, maxLines = 2)
+                val subtitle = listOfNotNull(artist, album).joinToString(" · ")
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2)
+            }
+            val meta = listOfNotNull(
+                service?.let { "Service: $it" },
+                format?.let { "Format: ${it.replace('_', ' ')}" },
+                playbackState?.let { "State: ${it.replaceFirstChar { c -> c.uppercase() }}" },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = { onSendTransport("prev") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous track")
+                }
+                IconButton(onClick = { onSendTransport(if (playbackState == "play") "pause" else "play") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(
+                        if (playbackState == "play") Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (playbackState == "play") "Pause" else "Play",
+                    )
+                }
+                IconButton(onClick = { onSendTransport("next") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Next track")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrpcSettingControl(
+    setting: GrpcCatalog.Setting,
+    value: GrpcValue?,
+    onChange: (GrpcValue) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    when (setting.kind) {
+        GrpcCatalog.Kind.READONLY -> {
+            InfoRow(setting.label, GrpcCatalog.displayValue(setting, value).replace('_', ' '))
+        }
+        GrpcCatalog.Kind.TOGGLE -> {
+            val on = (value as? GrpcValue.Bool)?.value ?: false
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                    setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                }
+                BravissimaSwitch(checked = on, enabled = true, onCheckedChange = { onChange(GrpcValue.Bool(it)) })
+            }
+        }
+        GrpcCatalog.Kind.CHOICE -> {
+            val current = (value as? GrpcValue.Text)?.value
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                Spacer(Modifier.height(8.dp))
+                val options = setting.options
+                ConnectedChoiceGrid(
+                    labels = options.map(setting::labelFor),
+                    selectedIndex = options.indexOf(current),
+                    enabled = true,
+                    columns = if (options.size >= 4) 2 else options.size.coerceAtLeast(1),
+                    onSelectIndex = { index -> options.getOrNull(index)?.let { onChange(GrpcValue.Text(it)) } },
+                )
+            }
+        }
+        GrpcCatalog.Kind.LEVEL -> {
+            var local by remember(setting.path, value) {
+                mutableFloatStateOf(((value as? GrpcValue.Integer)?.value ?: setting.min).toFloat())
+            }
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(setting.label, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+                        setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                    }
+                    Text(local.roundToInt().toString(), style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(
+                        onClick = {
+                            val next = (local.roundToInt() - 1).coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("−") }
+                    Slider(
+                        value = local,
+                        onValueChange = { local = it },
+                        onValueChangeFinished = {
+                            val next = local.roundToInt().coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        valueRange = setting.min.toFloat()..setting.max.toFloat(),
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val next = (local.roundToInt() + 1).coerceIn(setting.min, setting.max)
+                            local = next.toFloat()
+                            onChange(GrpcValue.Integer(next))
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("+") }
+                }
+            }
         }
     }
 }

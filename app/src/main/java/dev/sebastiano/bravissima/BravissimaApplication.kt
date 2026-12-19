@@ -4,6 +4,11 @@ import android.app.Application
 import android.content.Context
 import dev.sebastiano.bravissima.data.DeviceRepository
 import dev.sebastiano.bravissima.data.DeviceStore
+import dev.sebastiano.bravissima.data.GrpcKeyStore
+import dev.sebastiano.bravissima.data.GrpcRepository
+import dev.sebastiano.bravissima.protocol.model.LinkPhase
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import dev.sebastiano.bravissima.discovery.DiscoveryManager
 import dev.sebastiano.bravissima.protocol.SoundbarController
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -39,6 +44,7 @@ class AppContainer(context: Context) {
     )
     val discovery = DiscoveryManager(context.applicationContext)
     val surfaceCache = SurfaceCache(context.applicationContext)
+    val grpcRepository = GrpcRepository(appScope, GrpcKeyStore(context.applicationContext))
     val repository = DeviceRepository(
         scope = appScope,
         store = deviceStore,
@@ -49,6 +55,15 @@ class AppContainer(context: Context) {
 
     init {
         // Keep the warm cache and home-screen widgets in sync with relevant state fields only.
+        appScope.launch {
+            repository.state.map { it.link }.distinctUntilChanged().collect { link ->
+                when (link) {
+                    LinkPhase.CONNECTED -> repository.stored.value?.host?.let { grpcRepository.onDeviceConnected(it) }
+                    LinkPhase.DISCONNECTED -> grpcRepository.onDeviceDisconnected()
+                    LinkPhase.CONNECTING -> Unit
+                }
+            }
+        }
         appScope.launch {
             repository.state
                 .map { state -> QuickSurfaceProjector.fromState(state, surfaceCache.read()) }

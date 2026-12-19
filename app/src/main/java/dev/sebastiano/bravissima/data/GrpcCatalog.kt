@@ -1,0 +1,108 @@
+package dev.sebastiano.bravissima.data
+
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+
+/** Curated safe subset of the authenticated gRPC capability catalogue. */
+object GrpcCatalog {
+    enum class Kind { TOGGLE, LEVEL, CHOICE, READONLY }
+    enum class Group(val title: String) { NOW_PLAYING("Now playing"), SOUND("Sound"), SPEAKERS("Speakers"), SYSTEM("System"), STATUS("Wireless speakers") }
+
+    data class Setting(
+        val path: String,
+        val label: String,
+        val hint: String? = null,
+        val kind: Kind,
+        val group: Group,
+        val options: List<String> = emptyList(),
+        val optionLabels: Map<String, String> = emptyMap(),
+        val min: Int = 0,
+        val max: Int = 100,
+    ) {
+        fun labelFor(value: String): String = optionLabels[value] ?: value
+    }
+
+    val nowPlaying: List<Setting> = listOf(
+        Setting("playback_control.title", "Title", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.artist", "Artist", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.album", "Album", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.playback_state", "Playback", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.audio_format", "Format", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.service_name", "Service", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting("playback_control.function", "Input", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+    )
+
+    val settings: List<Setting> = listOf(
+        Setting(
+            "sound_setting.sound_effect",
+            "Sound effect mode",
+            "Requires authenticated gRPC; overrides the TCP sound-field/virtualizer split",
+            Kind.CHOICE, Group.SOUND,
+            options = listOf("360SSM", "Dolby Speaker Virtualizer", "Neural:X"),
+            optionLabels = mapOf(
+                "360SSM" to "360 Spatial Sound Mapping",
+                "Dolby Speaker Virtualizer" to "Dolby Speaker Virtualizer",
+                "Neural:X" to "DTS Neural:X",
+            ),
+        ),
+        Setting("sound_setting.volume.subwoofer", "Subwoofer level", "Adjust subwoofer from −10 to +10", Kind.LEVEL, Group.SOUND, min = -10, max = 10),
+        Setting("sound_setting.voice_zoom", "Voice Zoom level", "Dialogue boost from −15 to +15", Kind.LEVEL, Group.SOUND, min = -15, max = 15),
+        Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", "Dialogue enhancement 0–6", Kind.LEVEL, Group.SOUND, min = 0, max = 6),
+        Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", "Delay in milliseconds, 0–300", Kind.LEVEL, Group.SOUND, min = 0, max = 300),
+        Setting("sound_setting.av_sync.hdmi_0", "A/V sync (HDMI)", "Delay in milliseconds, 0–300", Kind.LEVEL, Group.SOUND, min = 0, max = 300),
+        Setting("sound_setting.av_sync.hdmi_auto", "HDMI A/V sync automatic", "Match the TV's audio delay automatically", Kind.TOGGLE, Group.SOUND),
+        Setting("speaker_sound_setting.center_speaker_mode", "Center Speaker Mode", "Use the TV as the center channel", Kind.TOGGLE, Group.SPEAKERS),
+        Setting(
+            "speaker_sound_setting.center_speaker_distance", "Center speaker distance", null, Kind.CHOICE, Group.SPEAKERS,
+            options = listOf("far_front_from_tv", "near_front_from_tv", "under_tv", "near_back_from_tv", "far_back_from_tv"),
+            optionLabels = mapOf(
+                "far_front_from_tv" to "Far in front of TV",
+                "near_front_from_tv" to "Near in front of TV",
+                "under_tv" to "Under TV",
+                "near_back_from_tv" to "Near behind TV",
+                "far_back_from_tv" to "Far behind TV",
+            ),
+        ),
+        Setting(
+            "speaker_sound_setting.sw_phase", "Subwoofer phase", null, Kind.CHOICE, Group.SPEAKERS,
+            options = listOf("0", "180", "0,0", "180,180", "0,180", "180,0"),
+            optionLabels = mapOf("0" to "0°", "180" to "180°", "0,0" to "0° / 0°", "180,180" to "180° / 180°", "0,180" to "0° / 180°", "180,0" to "180° / 0°"),
+        ),
+        Setting(
+            "speaker_sound_setting.easylocation.sw", "Subwoofer position", null, Kind.CHOICE, Group.SPEAKERS,
+            options = listOf("far", "mid", "near"),
+            optionLabels = mapOf("far" to "Far", "mid" to "Mid", "near" to "Near"),
+        ),
+        Setting(
+            "speaker_connection_setting.wireless_frequency_band", "Wireless speaker band", null, Kind.CHOICE, Group.SYSTEM,
+            options = listOf("auto", "band1", "band2", "band3", "band4"),
+            optionLabels = mapOf("auto" to "Auto", "band1" to "Band 1", "band2" to "Band 2", "band3" to "Band 3", "band4" to "Band 4"),
+        ),
+        Setting(
+            "system_setting.cec_power_off_sync", "CEC power-off sync", null, Kind.CHOICE, Group.SYSTEM,
+            options = listOf("auto", "on", "off"),
+            optionLabels = mapOf("auto" to "Auto", "on" to "On", "off" to "Off"),
+        ),
+        Setting("speaker_connection_setting.connection_status.sw", "Subwoofer", kind = Kind.READONLY, group = Group.STATUS),
+        Setting("speaker_connection_setting.connection_status.rr", "Rear right", kind = Kind.READONLY, group = Group.STATUS),
+        Setting("speaker_connection_setting.connection_status.rl", "Rear left", kind = Kind.READONLY, group = Group.STATUS),
+    )
+
+    val allPaths: List<String> = (nowPlaying + settings).map { it.path }.distinct()
+    val writablePaths: Set<String> = settings.filter { it.kind != Kind.READONLY }.map { it.path }.toSet()
+    const val TRANSPORT_PATH = "playback_control.playback_command"
+
+    fun setting(path: String): Setting? = settings.firstOrNull { it.path == path }
+
+    fun encodeValue(setting: Setting, raw: Any): GrpcValue = when (setting.kind) {
+        Kind.TOGGLE -> GrpcValue.Bool(raw as? Boolean ?: raw.toString().toBoolean())
+        Kind.LEVEL -> GrpcValue.Integer((raw as? Int) ?: raw.toString().toInt())
+        else -> GrpcValue.Text(raw.toString())
+    }
+
+    fun displayValue(setting: Setting, value: GrpcValue?): String = when (value) {
+        null -> "—"
+        is GrpcValue.Bool -> if (value.value) "On" else "Off"
+        is GrpcValue.Integer -> value.value.toString()
+        is GrpcValue.Text -> setting.labelFor(value.value)
+    }
+}

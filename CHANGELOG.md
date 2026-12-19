@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 — 2026-12-20
+
+- Add optional **authenticated gRPC extras** using user-supplied Sony Seeds session keys:
+  now-playing metadata, transport (prev/play-pause/next), sound effect mode, subwoofer level,
+  Voice Zoom level, DTS Dialog Control, A/V sync (ARC/HDMI/auto), center speaker mode and
+  distance, subwoofer phase/position, wireless frequency band, CEC power-off sync, wireless
+  speaker status.
+- BYO-keys boundary: no Sony cloud/OAuth/key retrieval, no embedded credentials or client IDs,
+  keys encrypted with Android Keystore (`allowBackup=false`), expire-aware and wipeable;
+  accountless TCP/HTTP remains default and complete.
+- Curated settings under System › Authenticated extras; invalid/expired keys rejected with
+  plain errors.
+- gRPC wire codecs, HMAC signing, key parsing/redaction, client handshake/states/exec against
+  a local fake gRPC server, plus import/storage UI.
+- Dependencies: `io.grpc:grpc-okhttp` / `grpc-stub` (runtime), `grpc-netty-shaded` (tests).
+
 ## 1.0.0 — 2026-12-19
 
 First public release: a complete accountless, local-LAN Android controller for the Sony

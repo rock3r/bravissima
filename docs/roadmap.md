@@ -117,10 +117,12 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 
 ## M6 — Phase 2: research / optional (only if the user opts in)
 
-- **Optional gRPC transport** with user-supplied Sony Seeds session keys (import JSON or
-  opt-in OAuth): now-playing/transport + extended settings; Keystore storage, backup
-  exclusion, clear UI that it is optional. Requires re-verifying protocol details against
-  public specs/captures.
+- **Optional gRPC transport (partially landed in 1.1.0):** BYO session-keys JSON import,
+  Android Keystore encryption, no-backup, expiry/wipe, HMAC handshake/GetStates/Exec/Notify,
+  now-playing/transport and curated extended sound/speaker settings under System ›
+  Authenticated extras. No Sony cloud/OAuth/key retrieval. Real-key hardware smoke test is
+  manual/private; Sound Field Optimization, test tones, firmware triggers and BLE-only models
+  remain research tracks.
 - **BLE-only models** (HT-B600 family): Tandem-over-BLE transport, device registration/Wi-Fi
   sharing onboarding, capability alias mapping.
 - **Sound Field Optimization** feasibility (SGPS/RAEE/SLM): needs own audio measurement and

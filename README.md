@@ -6,14 +6,16 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v1.0.0**. Every accountless feature verified on the HT-A9000 is implemented:
+> Status: **v1.1.0**. Every accountless feature verified on the HT-A9000 is implemented:
 > all TCP 33336 controls/settings, read-only HTTP 54545 management diagnostics (Wi-Fi/IP/
 > DNS/MAC/AirPlay), mDNS + manual/subnet discovery, External Control consent/revocation,
 > and the adaptive Material 3 Expressive app with Quick Settings tiles, popup sheet and
 > Glance widget. Polished from synthetic UXR/UXD panels, verified on the BRAVIA Theatre Bar 9
 > and Android 16/17 emulators, motion audited, and signed for local release. The authenticated
 > gRPC plane (Sony Seeds keys), Sound Field Optimization, firmware update flow and TV control
-> are intentionally phase 2 / out of v1 scope.
+> are intentionally phase 2 / out of v1 scope. An optional **bring-your-own-keys** gRPC mode
+> adds now-playing/transport and extended sound/speaker settings using session keys the user
+> supplies (encrypted on-device, no Sony cloud calls); see `docs/protocol/grpc.md`.
 > See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md),
 > [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md), and
 > [`docs/ux/uxd-panel-2026-12-19.md`](docs/ux/uxd-panel-2026-12-19.md).
@@ -119,8 +121,8 @@ on the device and in captures:
 
 ## Building & local release signing
 
-- `./gradlew :protocol:test :app:testDebugUnitTest :app:assembleDebug` (48 protocol + 15 app
-  unit tests).
+- `./gradlew :protocol:test :app:testDebugUnitTest :app:assembleDebug` (protocol + app unit
+  tests, including synthetic-key gRPC wire/client tests).
 - `./gradlew :app:assembleRelease` signs with a locally owned keystore read from
   `~/.bravissima-release/keystore.properties` (override path with
   `BRAVISSIMA_KEYSTORE_PROPERTIES`); the key and passwords live outside the repo and are

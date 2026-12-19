@@ -3,6 +3,7 @@ package dev.sebastiano.bravissima
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.sebastiano.bravissima.data.GrpcUiState
 import dev.sebastiano.bravissima.data.StoredDevice
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
@@ -11,6 +12,7 @@ import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 class BravissimaViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as BravissimaApplication).container
     private val repository = container.repository
+    private val grpcRepository = container.grpcRepository
 
     val state: StateFlow<SoundbarState> = repository.state
     val storedDevice: StateFlow<StoredDevice?> = repository.stored
@@ -45,6 +48,8 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _scanError = MutableStateFlow<String?>(null)
     val scanError: StateFlow<String?> = _scanError.asStateFlow()
+
+    val grpcState: StateFlow<GrpcUiState> = grpcRepository.state
 
     private val _managementInfo = MutableStateFlow<Map<String, String>?>(null)
     val managementInfo: StateFlow<Map<String, String>?> = _managementInfo.asStateFlow()
@@ -153,6 +158,16 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
             _managementError.value = null
         }
     }
+
+    fun importGrpcKeys(json: String): String? = grpcRepository.importKeys(json)
+
+    fun removeGrpcKeys() = grpcRepository.removeKeys()
+
+    fun refreshGrpc() = grpcRepository.refresh()
+
+    fun setGrpcValue(path: String, value: GrpcValue) = grpcRepository.setValue(path, value)
+
+    fun sendGrpcTransport(command: String) = grpcRepository.sendTransport(command)
 
     fun refreshManagement() {
         if (managementJob?.isActive == true) return
