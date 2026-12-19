@@ -6,7 +6,7 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v1.3.1**. Every accountless feature verified on the HT-A9000 is implemented:
+> Status: **v1.3.2**. Every accountless feature verified on the HT-A9000 is implemented:
 > all TCP 33336 controls/settings, read-only HTTP 54545 management diagnostics (Wi-Fi/IP/
 > DNS/MAC/AirPlay), mDNS + manual/subnet discovery, External Control consent/revocation,
 > and the adaptive Material 3 Expressive app with Quick Settings tiles, popup sheet and

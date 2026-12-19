@@ -43,6 +43,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Returning to the foreground is a good moment to retry immediately instead of
+        // waiting for the background reconnect backoff after the soundbar/network came back.
+        if (vm.storedDevice.value != null && vm.state.value.link == LinkPhase.DISCONNECTED) {
+            vm.retry()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

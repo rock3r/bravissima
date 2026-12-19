@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 — 2026-12-20
+
+- Retry the soundbar connection immediately when MainActivity resumes while disconnected,
+  instead of waiting for the reconnect backoff after the bar/network becomes available.
+
 ## 1.3.1 — 2026-12-20
 
 - Treat `audio.360ssm` as read-only on HT-A9000 firmware 001.441 (`set` returns ERR even
