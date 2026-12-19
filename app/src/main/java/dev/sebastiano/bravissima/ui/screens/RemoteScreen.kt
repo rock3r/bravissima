@@ -67,7 +67,7 @@ fun RemoteScreen(
     val statusLine = buildString {
         when {
             connecting -> append("Connecting…")
-            !connected -> append("Offline")
+            !connected -> append("Reconnecting…")
             powerOn == true -> {
                 append("On")
                 input?.let { append(" · $it") }

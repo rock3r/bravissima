@@ -12,7 +12,7 @@ fun soundbarStatusLine(state: SoundbarState, includeInput: Boolean = false): Str
     return buildString {
         when {
             state.link == LinkPhase.CONNECTING -> append("Connecting…")
-            state.link != LinkPhase.CONNECTED -> append("Offline")
+            state.link != LinkPhase.CONNECTED -> append("Reconnecting…")
             state.powerOn == true -> {
                 append("On")
                 if (includeInput && input != null) {

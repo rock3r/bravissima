@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -200,6 +201,7 @@ private fun MainShell(vm: BravissimaViewModel) {
     val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
     val managementError by vm.managementError.collectAsStateWithLifecycle()
     val grpcState by vm.grpcState.collectAsStateWithLifecycle()
+    var delayedOfflineError by remember { mutableStateOf<String?>(null) }
     val backStack = rememberNavBackStack(RemoteRoute)
     val adaptiveInfo = currentWindowAdaptiveInfoV2()
     val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
@@ -344,9 +346,29 @@ private fun MainShell(vm: BravissimaViewModel) {
                         )
                     }
                     val error = state.lastError
-                    if (!error.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
+                    // Connection failures are retried automatically by the repository; wait
+                    // before raising an alarm so a brief browser handoff/network blip never
+                    // flashes a false "can't reach the soundbar" notice. In-session command
+                    // failures (still CONNECTED) stay immediate.
+                    LaunchedEffect(error, state.link) {
+                        if (error.isNullOrBlank()) {
+                            delayedOfflineError = null
+                        } else if (state.link == LinkPhase.DISCONNECTED) {
+                            delayedOfflineError = null
+                            delay(8_000)
+                            if (state.lastError == error && state.link == LinkPhase.DISCONNECTED) {
+                                delayedOfflineError = error
+                            }
+                        } else if (state.link == LinkPhase.CONNECTED) {
+                            delayedOfflineError = error
+                        } else {
+                            delayedOfflineError = null
+                        }
+                    }
+                    val shownError = delayedOfflineError
+                    if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
                         FloatingNotice(
-                            text = error,
+                            text = shownError,
                             primaryLabel = "Retry",
                             onPrimary = vm::retry,
                             secondaryLabel = "Dismiss",

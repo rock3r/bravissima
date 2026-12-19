@@ -1,9 +1,13 @@
 package dev.sebastiano.bravissima.ui.screens
 
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -64,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +83,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.sebastiano.bravissima.BuildConfig
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.data.GrpcUiState
@@ -894,6 +902,9 @@ private fun GrpcExtendedCard(
             }
             InfoRow("Status", status)
             InfoRow("Sign-in", if (grpcState.accountBacked) "Sony account (auto-refreshing keys)" else "Imported session keys")
+            if (grpcState.accountBacked) {
+                BatteryOptimizationStatus()
+            }
             grpcState.expiresAtMillis?.let { expires ->
                 val remaining = expires - System.currentTimeMillis()
                 val expiry = when {
@@ -997,6 +1008,60 @@ private fun ImportGrpcKeysDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun BatteryOptimizationStatus() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    fun ignoring(): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+    fun restricted(): Boolean {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        return am.isBackgroundRestricted
+    }
+    var ignoringOptimization by remember { mutableStateOf(ignoring()) }
+    var backgroundRestricted by remember { mutableStateOf(restricted()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ignoringOptimization = ignoring()
+                backgroundRestricted = restricted()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val status = when {
+        backgroundRestricted -> "Restricted by system"
+        ignoringOptimization -> "Unrestricted"
+        else -> "Battery-optimized"
+    }
+    InfoRow("Background refresh", status)
+    if (backgroundRestricted || !ignoringOptimization) {
+        Text(
+            if (backgroundRestricted) {
+                "Background activity is restricted for Bravissima; Android may delay or stop key refresh until you open the app. Allow background activity in app settings."
+            } else {
+                "Android battery optimization may delay background key refresh. Set Bravissima to Unrestricted battery usage for reliable refresh."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text("Open app battery settings") }
+    }
 }
 
 @Composable

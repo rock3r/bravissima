@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.2 — 2026-12-20
+
+- Show background-refresh/battery-optimization posture in Authenticated extras: detects
+  battery optimization and background restriction, updates on resume, explains impact and
+  links to app battery settings.
+- Delay accountless TCP connection-error notices until a disconnect persists for 8 seconds
+  (in-session command errors still surface immediately); temporary browser-handoff/network
+  blips now show “Reconnecting…” without an alarm.
+
 ## 1.2.1 — 2026-12-20
 
 - Add WorkManager background refresh (`GrpcKeyRefreshWorker`, network-constrained,
