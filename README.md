@@ -6,7 +6,7 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v1.2.0**. Every accountless feature verified on the HT-A9000 is implemented:
+> Status: **v1.2.1**. Every accountless feature verified on the HT-A9000 is implemented:
 > all TCP 33336 controls/settings, read-only HTTP 54545 management diagnostics (Wi-Fi/IP/
 > DNS/MAC/AirPlay), mDNS + manual/subnet discovery, External Control consent/revocation,
 > and the adaptive Material 3 Expressive app with Quick Settings tiles, popup sheet and
@@ -14,7 +14,7 @@ Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, fir
 > and Android 16/17 emulators, motion audited, and signed for local release. The authenticated
 > gRPC plane (Sony Seeds keys), Sound Field Optimization, firmware update flow and TV control
 > are intentionally phase 2 / out of v1 scope. An optional **Sony account sign-in** mode
-> (OAuth PKCE, automatic session-key refresh, or manual key import fallback) adds now-playing/
+> (OAuth PKCE, automatic in-app **and WorkManager background** session-key refresh, or manual key import fallback) adds now-playing/
 > transport and extended sound/speaker settings; credentials are Keystore-encrypted and the
 > default accountless mode never calls Sony cloud services. See `docs/protocol/grpc.md`.
 > See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md),

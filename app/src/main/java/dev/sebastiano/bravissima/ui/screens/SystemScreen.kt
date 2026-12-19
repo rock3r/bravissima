@@ -859,8 +859,8 @@ private fun GrpcExtendedCard(
     BravissimaGroupCard("Authenticated extras") {
         Text(
             "Optional authenticated gRPC extras (now playing, transport, extended sound and speaker settings). " +
-                "Sign in with your Sony account to obtain and refresh session keys automatically, or import keys manually. " +
-                "Credentials are encrypted on this device and excluded from backups.",
+                "Sign in with your Sony account to obtain and refresh session keys automatically (including in the background while this device has network access), " +
+                "or import keys manually. Credentials are encrypted on this device and excluded from backups.",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
         )

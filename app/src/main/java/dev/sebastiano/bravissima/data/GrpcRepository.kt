@@ -48,6 +48,8 @@ class GrpcRepository(
     private val keyStore: GrpcKeyStore,
     private val auth: SeedsAuthClient = SeedsAuthClient(),
     private val uniqueIdProvider: () -> String? = { null },
+    private val scheduleBackgroundRefresh: () -> Unit = {},
+    private val cancelBackgroundRefresh: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(GrpcUiState())
     val state: StateFlow<GrpcUiState> = _state.asStateFlow()
@@ -134,6 +136,7 @@ class GrpcRepository(
                     keyId = material.keyId,
                     expiresAtMillis = material.expiresAtMillis,
                 )
+                scheduleBackgroundRefresh()
                 host?.let { connect(it) }
             }.onFailure { e ->
                 keyStore.clearPendingAuth()
@@ -156,6 +159,7 @@ class GrpcRepository(
             keyId = material.keyId,
             expiresAtMillis = material.expiresAtMillis,
         )
+        if (material.refreshToken != null) scheduleBackgroundRefresh()
         host?.let { connect(it) }
         return null
     }
@@ -166,6 +170,7 @@ class GrpcRepository(
         client?.close()
         client = null
         keyStore.clear()
+        cancelBackgroundRefresh()
         _state.value = GrpcUiState()
     }
 
@@ -253,6 +258,7 @@ class GrpcRepository(
         val tokens = auth.refreshTokens(refreshToken)
         val fresh = auth.fetchSessionKeys(tokens.accessToken, material.deviceId, tokens, refreshToken)
         keyStore.save(GrpcProtocol.encodeKeyMaterial(fresh))
+        scheduleBackgroundRefresh()
         _state.update {
             it.copy(
                 configured = true,

@@ -5,6 +5,7 @@ import android.content.Context
 import dev.sebastiano.bravissima.data.DeviceRepository
 import dev.sebastiano.bravissima.data.DeviceStore
 import dev.sebastiano.bravissima.data.GrpcKeyStore
+import dev.sebastiano.bravissima.data.GrpcRefreshScheduler
 import dev.sebastiano.bravissima.data.GrpcRepository
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import kotlinx.coroutines.flow.map
@@ -50,14 +51,19 @@ class AppContainer(context: Context) {
         controller = controller,
         healLookup = { device -> device.uniqueId?.let { discovery.findMatching(it) } },
     )
+    private val grpcKeyStore = GrpcKeyStore(context.applicationContext)
     val grpcRepository = GrpcRepository(
         scope = appScope,
-        keyStore = GrpcKeyStore(context.applicationContext),
+        keyStore = grpcKeyStore,
         uniqueIdProvider = { repository.stored.value?.uniqueId },
+        scheduleBackgroundRefresh = { GrpcRefreshScheduler.schedule(context.applicationContext) },
+        cancelBackgroundRefresh = { GrpcRefreshScheduler.cancel(context.applicationContext) },
     )
     private val appContext = context.applicationContext
 
     init {
+        // Resume background key refresh for existing signed-in installs after upgrade/boot.
+        if (grpcKeyStore.hasStoredKeyMaterial()) GrpcRefreshScheduler.schedule(context.applicationContext)
         // Keep the warm cache and home-screen widgets in sync with relevant state fields only.
         appScope.launch {
             repository.state.map { it.link }.distinctUntilChanged().collect { link ->

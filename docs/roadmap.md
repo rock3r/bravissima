@@ -118,8 +118,9 @@ See [`ux/panel-2026-12-18.md`](ux/panel-2026-12-18.md) for the synthetic UXR tri
 ## M6 — Phase 2: research / optional (only if the user opts in)
 
 - **Optional gRPC transport (1.2.0):** Sony Seeds OAuth PKCE sign-in from the app,
-  automatic session-key refresh (1 h before expiry + reactive retry), encrypted Keystore
-  storage, no-backup, sign-out wipe, manual key import fallback, HMAC handshake/GetStates/
+  automatic session-key refresh (1 h before expiry + reactive retry + WorkManager ~8 h
+  background refresh while unused), encrypted Keystore storage, no-backup, sign-out wipe,
+  manual key import fallback, HMAC handshake/GetStates/
   Exec/Notify, now-playing/transport and curated extended settings under System ›
   Authenticated extras. Accountless mode remains zero-cloud. Real-key hardware smoke test is
   manual/private; Sound Field Optimization, test tones, firmware triggers and BLE-only models

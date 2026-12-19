@@ -161,7 +161,16 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun startGrpcSignIn(): String? = grpcRepository.startSignIn()
 
-    fun handleGrpcAuthRedirect(uri: String) = grpcRepository.completeSignIn(uri)
+    fun handleGrpcAuthRedirect(uri: String) {
+        grpcRepository.completeSignIn(uri)
+        // After the browser handoff, kick the accountless LAN session if Android paused it
+        // so a stale "can't reach soundbar" notice clears as soon as we return.
+        if (state.value.link == LinkPhase.DISCONNECTED) {
+            retry()
+        } else if (grpcRepository.state.value.configured) {
+            refreshManagement()
+        }
+    }
 
     fun importGrpcKeys(json: String): String? = grpcRepository.importKeys(json)
 

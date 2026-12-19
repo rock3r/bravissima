@@ -102,7 +102,7 @@ firmware update triggers; EULA/account info.
 Some of those are also missing from the local capability list and require
 vendor-specific handling; full parity is a research track, not a v1 promise.
 
-## Optional authenticated mode (1.2.0)
+## Optional authenticated mode (1.2.1)
 
 Bravissima's default accountless mode still makes zero Sony cloud calls. The optional gRPC
 layer now also includes the same OAuth 2 + PKCE sign-in and automatic key refresh flow used
@@ -119,6 +119,12 @@ by the official app, with an encrypted manual-import fallback.
   proactively an hour before key expiry and reactively once if a handshake/auth fails. If
   the refresh token is invalid/revoked, the UI asks for sign-in again; the accountless app
   keeps working. No rebuild or computer needed when keys expire.
+- **Background refresh (WorkManager):** a network-constrained periodic worker runs every
+  ~8 h (±2 h flex) to refresh tokens and fetch new session keys even when the app is not
+  opened, persisting the Keystore-encrypted bundle for the next session. Sign-out cancels
+  the worker. WorkManager/Doze/OEM battery optimizations can delay a run; if the refresh
+  token is revoked/expired or the device has no network beyond key lifetime, the app asks
+  for sign-in again on next open. Accountless users never schedule this work.
 - **Manual fallback:** the advanced dialog still accepts a session-keys JSON object
   (`device_id`, `key_id`, `hmac_key`; optional `session_key`, `expires_at`) when someone
   wants to supply keys directly. The app never embeds user key material or fixtures.

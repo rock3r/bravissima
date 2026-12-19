@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 — 2026-12-20
+
+- Add WorkManager background refresh (`GrpcKeyRefreshWorker`, network-constrained,
+  ~8 h ±2 h flex) so Sony access/session keys refresh while the app is unused; sign-out
+  cancels the work; refreshed bundle stays Keystore-encrypted; accountless installs never
+  schedule it.
+- Update authenticated-extras copy/docs to explain background refresh and its limitations.
+
 ## 1.2.0 — 2026-12-20
 
 - Add in-app **Sony Seeds OAuth 2 + PKCE sign-in** (browser/Custom Tabs, `ssh-app://signin`
