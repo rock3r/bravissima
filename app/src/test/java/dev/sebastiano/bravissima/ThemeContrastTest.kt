@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import dev.sebastiano.bravissima.ui.theme.DarkColorScheme
 import dev.sebastiano.bravissima.ui.theme.LightColorScheme
+import dev.sebastiano.bravissima.ui.theme.withSurfaceLadder
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,7 +37,20 @@ class ThemeContrastTest {
 
     @Test
     fun fixedApricotGlazePaletteMeetsWcagContrast() {
-        checkScheme("light", LightColorScheme)
-        checkScheme("dark", DarkColorScheme)
+        checkScheme("light", LightColorScheme.withSurfaceLadder())
+        checkScheme("dark", DarkColorScheme.withSurfaceLadder())
+    }
+
+    @Test
+    fun surfaceLadderKeepsPerceptibleTonalStepsAndTextContrast() {
+        for ((name, scheme) in listOf("light" to LightColorScheme.withSurfaceLadder(), "dark" to DarkColorScheme.withSurfaceLadder())) {
+            val base = scheme.surface
+            val low = scheme.surfaceContainerLow
+            val high = scheme.surfaceContainerHigh
+            assertTrue("$name surface->low >=1.15 was ${ratio(base, low)}", ratio(base, low) >= 1.15)
+            assertTrue("$name low->high visible was ${ratio(low, high)}", ratio(low, high) >= 1.04)
+            assertTrue("$name onSurface on high >=4.5", ratio(scheme.onSurface, high) >= 4.5)
+            assertTrue("$name selected primary contrast >=3", ratio(scheme.primary, low) >= 3.0)
+        }
     }
 }

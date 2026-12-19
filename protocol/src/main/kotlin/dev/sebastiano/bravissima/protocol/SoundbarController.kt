@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Owns one soundbar connection and exposes an immutable [SoundbarState].
@@ -49,6 +50,10 @@ class SoundbarController(
     val state: StateFlow<SoundbarState> = _state.asStateFlow()
 
     private var transport: SoundbarTransport? = null
+    private val pendingLock = Any()
+    private val pendingSeq = HashMap<SoundbarFeature, Long>()
+    private val pendingRaw = HashMap<SoundbarFeature, String>()
+    private var nextSeq = 0L
     private var eventsJob: Job? = null
     private var pollJob: Job? = null
     private var closingIntentionally = false
@@ -63,6 +68,10 @@ class SoundbarController(
         enableExternalControl: Boolean = true,
     ): Boolean = lifecycleMutex.withLock {
         closeInternal()
+        synchronized(pendingLock) {
+            pendingSeq.clear()
+            pendingRaw.clear()
+        }
         val previous = _state.value
         _state.value = SoundbarState(
             link = LinkPhase.CONNECTING,
@@ -246,51 +255,92 @@ class SoundbarController(
     }
 
     /**
-     * Optimistically applies [value], sends it to the device, and rolls back if the bar
-     * refuses or the request fails. Serialized so previous-state rollback stays correct.
+     * Optimistically applies [value] synchronously before any suspension, then sends it to
+     * the device under a serialized writer. Rapid taps update the UI immediately; stale
+     * intermediate writes are coalesced and their notifications ignored so the latest intent
+     * never flashes back to an older value. Rollback happens only if the latest attempt fails.
      */
-    suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean = writeMutex.withLock {
-        val t = transport ?: return false
+    suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean {
         if (!feature.writable) return false
         val jsonValue = FeatureCodec.encodeJson(feature, value) ?: return false
-        val previous = _state.value.features[feature]
+        val raw = FeatureCodec.encodeRaw(feature.spec, value) ?: return false
         val now = clock()
-        val raw = FeatureCodec.encodeRaw(feature.spec, value)
-        _state.update { st ->
-            st.copy(
-                features = st.features + (feature to FeatureSnapshot(raw, value, FeatureAvailability.AVAILABLE, now)),
-                pendingWrites = st.pendingWrites + feature,
-                lastError = null,
-                updatedAtMillis = now,
-            )
+        val seq: Long
+        val previous: FeatureSnapshot?
+        synchronized(pendingLock) {
+            if (transport == null) return false
+            nextSeq += 1
+            seq = nextSeq
+            previous = _state.value.features[feature]
+            pendingSeq[feature] = seq
+            pendingRaw[feature] = raw
+            _state.update { st ->
+                st.copy(
+                    features = st.features + (feature to FeatureSnapshot(raw, value, FeatureAvailability.AVAILABLE, now)),
+                    pendingWrites = pendingSeq.keys.toSet(),
+                    lastError = null,
+                    updatedAtMillis = now,
+                )
+            }
         }
-        try {
-            val reply = t.set(feature.wireKey, jsonValue)
-            if (reply.equals("ACK", ignoreCase = true)) {
-                if (!feature.notifies) {
-                    // No push for these; confirm by reading after the ACK.
-                    try {
-                        putSnapshot(feature, t.get(feature.wireKey))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Keep the optimistic value; polling will reconcile.
+        return writeMutex.withLock {
+            val latest = synchronized(pendingLock) { pendingSeq[feature] == seq }
+            if (!latest) {
+                // Superseded by a newer tap before our turn on the wire: skip entirely.
+                return@withLock true
+            }
+            val t = transport ?: run {
+                failLatestWrite(feature, seq, previous, "Not connected to the soundbar")
+                return@withLock false
+            }
+            try {
+                val reply = t.set(feature.wireKey, jsonValue)
+                if (reply.equals("ACK", ignoreCase = true)) {
+                    if (!feature.notifies) {
+                        try {
+                            putSnapshot(feature, t.get(feature.wireKey))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Keep the optimistic value; polling will reconcile.
+                        }
                     }
+                    finishWrite(feature, seq)
+                    true
+                } else {
+                    failLatestWrite(feature, seq, previous, "The soundbar refused to change ${feature.wireKey} ($reply)")
+                    false
                 }
-                _state.update {
-                    it.copy(pendingWrites = it.pendingWrites - feature, updatedAtMillis = clock())
-                }
-                true
-            } else {
-                rollback(feature, previous, "The soundbar refused to change ${feature.wireKey} ($reply)")
+            } catch (e: CancellationException) {
+                failLatestWrite(feature, seq, previous, "Change cancelled")
+                throw e
+            } catch (e: Exception) {
+                failLatestWrite(feature, seq, previous, friendlyMessage(e))
                 false
             }
-        } catch (e: CancellationException) {
-            rollback(feature, previous, "Change cancelled")
-            throw e
-        } catch (e: Exception) {
-            rollback(feature, previous, friendlyMessage(e))
-            false
+        }
+    }
+
+    private fun finishWrite(feature: SoundbarFeature, seq: Long) {
+        synchronized(pendingLock) {
+            if (pendingSeq[feature] != seq) return
+            pendingSeq.remove(feature)
+            pendingRaw.remove(feature)
+            val pending = pendingSeq.keys.toSet()
+            _state.update { it.copy(pendingWrites = pending, updatedAtMillis = clock()) }
+        }
+    }
+
+    private fun failLatestWrite(feature: SoundbarFeature, seq: Long, previous: FeatureSnapshot?, message: String) {
+        synchronized(pendingLock) {
+            if (pendingSeq[feature] != seq) return // a newer tap superseded this attempt
+            pendingSeq.remove(feature)
+            pendingRaw.remove(feature)
+            val pending = pendingSeq.keys.toSet()
+            _state.update { st ->
+                val features = if (previous == null) st.features - feature else st.features + (feature to previous)
+                st.copy(features = features, pendingWrites = pending, lastError = message, updatedAtMillis = clock())
+            }
         }
     }
 
@@ -300,27 +350,18 @@ class SoundbarController(
         return set(feature, FeatureValue.Toggle(!current))
     }
 
-    private fun rollback(feature: SoundbarFeature, previous: FeatureSnapshot?, message: String) {
-        _state.update { st ->
-            val features = if (previous == null) st.features - feature else st.features + (feature to previous)
-            st.copy(
-                features = features,
-                pendingWrites = st.pendingWrites - feature,
-                lastError = message,
-                updatedAtMillis = clock(),
-            )
-        }
-    }
-
     private suspend fun handleEvent(event: TransportEvent) {
         when (event) {
             is TransportEvent.Notification -> {
                 val feature = SoundbarFeature.byWireKey[event.feature] ?: return
+                val pendingTarget = synchronized(pendingLock) { pendingRaw[feature] }
+                // While a newer local intent is pending, ignore intermediate notify values
+                // from an older queued write so the UI never flashes back.
+                if (pendingTarget != null && pendingTarget != event.value) return
                 val snapshot = snapshotFromRaw(feature, event.value, clock())
                 _state.update { st ->
                     st.copy(
                         features = st.features + (feature to snapshot),
-                        pendingWrites = st.pendingWrites - feature,
                         updatedAtMillis = clock(),
                     )
                 }
@@ -329,6 +370,10 @@ class SoundbarController(
                 if (closingIntentionally) return
                 pollJob?.cancel()
                 pollJob = null
+                synchronized(pendingLock) {
+                    pendingSeq.clear()
+                    pendingRaw.clear()
+                }
                 _state.update { st ->
                     st.copy(
                         link = LinkPhase.DISCONNECTED,
@@ -383,6 +428,10 @@ class SoundbarController(
         transport = null
         runCatching { t?.close() }
         closingIntentionally = false
+        synchronized(pendingLock) {
+            pendingSeq.clear()
+            pendingRaw.clear()
+        }
         _state.update {
             it.copy(
                 link = LinkPhase.DISCONNECTED,

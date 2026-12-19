@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -29,14 +30,21 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
+import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
+import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
+import dev.sebastiano.bravissima.ui.components.ContextStrip
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
+import androidx.compose.foundation.BorderStroke
+import dev.sebastiano.bravissima.ui.soundbarStatusLine
 import dev.sebastiano.bravissima.ui.components.OrbStyle
 import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 
 @Composable
 fun SoundScreen(
     state: SoundbarState,
+    deviceName: String,
+    onRefresh: () -> Unit,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
@@ -56,7 +64,6 @@ fun SoundScreen(
     val sliders = listOf(
         SoundbarFeature.BASS,
         SoundbarFeature.REAR_VOLUME,
-        SoundbarFeature.VOICE_ZOOM_LEVEL,
         SoundbarFeature.AV_SYNC,
     ).filter { state.supports(it) }
     val choices = listOf(
@@ -77,22 +84,19 @@ fun SoundScreen(
     Scaffold(
         containerColor = cs.surface,
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SoundFieldOrb(OrbStyle.SOUND_FIELD, Modifier.size(36.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Sound")
-                    }
-                },
-                windowInsets = WindowInsets(0, 0, 0, 0),
+            BravissimaTopBar(
+                title = "Sound",
+                subtitle = null,
+                onRefresh = onRefresh,
             )
         },
     ) { padding ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentAlignment = Alignment.TopCenter,
-        ) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            ContextStrip(deviceName = deviceName, statusLine = soundbarStatusLine(state))
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
                 if (maxWidth >= 720.dp) {
                     Row(
@@ -117,7 +121,7 @@ fun SoundScreen(
                                 .padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            if (sliders.isNotEmpty()) {
+                            if (sliders.isNotEmpty() || state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
                                 GroupCard("Levels") {
                                     sliders.forEach { feature ->
                                         FeatureSlider(
@@ -127,6 +131,11 @@ fun SoundScreen(
                                             unit = dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter.unitFor(feature),
                                             onSet = { onSetLevel(feature, it) },
                                         )
+                                    }
+                                    if (state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
+                                        VoiceZoomLevelRow(state, sliderEnabled(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
+                                            onSetLevel(SoundbarFeature.VOICE_ZOOM_LEVEL, it)
+                                        }
                                     }
                                 }
                             }
@@ -152,7 +161,7 @@ fun SoundScreen(
                                 }
                             }
                         }
-                        if (sliders.isNotEmpty()) {
+                        if (sliders.isNotEmpty() || state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
                             GroupCard("Levels") {
                                 sliders.forEach { feature ->
                                     FeatureSlider(
@@ -163,6 +172,11 @@ fun SoundScreen(
                                         onSet = { onSetLevel(feature, it) },
                                     )
                                 }
+                                if (state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
+                                    VoiceZoomLevelRow(state, sliderEnabled(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
+                                        onSetLevel(SoundbarFeature.VOICE_ZOOM_LEVEL, it)
+                                    }
+                                }
                             }
                         }
                         if (choices.isNotEmpty()) {
@@ -172,7 +186,7 @@ fun SoundScreen(
                                 }
                             }
                         }
-                        if (toggles.isEmpty() && sliders.isEmpty() && choices.isEmpty()) {
+                        if (toggles.isEmpty() && sliders.isEmpty() && choices.isEmpty() && !state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL)) {
                             Text(
                                 "Sound settings are not available right now. Check the connection to the soundbar.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -182,7 +196,37 @@ fun SoundScreen(
                     }
                 }
             }
+            }
         }
+    }
+}
+
+@Composable
+private fun VoiceZoomLevelRow(
+    state: SoundbarState,
+    enabled: Boolean,
+    onSet: (Int) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val current = state.level(SoundbarFeature.VOICE_ZOOM_LEVEL) ?: 0
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(
+            "Voice Zoom level",
+            style = MaterialTheme.typography.bodyLarge,
+            color = cs.onSurface.copy(alpha = if (enabled) 1f else 0.55f),
+        )
+        Text(
+            "Dialogue boost strength",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        ConnectedChoiceGrid(
+            labels = listOf("0", "1", "2"),
+            selectedIndex = current.coerceIn(0, 2),
+            enabled = enabled,
+            onSelectIndex = onSet,
+        )
     }
 }
 
@@ -196,6 +240,7 @@ internal fun GroupCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Column(Modifier.padding(16.dp)) {
             if (title.isNotBlank()) {

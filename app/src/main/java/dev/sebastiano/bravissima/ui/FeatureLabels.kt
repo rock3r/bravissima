@@ -47,6 +47,12 @@ object FeatureLabels {
         SoundbarFeature.MAC_ADDRESS -> "MAC address"
     }
 
+    /** Compact tile label used where space is tight (2×2 toggle tiles, QC sheet). */
+    fun shortLabel(feature: SoundbarFeature): String = when (feature) {
+        SoundbarFeature.SPATIAL_360 -> "360 Sound Mapping"
+        else -> label(feature)
+    }
+
     fun choice(feature: SoundbarFeature, option: String): String = when (feature) {
         SoundbarFeature.INPUT -> when (option) {
             "tv" -> "TV"

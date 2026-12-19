@@ -20,10 +20,10 @@ data class HardwareIllustrationColors(
 )
 
 object HardwareIllustrationTokens {
-    private val ObsidianBody = Color(0xFF1F1F23)
-    private val ObsidianSheen = Color(0xFF3A3A40)
-    private val DarkGrille = Color(0xFFC9C7D1)
-    private val DarkStand = Color(0xFF5A5A62)
+    private val ObsidianBody = Color(0xFF5E5E68)
+    private val ObsidianSheen = Color(0xFF8F8F9B)
+    private val DarkGrille = Color(0xFFE0DEE8)
+    private val DarkStand = Color(0xFF8A8A94)
 
     @Composable
     fun colors(): HardwareIllustrationColors {
@@ -33,9 +33,9 @@ object HardwareIllustrationTokens {
                 body = ObsidianBody,
                 sheen = ObsidianSheen,
                 grille = DarkGrille,
-                backdrop = cs.surfaceContainerHigh,
+                backdrop = cs.surfaceContainerHighest,
                 waveActive = cs.tertiary,
-                waveIdle = cs.outlineVariant,
+                waveIdle = cs.outline,
                 ledActive = cs.tertiary,
                 ledMuted = cs.error,
                 ledOff = cs.outline,

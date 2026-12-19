@@ -10,41 +10,40 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,17 +72,15 @@ import androidx.navigation3.ui.NavDisplay
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
-import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.components.OrbStyle
 import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.motion.AppMotion
-import dev.sebastiano.bravissima.ui.screens.DeviceScreen
 import dev.sebastiano.bravissima.ui.screens.OnboardingScreen
 import dev.sebastiano.bravissima.ui.screens.RemoteScreen
-import dev.sebastiano.bravissima.ui.screens.SettingsScreen
 import dev.sebastiano.bravissima.ui.screens.SoundScreen
+import dev.sebastiano.bravissima.ui.screens.SystemScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -96,10 +93,7 @@ data object RemoteRoute : AppRoute
 data object SoundRoute : AppRoute
 
 @Serializable
-data object SettingsRoute : AppRoute
-
-@Serializable
-data object DeviceRoute : AppRoute
+data object SystemRoute : AppRoute
 
 private enum class TopLevelDestination(
     val label: String,
@@ -108,8 +102,7 @@ private enum class TopLevelDestination(
 ) {
     Remote("Remote", Icons.Rounded.SettingsRemote, RemoteRoute),
     Sound("Sound", Icons.Rounded.GraphicEq, SoundRoute),
-    Settings("Settings", Icons.Rounded.Settings, SettingsRoute),
-    Device("Device", Icons.Rounded.Speaker, DeviceRoute),
+    System("System", Icons.Rounded.Settings, SystemRoute),
 }
 
 @Composable
@@ -129,16 +122,14 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
 
-    MaterialTheme.colorScheme.let {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            when {
-                !hasLocalNetwork -> LocalNetworkPermissionScreen(
-                    onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
-                )
-                !loaded -> LoadingScreen()
-                stored == null -> OnboardingScreen(vm)
-                else -> MainShell(vm)
-            }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        when {
+            !hasLocalNetwork -> LocalNetworkPermissionScreen(
+                onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+            )
+            !loaded -> LoadingScreen()
+            stored == null -> OnboardingScreen(vm)
+            else -> MainShell(vm)
         }
     }
 }
@@ -205,18 +196,37 @@ private fun MainShell(vm: BravissimaViewModel) {
     val dynamicColor by vm.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
     val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
+    val routeRequest by vm.routeRequest.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(RemoteRoute)
+    val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
+    val bottomBarInset = if (suiteType == NavigationSuiteType.NavigationBar) 80.dp else 0.dp
+    val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
+        ?: stored?.displayName
+        ?: "Soundbar"
     val navEnterSpec = AppMotion.defaultEffects<Float>()
     val navExitSpec = AppMotion.fastEffects<Float>()
     val navPopEnterSpec = AppMotion.fastEffects<Float>()
     val navPopExitSpec = AppMotion.defaultEffects<Float>()
-    val adaptiveInfo = currentWindowAdaptiveInfoV2()
-    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
-    val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
-        ?: stored?.displayName
-        ?: "Soundbar"
 
     StateChangeAnnouncer(state)
+
+    LaunchedEffect(routeRequest) {
+        when (routeRequest) {
+            "sound" -> {
+                backStack.clear()
+                backStack.add(SoundRoute)
+                vm.consumeRoute()
+            }
+            "system" -> {
+                backStack.clear()
+                backStack.add(SystemRoute)
+                vm.consumeRoute()
+            }
+            null -> Unit
+            else -> vm.consumeRoute()
+        }
+    }
 
     NavigationSuiteScaffold(
         navigationSuiteType = suiteType,
@@ -232,7 +242,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                         }
                     },
                     icon = { Icon(destination.icon, contentDescription = null) },
-                    label = { Text(destination.label) },
+                    label = { Text(destination.label, maxLines = 1) },
                     navigationSuiteType = suiteType,
                 )
             }
@@ -243,151 +253,131 @@ private fun MainShell(vm: BravissimaViewModel) {
                 .statusBarsPadding()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                 .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && backStack.size > 1) {
-                    backStack.removeAt(backStack.lastIndex)
-                    true
-                } else {
-                    false
-                }
-            },
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && backStack.size > 1) {
+                        backStack.removeAt(backStack.lastIndex)
+                        true
+                    } else {
+                        false
+                    }
+                },
         ) {
-            LinkStatusBanner(
-                state = state,
-                onRetry = vm::retry,
-                onDismiss = vm::dismissError,
-            )
-            addressNotice?.let { notice ->
-                NoticeBanner(text = notice, onDismiss = vm::dismissAddressNotice)
+            Box(Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    transitionSpec = {
+                        fadeIn(animationSpec = navEnterSpec) togetherWith fadeOut(animationSpec = navExitSpec)
+                    },
+                    popTransitionSpec = {
+                        fadeIn(animationSpec = navPopEnterSpec) togetherWith fadeOut(animationSpec = navPopExitSpec)
+                    },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+                        rememberViewModelStoreNavEntryDecorator<NavKey>(),
+                    ),
+                    entryProvider = entryProvider<NavKey> {
+                        entry<RemoteRoute> {
+                            RemoteScreen(
+                                state = state,
+                                deviceName = deviceName,
+                                onRefresh = vm::retry,
+                                onToggleFeature = vm::toggle,
+                                onSetToggle = vm::setToggle,
+                                onSetLevel = vm::setLevel,
+                                onSetChoice = vm::setChoice,
+                            )
+                        }
+                        entry<SoundRoute> {
+                            SoundScreen(
+                                state = state,
+                                deviceName = deviceName,
+                                onRefresh = vm::retry,
+                                onSetToggle = vm::setToggle,
+                                onSetLevel = vm::setLevel,
+                                onSetChoice = vm::setChoice,
+                            )
+                        }
+                        entry<SystemRoute> {
+                            SystemScreen(
+                                state = state,
+                                deviceHost = stored?.host,
+                                deviceName = deviceName,
+                                dynamicColor = dynamicColor,
+                                autoDiscovery = autoDiscovery,
+                                onRefresh = vm::retry,
+                                onSetDynamicColor = vm::setDynamicColor,
+                                onSetAutoDiscovery = vm::setAutoDiscovery,
+                                onSetToggle = vm::setToggle,
+                                onSetLevel = vm::setLevel,
+                                onSetChoice = vm::setChoice,
+                                onRename = vm::renameDevice,
+                                onForget = vm::forgetDevice,
+                            )
+                        }
+                    },
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(bottom = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    addressNotice?.let { notice ->
+                        FloatingNotice(
+                            text = notice,
+                            primaryLabel = "Dismiss",
+                            onPrimary = vm::dismissAddressNotice,
+                        )
+                    }
+                    val error = state.lastError
+                    if (!error.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
+                        FloatingNotice(
+                            text = error,
+                            primaryLabel = "Retry",
+                            onPrimary = vm::retry,
+                            secondaryLabel = "Dismiss",
+                            onSecondary = vm::dismissError,
+                        )
+                    }
+                }
             }
-            NavDisplay(
-                backStack = backStack,
-                onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                transitionSpec = {
-                    fadeIn(animationSpec = navEnterSpec) togetherWith
-                        fadeOut(animationSpec = navExitSpec)
-                },
-                popTransitionSpec = {
-                    fadeIn(animationSpec = navPopEnterSpec) togetherWith
-                        fadeOut(animationSpec = navPopExitSpec)
-                },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                    rememberViewModelStoreNavEntryDecorator<NavKey>(),
-                ),
-                entryProvider = entryProvider<NavKey> {
-                    entry<RemoteRoute> {
-                        RemoteScreen(
-                            state = state,
-                            deviceName = deviceName,
-                            onRefresh = vm::retry,
-                            onToggleFeature = vm::toggle,
-                            onSetToggle = vm::setToggle,
-                            onSetLevel = vm::setLevel,
-                            onSetChoice = vm::setChoice,
-                        )
-                    }
-                    entry<SoundRoute> {
-                        SoundScreen(
-                            state = state,
-                            onSetToggle = vm::setToggle,
-                            onSetLevel = vm::setLevel,
-                            onSetChoice = vm::setChoice,
-                        )
-                    }
-                    entry<SettingsRoute> {
-                        SettingsScreen(
-                            state = state,
-                            dynamicColor = dynamicColor,
-                            autoDiscovery = autoDiscovery,
-                            onSetDynamicColor = vm::setDynamicColor,
-                            onSetAutoDiscovery = vm::setAutoDiscovery,
-                            onSetToggle = vm::setToggle,
-                            onSetLevel = vm::setLevel,
-                            onSetChoice = vm::setChoice,
-                            onRename = vm::renameDevice,
-                        )
-                    }
-                    entry<DeviceRoute> {
-                        DeviceScreen(
-                            state = state,
-                            deviceHost = stored?.host,
-                            onForget = vm::forgetDevice,
-                        )
-                    }
-                },
-            )
         }
     }
 }
 
 @Composable
-private fun LinkStatusBanner(
-    state: SoundbarState,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
+private fun FloatingNotice(
+    text: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    val hasError = !state.lastError.isNullOrBlank()
-    val connecting = state.link == LinkPhase.CONNECTING
-    val offline = state.link == LinkPhase.DISCONNECTED
-    val visible = hasError || connecting || offline
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(animationSpec = AppMotion.fastEffects()),
-        exit = fadeOut(animationSpec = AppMotion.fastEffects()),
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surfaceContainerHighest,
+        contentColor = cs.onSurface,
+        tonalElevation = 3.dp,
+        shadowElevation = 4.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        val container = if (hasError) cs.errorContainer else cs.secondaryContainer
-        val content = if (hasError) cs.onErrorContainer else cs.onSecondaryContainer
-        Surface(color = container, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (connecting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = content)
-                } else {
-                    Icon(Icons.Rounded.Info, contentDescription = null, tint = content)
-                }
-                Text(
-                    text = when {
-                        hasError -> state.lastError.orEmpty()
-                        connecting -> "Connecting to the soundbar…"
-                        else -> "Reconnecting to the soundbar…"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = content,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!connecting) {
-                    TextButton(onClick = onRetry) { Text("Retry", color = content) }
-                }
-                if (hasError && !offline) {
-                    TextButton(onClick = onDismiss) { Text("Dismiss", color = content) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoticeBanner(text: String, onDismiss: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Surface(color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
-                color = cs.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) {
-                Text("Dismiss", color = cs.onSecondaryContainer)
+            if (secondaryLabel != null && onSecondary != null) {
+                TextButton(onClick = onSecondary) { Text(secondaryLabel) }
             }
+            TextButton(onClick = onPrimary) { Text(primaryLabel) }
         }
     }
 }

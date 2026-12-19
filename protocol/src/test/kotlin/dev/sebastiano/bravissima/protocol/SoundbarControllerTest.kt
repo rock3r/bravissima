@@ -7,7 +7,10 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.transport.DeviceEndpoint
 import dev.sebastiano.bravissima.protocol.transport.SoundbarConnectionException
 import dev.sebastiano.bravissima.protocol.transport.SoundbarTimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
@@ -245,5 +248,59 @@ class SoundbarControllerTest {
         controller.disconnect()
         assertEquals(LinkPhase.DISCONNECTED, controller.state.value.link)
         assertTrue(fake.closed)
+    }
+
+    @Test
+    fun rapidLevelWritesAreOptimisticAndStaleNotificationsDoNotFlashBack() = runTest {
+        val fake = fakeWith()
+        fake.setGate = CompletableDeferred()
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        controller.connect(endpoint)
+
+        val first = launch { controller.set(SoundbarFeature.VOLUME, FeatureValue.Level(25)) }
+        runCurrent()
+        assertEquals(25, controller.state.value.level(SoundbarFeature.VOLUME))
+        assertTrue(SoundbarFeature.VOLUME in controller.state.value.pendingWrites)
+
+        // Second rapid tap applies immediately even though the first wire write is still open.
+        val second = launch { controller.set(SoundbarFeature.VOLUME, FeatureValue.Level(26)) }
+        runCurrent()
+        assertEquals(26, controller.state.value.level(SoundbarFeature.VOLUME))
+        assertTrue(SoundbarFeature.VOLUME in controller.state.value.pendingWrites)
+
+        // Stale intermediate notify from the first write is ignored while 26 is pending.
+        fake.notify("main.volumestep", "25")
+        runCurrent()
+        assertEquals(26, controller.state.value.level(SoundbarFeature.VOLUME))
+
+        fake.setGate?.complete(Unit)
+        advanceUntilIdle()
+        first.join()
+        second.join()
+        assertEquals(26, controller.state.value.level(SoundbarFeature.VOLUME))
+        assertTrue(controller.state.value.pendingWrites.isEmpty())
+        assertEquals(26, fake.setCalls.last().second.toString().toInt())
+    }
+
+    @Test
+    fun rapidToggleReadsOptimisticStateForSecondTap() = runTest {
+        val fake = fakeWith()
+        fake.setGate = CompletableDeferred()
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        controller.connect(endpoint)
+        assertTrue(controller.state.value.toggle(SoundbarFeature.NIGHT_MODE) == false)
+
+        val first = launch { controller.toggle(SoundbarFeature.NIGHT_MODE) }
+        runCurrent()
+        assertEquals(true, controller.state.value.toggle(SoundbarFeature.NIGHT_MODE))
+        val second = launch { controller.toggle(SoundbarFeature.NIGHT_MODE) }
+        runCurrent()
+        assertEquals(false, controller.state.value.toggle(SoundbarFeature.NIGHT_MODE))
+
+        fake.setGate?.complete(Unit)
+        advanceUntilIdle()
+        first.join(); second.join()
+        assertEquals(false, controller.state.value.toggle(SoundbarFeature.NIGHT_MODE))
+        assertEquals(2, fake.setCalls.size)
     }
 }

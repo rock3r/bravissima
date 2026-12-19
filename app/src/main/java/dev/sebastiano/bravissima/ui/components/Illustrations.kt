@@ -34,9 +34,10 @@ fun SoundbarHero(
     muted: Boolean?,
     soundField: Boolean?,
     modifier: Modifier = Modifier,
+    connecting: Boolean = false,
 ) {
     val colors = HardwareIllustrationTokens.colors()
-    val active = powerOn == true && muted != true
+    val active = !connecting && powerOn == true && muted != true
     val target = if (active) ((volume ?: 0) / 100f).coerceIn(0f, 1f) else 0f
     val animated by animateFloatAsState(
         targetValue = target,
@@ -109,36 +110,54 @@ fun SoundbarHero(
             cornerRadius = CornerRadius(barHeight * 0.18f),
         )
 
-        // Speaker grille dots.
-        val dotColor = colors.grille.copy(alpha = 0.65f)
+        // Speaker grille: two clean symmetric banks with a clear centre gap; the LED sits
+        // in its own recessed zone to the right of the grille (never overlaps a dot).
+        val dotColor = colors.grille.copy(alpha = 0.72f)
         val dotY = barTop + barHeight * 0.56f
-        val startX = barLeft + barWidth * 0.16f
-        val gap = barWidth * 0.045f
-        for (i in 0 until 7) {
-            drawCircle(color = dotColor, radius = barHeight * 0.085f, center = Offset(startX + i * gap, dotY))
+        val gap = barWidth * 0.043f
+        val startX = barLeft + barWidth * 0.10f
+        for (i in 0 until 6) {
+            drawCircle(color = dotColor, radius = barHeight * 0.075f, center = Offset(startX + i * gap, dotY))
+        }
+        val rightEnd = barLeft + barWidth - barWidth * 0.18f
+        for (i in 0 until 6) {
             drawCircle(
-                color = dotColor.copy(alpha = 0.55f),
-                radius = barHeight * 0.085f,
-                center = Offset(barLeft + barWidth - (barWidth * 0.16f) - i * gap + (barWidth * 0.09f), dotY),
+                color = dotColor,
+                radius = barHeight * 0.075f,
+                center = Offset(rightEnd - i * gap, dotY),
             )
         }
 
-        // Power indicator dot.
+        // Status LED, separated from the grille dots.
         drawCircle(
             color = when {
+                connecting -> colors.waveActive
                 powerOn != true -> colors.ledOff
                 muted == true -> colors.ledMuted
                 else -> colors.ledActive
             },
-            radius = barHeight * 0.11f,
-            center = Offset(barLeft + barWidth - barHeight * 0.34f, barTop + barHeight * 0.5f),
+            radius = barHeight * 0.09f,
+            center = Offset(barLeft + barWidth - barHeight * 0.24f, barTop + barHeight * 0.5f),
         )
 
-        // Standby glyph above the bar.
-        if (powerOn == false) {
+        // Waking/connecting glyph: calm ring instead of a fault "×".
+        if (connecting) {
             val y = h * 0.30f
-            drawLine(colors.waveIdle, Offset(w * 0.48f, y - h * 0.035f), Offset(w * 0.52f, y + h * 0.035f), strokeWidth = w * 0.012f)
-            drawLine(colors.waveIdle, Offset(w * 0.52f, y - h * 0.035f), Offset(w * 0.48f, y + h * 0.035f), strokeWidth = w * 0.012f)
+            drawArc(
+                color = colors.waveActive.copy(alpha = 0.8f),
+                startAngle = 30f,
+                sweepAngle = 250f,
+                useCenter = false,
+                topLeft = Offset(w * 0.5f - w * 0.045f, y - w * 0.045f),
+                size = Size(w * 0.09f, w * 0.09f),
+                style = Stroke(width = w * 0.012f),
+            )
+        }
+
+        // Standby glyph above the bar.
+        if (powerOn == false && !connecting) {
+            val y = h * 0.30f
+            drawLine(colors.waveIdle, Offset(w * 0.47f, y), Offset(w * 0.53f, y), strokeWidth = w * 0.012f)
         }
     }
 }
@@ -174,23 +193,19 @@ fun SoundFieldOrb(
         when (style) {
             OrbStyle.SEARCHING, OrbStyle.EMPTY, OrbStyle.CONNECTING -> {
                 for (i in 1..3) {
-                    val r = radius * (0.62f + i * 0.17f)
+                    val r = radius * (0.55f + i * 0.17f)
                     drawArc(
-                        color = accent.copy(alpha = if (style == OrbStyle.EMPTY) 0.45f - i * 0.1f else 0.55f - i * 0.13f),
+                        color = accent.copy(alpha = if (style == OrbStyle.EMPTY) 0.55f - i * 0.12f else 0.68f - i * 0.15f),
                         startAngle = 205f + i * 8f,
                         sweepAngle = 130f - i * 12f,
                         useCenter = false,
                         topLeft = Offset(center.x - r, center.y - r),
                         size = Size(r * 2f, r * 2f),
-                        style = Stroke(width = radius * 0.085f),
+                        style = Stroke(width = radius * 0.09f),
                     )
                 }
-                drawRoundRect(
-                    color = cs.onSurface.copy(alpha = 0.72f),
-                    topLeft = Offset(center.x - radius * 0.42f, center.y - radius * 0.12f),
-                    size = Size(radius * 0.84f, radius * 0.24f),
-                    cornerRadius = CornerRadius(radius * 0.12f),
-                )
+                // Small centered status dot instead of a minus-like bar at icon sizes.
+                drawCircle(color = accent.copy(alpha = 0.85f), radius = radius * 0.12f, center = center)
             }
             OrbStyle.SOUND_FIELD -> {
                 for (i in 1..4) {

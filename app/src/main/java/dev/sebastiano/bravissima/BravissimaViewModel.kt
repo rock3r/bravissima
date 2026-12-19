@@ -45,6 +45,9 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     private val _scanError = MutableStateFlow<String?>(null)
     val scanError: StateFlow<String?> = _scanError.asStateFlow()
 
+    private val _routeRequest = MutableStateFlow<String?>(null)
+    val routeRequest: StateFlow<String?> = _routeRequest.asStateFlow()
+
     init {
         viewModelScope.launch {
             val stored = repository.stored.filterNotNull().firstOrNull()
@@ -79,6 +82,14 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     fun dismissAddressNotice() = repository.dismissAddressNotice()
 
     fun dismissForgetNotice() = repository.dismissForgetNotice()
+
+    fun requestRoute(route: String?) {
+        if (route != null) _routeRequest.value = route
+    }
+
+    fun consumeRoute() {
+        _routeRequest.value = null
+    }
 
     fun connect(host: String, discovered: DiscoveredSoundbar?) {
         viewModelScope.launch {

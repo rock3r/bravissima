@@ -4,6 +4,7 @@ import dev.sebastiano.bravissima.protocol.transport.SoundbarTransport
 import dev.sebastiano.bravissima.protocol.transport.TransportEvent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -17,6 +18,7 @@ class FakeSoundbarTransport : SoundbarTransport {
     var connectFailure: Exception? = null
     var getFailure: ((String) -> Exception?)? = null
     var setHandler: ((String, JsonElement) -> String)? = null
+    var setGate: CompletableDeferred<Unit>? = null
     var closed = false
     var connected = false
 
@@ -37,6 +39,7 @@ class FakeSoundbarTransport : SoundbarTransport {
 
     override suspend fun set(feature: String, value: JsonElement): String {
         setCalls += feature to value
+        setGate?.await()
         return setHandler?.invoke(feature, value) ?: "ACK"
     }
 

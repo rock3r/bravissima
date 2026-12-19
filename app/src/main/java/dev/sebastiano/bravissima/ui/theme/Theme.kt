@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.lerp
 import androidx.core.view.WindowCompat
 
 // Accent silhouette token selected in UX Studio: MaterialShapes.Cookie12Sided
@@ -24,9 +25,10 @@ import androidx.core.view.WindowCompat
 fun BravissimaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    lightStatusBarIconsOverride: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
+    val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val ctx = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
@@ -34,12 +36,30 @@ fun BravissimaTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
-    SystemBarsAppearanceEffect(isLightBackground = colorScheme.background.luminance() > 0.45f)
+    // Deterministic surface ladder: one tonal step per surface role so cards, sections and
+    // controls stay perceptibly distinct (>=1.15:1 per step) across dynamic and fixed palettes.
+    val colorScheme = baseScheme.withSurfaceLadder()
+    val isLightBackground = colorScheme.background.luminance() > 0.45f
+    SystemBarsAppearanceEffect(isLightBackground = lightStatusBarIconsOverride ?: isLightBackground)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = AppTypography,
         motionScheme = MotionScheme.expressive(),
         content = content,
+    )
+}
+
+internal fun androidx.compose.material3.ColorScheme.withSurfaceLadder(): androidx.compose.material3.ColorScheme {
+    val base = surface
+    val ink = onSurface
+    fun tone(fraction: Float) = lerp(base, ink, fraction)
+    return copy(
+        surfaceContainerLowest = base,
+        surfaceContainerLow = tone(0.11f),
+        surfaceContainer = tone(0.14f),
+        surfaceContainerHigh = tone(0.17f),
+        surfaceContainerHighest = tone(0.22f),
+        surfaceVariant = tone(0.14f),
     )
 }
 

@@ -1,5 +1,6 @@
 package dev.sebastiano.bravissima
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -28,9 +29,16 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        vm.requestRoute(intent.getStringExtra(EXTRA_ROUTE))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        vm.requestRoute(intent?.getStringExtra(EXTRA_ROUTE))
         val store = (application as BravissimaApplication).container.deviceStore
         setContent {
             val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
@@ -38,5 +46,9 @@ class MainActivity : ComponentActivity() {
                 BravissimaRoot(vm)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_ROUTE = "dev.sebastiano.bravissima.ROUTE"
     }
 }
