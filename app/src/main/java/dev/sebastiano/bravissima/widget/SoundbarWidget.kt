@@ -332,7 +332,7 @@ private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = GlanceModifier.defaultWeight().fillMaxSize()
+                modifier = GlanceModifier.defaultWeight().height(56.dp)
                     .clickable(actionStartActivity(openAppIntent))
                     .padding(start = 2.dp),
                 contentAlignment = Alignment.CenterStart,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.3 — 2026-12-20
+
+- Fix the 4×3 lockscreen widget layout: the volume label box no longer requests full size
+  next to the weighted row, so the ±5 volume buttons render on the right instead of being
+  pushed out of the lockscreen card.
+
 ## 1.4.2 — 2026-12-20
 
 - Add a dedicated 4×3 / lock-screen widget layout (250×180dp responsive size) with larger
