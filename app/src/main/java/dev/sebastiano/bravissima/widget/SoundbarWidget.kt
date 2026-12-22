@@ -68,6 +68,7 @@ class SoundbarWidget : GlanceAppWidget() {
             DpSize(110.dp, 110.dp),
             DpSize(150.dp, 150.dp),
             DpSize(250.dp, 56.dp),
+            DpSize(250.dp, 180.dp),
         ),
     )
 
@@ -80,12 +81,13 @@ class SoundbarWidget : GlanceAppWidget() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         provideContent {
             val size = LocalSize.current
+            val tall = size.width >= 200.dp && size.height >= 130.dp
             val wide = size.width >= 220.dp
             GlanceTheme {
-                if (wide) {
-                    WideWidget(snapshot, openAppIntent)
-                } else {
-                    CompactWidget(snapshot, openAppIntent)
+                when {
+                    tall -> TallWidget(snapshot, openAppIntent)
+                    wide -> WideWidget(snapshot, openAppIntent)
+                    else -> CompactWidget(snapshot, openAppIntent)
                 }
             }
         }
@@ -257,6 +259,115 @@ private fun WideWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
             enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
             delta = 5,
         )
+    }
+}
+
+/**
+ * 4×3 / lockscreen-friendly layout: generous header, large volume readout and big tonal
+ * power/mute/step controls. Fills the slot instead of leaving the wide strip half empty.
+ */
+@Composable
+private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
+    val canControl = snapshot.available && snapshot.powerOn != false
+    Column(
+        modifier = GlanceModifier.fillMaxSize()
+            .background(GlanceTheme.colors.surface)
+            .cornerRadius(28.dp)
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier.defaultWeight().height(48.dp)
+                    .clickable(actionStartActivity(openAppIntent))
+                    .padding(start = 2.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Column {
+                    Text(
+                        text = snapshot.name,
+                        maxLines = 2,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                    Text(
+                        text = statusText(snapshot),
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 10.sp,
+                        ),
+                    )
+                }
+            }
+            IconChip(
+                iconRes = R.drawable.ic_tile_power,
+                contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
+                enabled = snapshot.available && snapshot.powerOn != null,
+                active = snapshot.powerOn == true,
+                action = actionRunCallback<ToggleFeatureAction>(
+                    actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
+                ),
+            )
+            Spacer(GlanceModifier.width(4.dp))
+            IconChip(
+                iconRes = R.drawable.ic_widget_mute,
+                contentDescription = if (snapshot.muted == true) "Unmute soundbar" else "Mute soundbar",
+                enabled = canControl && snapshot.muted != null,
+                active = snapshot.muted == true,
+                action = actionRunCallback<ToggleFeatureAction>(
+                    actionParametersOf(FeatureKey to SoundbarFeature.MUTE.wireKey),
+                ),
+            )
+        }
+        Spacer(GlanceModifier.height(8.dp))
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier.defaultWeight().fillMaxSize()
+                    .clickable(actionStartActivity(openAppIntent))
+                    .padding(start = 2.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Column {
+                    Text(
+                        text = "Volume",
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 11.sp,
+                        ),
+                    )
+                    Text(
+                        text = snapshot.volume?.let { "$it" } ?: "—",
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+            }
+            VolumeStepChip(
+                modifier = GlanceModifier.width(56.dp),
+                enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
+                delta = -5,
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            VolumeStepChip(
+                modifier = GlanceModifier.width(56.dp),
+                enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
+                delta = 5,
+            )
+        }
     }
 }
 

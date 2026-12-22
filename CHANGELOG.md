@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.2 — 2026-12-20
+
+- Add a dedicated 4×3 / lock-screen widget layout (250×180dp responsive size) with larger
+  header, power/mute chips, big volume readout and ±5 buttons; fixes the sparse 4×1 strip
+  appearing in the Android 16 QPR2+ lock-screen widget slot. Existing 2×2 and 4×1 home
+  layouts unchanged.
+
 ## 1.4.1 — 2026-12-20
 
 - **Faster reconnect without a foreground service:** TCP requests are now pipelined
