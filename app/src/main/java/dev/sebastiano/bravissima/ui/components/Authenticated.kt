@@ -152,9 +152,10 @@ fun GrpcNowPlayingCard(
     val playbackState = text("playback_control.playback_state")
     val format = text("playback_control.audio_format")
     val service = text("playback_control.service_name")
-    // A TV input reporting LPCM audio is not a controllable media session: only show the
-    // card once the soundbar actually reports media metadata or playback state.
-    if (title == null && artist == null && playbackState == null) return
+    // A TV/Bluetooth input can report playback_state=play with no media metadata; only show
+    // the card when there is an actual track to display and control.
+    val playing = playbackState == "play" || playbackState == "pause"
+    if (title == null && artist == null) return
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -174,13 +175,14 @@ fun GrpcNowPlayingCard(
             }
             val meta = listOfNotNull(
                 service,
-                format?.let { "Audio · ${it.replace('_', ' ').uppercase(Locale.getDefault())}" },
+                format?.takeIf { !it.equals("unknown", ignoreCase = true) }
+                    ?.let { "Audio · ${it.replace('_', ' ').uppercase(Locale.getDefault())}" },
             ).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             state.error?.let { error ->
                 Text(error, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
-            if (playbackState != null) {
+            if (playing) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(onClick = { onSendTransport("prev") }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous track")

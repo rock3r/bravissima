@@ -107,6 +107,45 @@ class SoundbarControllerTest {
     }
 
     @Test
+    fun bluetoothPairingSequenceSwitchesInputAndCyclesBluetoothMode() = runTest {
+        val fake = fakeWith()
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        assertTrue(controller.connect(endpoint, enableExternalControl = false))
+        fake.setCalls.clear()
+        assertTrue(controller.startBluetoothPairing())
+        val calls = fake.setCalls.map { (feature, value) -> feature to value.toString().trim('"') }
+        assertEquals(
+            listOf(
+                "main.input" to "bluetooth",
+                "bluetooth.mode" to "Off",
+                "bluetooth.mode" to "RX",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun bluetoothPairingFailureRestoresPreviousInput() = runTest {
+        val fake = fakeWith()
+        fake.setHandler = { feature, _ ->
+            if (feature == "bluetooth.mode") "ERR" else "ACK"
+        }
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        assertTrue(controller.connect(endpoint, enableExternalControl = false))
+        fake.setCalls.clear()
+        assertFalse(controller.startBluetoothPairing())
+        val calls = fake.setCalls.map { (feature, value) -> feature to value.toString().trim('"') }
+        assertEquals(
+            listOf(
+                "main.input" to "bluetooth",
+                "bluetooth.mode" to "Off",
+                "main.input" to "tv",
+            ),
+            calls,
+        )
+    }
+
+    @Test
     fun spatial360IsReadOnlyOnFirmware001441() {
         assertFalse(SoundbarFeature.SPATIAL_360.writable)
     }

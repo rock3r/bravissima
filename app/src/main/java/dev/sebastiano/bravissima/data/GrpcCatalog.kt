@@ -5,7 +5,20 @@ import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 /** Curated safe subset of the authenticated gRPC capability catalogue. */
 object GrpcCatalog {
     enum class Kind { TOGGLE, LEVEL, CHOICE, READONLY }
-    enum class Group(val title: String) { NOW_PLAYING("Now playing"), SOUND("Sound"), SPEAKERS("Speakers"), SYSTEM("System"), STATUS("Wireless speakers") }
+    enum class Group(val title: String) {
+        NOW_PLAYING("Now playing"),
+        SOUND("Sound"),
+        SPEAKERS("Speakers"),
+        BLUETOOTH("Bluetooth"),
+        SYSTEM("System"),
+        STATUS("Wireless speakers"),
+    }
+
+    const val BLUETOOTH_PAIRING_MODE_PATH = "bluetooth_setting.pairing_mode"
+    const val BLUETOOTH_PAIRING_STATUS_PATH = "bluetooth_setting.pairing_a2dp_0.status"
+    const val BLUETOOTH_PAIRING_RESULT_PATH = "bluetooth_setting.pairing_a2dp_0.result"
+    const val SPOTIFY_STATUS_PATH = "playback_control.spotify.status"
+    const val SPOTIFY_PLAYLIST_PATH = "playback_control.spotify_playlist_name"
 
     data class Setting(
         val path: String,
@@ -29,9 +42,22 @@ object GrpcCatalog {
         Setting("playback_control.audio_format", "Format", kind = Kind.READONLY, group = Group.NOW_PLAYING),
         Setting("playback_control.service_name", "Service", kind = Kind.READONLY, group = Group.NOW_PLAYING),
         Setting("playback_control.function", "Input", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting(SPOTIFY_STATUS_PATH, "Spotify", kind = Kind.READONLY, group = Group.NOW_PLAYING),
+        Setting(SPOTIFY_PLAYLIST_PATH, "Spotify playlist", kind = Kind.READONLY, group = Group.NOW_PLAYING),
     )
 
     val settings: List<Setting> = listOf(
+        Setting(
+            BLUETOOTH_PAIRING_MODE_PATH,
+            "Pairing mode",
+            null,
+            Kind.CHOICE,
+            Group.BLUETOOTH,
+            options = listOf("pairing", "off"),
+            optionLabels = mapOf("pairing" to "On", "off" to "Off"),
+        ),
+        Setting(BLUETOOTH_PAIRING_STATUS_PATH, "Bluetooth connection", kind = Kind.READONLY, group = Group.BLUETOOTH),
+        Setting(BLUETOOTH_PAIRING_RESULT_PATH, "Last pairing result", kind = Kind.READONLY, group = Group.BLUETOOTH),
         Setting(
             "sound_setting.sound_effect",
             "Sound effect mode",
@@ -91,7 +117,8 @@ object GrpcCatalog {
     val writablePaths: Set<String> = settings.filter { it.kind != Kind.READONLY }.map { it.path }.toSet()
     const val TRANSPORT_PATH = "playback_control.playback_command"
 
-    fun setting(path: String): Setting? = settings.firstOrNull { it.path == path }
+    fun setting(path: String): Setting? =
+        settings.firstOrNull { it.path == path } ?: nowPlaying.firstOrNull { it.path == path }
 
     fun encodeValue(setting: Setting, raw: Any): GrpcValue = when (setting.kind) {
         Kind.TOGGLE -> GrpcValue.Bool(raw as? Boolean ?: raw.toString().toBoolean())

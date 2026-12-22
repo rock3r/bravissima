@@ -228,6 +228,8 @@ class DeviceRepository(
         if (snapshot.link == LinkPhase.DISCONNECTED) connectStored() else controller.refreshAll()
     }
 
+    suspend fun startBluetoothPairing(): Boolean = controller.startBluetoothPairing()
+
     suspend fun forgetDevice(turnOffExternalControl: Boolean = true) {
         manualDisconnect = true
         reconnectJob?.cancel()

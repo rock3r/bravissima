@@ -3,6 +3,9 @@ package dev.sebastiano.bravissima.ui.screens
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Speaker
@@ -43,6 +47,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +111,7 @@ private val destinations = listOf(
     SettingsDestination("bluetooth", "Bluetooth", Icons.Rounded.Bluetooth),
     SettingsDestination("power", "Power & standby", Icons.Rounded.PowerSettingsNew),
     SettingsDestination("account", "Sony account", Icons.Rounded.AutoAwesome),
+    SettingsDestination("spotify", "Spotify Connect", Icons.Rounded.MusicNote),
     SettingsDestination("app", "App colors & widgets", Icons.Rounded.Palette),
     SettingsDestination("diagnostics", "Connection & diagnostics", Icons.Rounded.Wifi),
     SettingsDestination("about", "About Bravissima", Icons.Rounded.Info),
@@ -148,6 +154,13 @@ fun SettingsScreen(
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onSetGrpcValue: (String, GrpcValue) -> Unit,
+    btPairingBusy: Boolean,
+    btPairingTcpActive: Boolean,
+    btPairingError: String?,
+    onStartBluetoothPairing: (() -> Unit) -> Unit,
+    onStopBluetoothPairing: () -> Unit,
+    onDismissBluetoothPairingError: () -> Unit,
+    onDismissBluetoothPairingTcpActive: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
@@ -234,7 +247,20 @@ fun SettingsScreen(
                 onForgetClick = { confirmForget = true },
             )
             "hdmi" -> FeatureSettings("TV & HDMI", hdmiFeatures, state, enabled, onSetToggle, onSetLevel, onSetChoice)
-            "bluetooth" -> BluetoothSettings(state, enabled, onSetToggle, onSetLevel, onSetChoice)
+            "bluetooth" -> BluetoothSettings(
+                deviceName = deviceName,
+                state = state,
+                enabled = enabled,
+                onSetChoice = onSetChoice,
+                grpcState = grpcState,
+                pairingBusy = btPairingBusy,
+                pairingTcpActive = btPairingTcpActive,
+                pairingError = btPairingError,
+                onStartPairing = onStartBluetoothPairing,
+                onStopPairing = onStopBluetoothPairing,
+                onDismissPairingError = onDismissBluetoothPairingError,
+                onDismissTcpActive = onDismissBluetoothPairingTcpActive,
+            )
             "power" -> FeatureSettings("Power & standby", powerFeatures, state, enabled, onSetToggle, onSetLevel, onSetChoice)
             "account" -> SonyAccountSection(
                 grpcState = grpcState,
@@ -243,6 +269,7 @@ fun SettingsScreen(
                 onImportGrpcKeys = onImportGrpcKeys,
                 onRemoveGrpcKeys = onRemoveGrpcKeys,
             )
+            "spotify" -> SpotifySettings(deviceName = deviceName, grpcState = grpcState)
             "app" -> AppearanceSettings(
                 dynamicColor = dynamicColor,
                 autoDiscovery = autoDiscovery,
@@ -384,6 +411,12 @@ private fun SettingsHome(
             icon = Icons.Rounded.AutoAwesome,
             subtitle = sonyAccountSummary(grpcState),
             onClick = { onOpen("account") },
+        )
+        SettingsRow(
+            title = "Spotify Connect",
+            icon = Icons.Rounded.MusicNote,
+            subtitle = spotifyStatusSummary(grpcState),
+            onClick = { onOpen("spotify") },
         )
         SettingsRow("App colors & widgets", Icons.Rounded.Palette, onClick = { onOpen("app") })
         SettingsRow("Connection & diagnostics", Icons.Rounded.Wifi, onClick = { onOpen("diagnostics") })
@@ -537,15 +570,59 @@ private fun FeatureSettings(
     }
 }
 
+private fun spotifyStatusSummary(grpcState: GrpcUiState): String {
+    if (!grpcState.connected) return "Setup guide"
+    val status = (grpcState.values[GrpcCatalog.SPOTIFY_STATUS_PATH] as? GrpcValue.Text)?.value ?: return "Setup guide"
+    return when (status) {
+        "available" -> "Available"
+        "disconnected" -> "Not connected"
+        "logout" -> "Reconnect in Spotify"
+        else -> "Setup guide"
+    }
+}
+
 @Composable
 private fun BluetoothSettings(
+    deviceName: String,
     state: SoundbarState,
     enabled: Boolean,
-    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
-    onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
+    grpcState: GrpcUiState,
+    pairingBusy: Boolean,
+    pairingTcpActive: Boolean,
+    pairingError: String?,
+    onStartPairing: (() -> Unit) -> Unit,
+    onStopPairing: () -> Unit,
+    onDismissPairingError: () -> Unit,
+    onDismissTcpActive: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var pairingTarget by rememberSaveable { mutableStateOf("other") }
+    fun openBluetoothSettings() {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+    val grpcMode = (grpcState.values[GrpcCatalog.BLUETOOTH_PAIRING_MODE_PATH] as? GrpcValue.Text)?.value
+    val grpcStatus = (grpcState.values[GrpcCatalog.BLUETOOTH_PAIRING_STATUS_PATH] as? GrpcValue.Text)?.value
+    val grpcResult = (grpcState.values[GrpcCatalog.BLUETOOTH_PAIRING_RESULT_PATH] as? GrpcValue.Text)?.value
+    val grpcPairingActive = grpcMode == "pairing"
+    val pairingActive = grpcPairingActive || pairingTcpActive
+    val statusLabel = when (grpcStatus) {
+        "connected" -> "Connected"
+        "connecting" -> "Connecting…"
+        "notconnected" -> "Not connected"
+        else -> null
+    }
+    val resultLabel = when (grpcResult) {
+        "success" -> "Pairing succeeded"
+        "failed" -> "Pairing failed"
+        else -> null
+    }
+    val errorText = pairingError ?: grpcState.error?.takeIf {
+        it.contains("pairing", ignoreCase = true) || it.contains("Bluetooth", ignoreCase = true)
+    }
     SettingsGroup("Bluetooth") {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             if (state.supports(SoundbarFeature.BT_CONNECTION_QUALITY)) {
@@ -559,12 +636,199 @@ private fun BluetoothSettings(
                     SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.BT_MODE, mode),
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            if (statusLabel != null) InfoRow("Bluetooth connection", statusLabel)
+            if (resultLabel != null) InfoRow("Last pairing", resultLabel)
+        }
+    }
+    SettingsGroup("Pair a device") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "To pair a device, use the Bluetooth / PAIRING button on your soundbar.",
+                "Put the soundbar in pairing mode, then pair from this phone or another device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            if (pairingActive) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = cs.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Pairing mode is on", style = MaterialTheme.typography.titleSmall, color = cs.onSecondaryContainer)
+                        Text(
+                            if (pairingTarget == "this") {
+                                "Open Bluetooth settings on this phone and choose $deviceName."
+                            } else {
+                                "On the other device, open Bluetooth settings and choose $deviceName."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSecondaryContainer,
+                        )
+                        if (statusLabel != null) {
+                            InfoRow("Connection", statusLabel)
+                        }
+                        if (resultLabel != null) {
+                            InfoRow("Last result", resultLabel)
+                        }
+                        if (grpcPairingActive) {
+                            OutlinedButton(
+                                onClick = onStopPairing,
+                                enabled = !pairingBusy,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Stop pairing") }
+                        } else {
+                            Text(
+                                "Pairing mode ends automatically after a few minutes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSecondaryContainer,
+                            )
+                            TextButton(onClick = onDismissTcpActive, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Done")
+                            }
+                        }
+                        if (pairingTarget == "this") {
+                            TextButton(onClick = { openBluetoothSettings() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Open Bluetooth settings")
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        pairingTarget = "this"
+                        onStartPairing { openBluetoothSettings() }
+                    },
+                    enabled = !pairingBusy,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    if (pairingBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (pairingBusy) "Starting pairing…" else "Pair this phone")
+                }
+                OutlinedButton(
+                    onClick = {
+                        pairingTarget = "other"
+                        onStartPairing {}
+                    },
+                    enabled = !pairingBusy,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Pair another device") }
+            }
+            errorText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                TextButton(onClick = onDismissPairingError, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Dismiss")
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "You can also press the Bluetooth / PAIRING button on the soundbar at any time.",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun SpotifySettings(deviceName: String, grpcState: GrpcUiState) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val launchIntent = remember {
+        context.packageManager.getLaunchIntentForPackage("com.spotify.music")
+    }
+    val spotifyStatus = if (grpcState.connected) {
+        (grpcState.values[GrpcCatalog.SPOTIFY_STATUS_PATH] as? GrpcValue.Text)?.value
+    } else {
+        null
+    }
+    val statusLabel = when (spotifyStatus) {
+        "available" -> "Available"
+        "disconnected" -> "Not connected"
+        "logout" -> "Reconnect in Spotify"
+        null -> null
+        else -> spotifyStatus.replaceFirstChar { it.uppercase() }
+    }
+    fun openStore() {
+        val uri = Uri.parse("market://details?id=com.spotify.music")
+        val fallback = Uri.parse("https://play.google.com/store/apps/details?id=com.spotify.music")
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+    }
+    SettingsGroup("Spotify Connect") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (statusLabel != null) {
+                InfoRow("Spotify", statusLabel)
+            }
+            if (spotifyStatus == "logout" || spotifyStatus == "disconnected") {
+                Text(
+                    "Spotify needs to reconnect. Open Spotify and choose $deviceName again.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.error,
+                )
+            } else if (spotifyStatus == "available") {
+                Text(
+                    "Spotify Connect is ready. Choose $deviceName from the device menu in Spotify.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    "Play music from your phone through the soundbar with Spotify Connect.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    SettingsGroup("Setup guide") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "Make sure your phone and soundbar are on the same Wi-Fi network.",
+                "Open Spotify and start playing something.",
+                "Tap the device / Connect button in Spotify and choose $deviceName.",
+                "Spotify plays through the soundbar; Bravissima's Input also switches to Spotify.",
+            ).forEachIndexed { index, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium, color = cs.primary)
+                    Text(step, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Sign in to Spotify inside the Spotify app. Bravissima never sees your Spotify account or password.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+            Button(
+                onClick = {
+                    if (launchIntent != null) {
+                        runCatching { context.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { openStore() }
+                    } else {
+                        openStore()
+                    }
+                },
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(if (launchIntent != null) "Open Spotify" else "Get Spotify") }
+            TextButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://spotify.com/connect"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Spotify Connect help") }
         }
     }
 }

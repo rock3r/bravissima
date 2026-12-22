@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class BravissimaViewModel(application: Application) : AndroidViewModel(application) {
@@ -50,6 +51,14 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     val scanError: StateFlow<String?> = _scanError.asStateFlow()
 
     val grpcState: StateFlow<GrpcUiState> = grpcRepository.state
+
+    private val _btPairingBusy = MutableStateFlow(false)
+    val btPairingBusy: StateFlow<Boolean> = _btPairingBusy.asStateFlow()
+    private val _btPairingTcpActive = MutableStateFlow(false)
+    val btPairingTcpActive: StateFlow<Boolean> = _btPairingTcpActive.asStateFlow()
+    private val _btPairingError = MutableStateFlow<String?>(null)
+    val btPairingError: StateFlow<String?> = _btPairingError.asStateFlow()
+    private var btPairingTimeoutJob: Job? = null
 
     private val _managementInfo = MutableStateFlow<Map<String, String>?>(null)
     val managementInfo: StateFlow<Map<String, String>?> = _managementInfo.asStateFlow()
@@ -183,6 +192,72 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     fun setGrpcValue(path: String, value: GrpcValue) = grpcRepository.setValue(path, value)
 
     fun sendGrpcTransport(command: String) = grpcRepository.sendTransport(command)
+
+    /**
+     * Starts soundbar Bluetooth pairing mode. Uses authenticated gRPC when connected
+     * (`bluetooth_setting.pairing_mode`) and falls back to the accountless TCP sequence.
+     * [onReady] runs on the main thread after the bar accepted the request.
+     */
+    fun startBluetoothPairing(onReady: () -> Unit = {}) {
+        viewModelScope.launch {
+            if (_btPairingBusy.value) return@launch
+            _btPairingBusy.value = true
+            _btPairingError.value = null
+            val grpcConnected = grpcRepository.state.value.connected
+            var ok = false
+            var viaGrpc = false
+            if (grpcConnected) {
+                ok = grpcRepository.setBluetoothPairing(true)
+                viaGrpc = ok
+            }
+            if (!ok) {
+                ok = runCatching { repository.startBluetoothPairing() }.getOrDefault(false)
+                viaGrpc = false
+                if (ok) grpcRepository.clearError()
+            }
+            _btPairingBusy.value = false
+            if (ok) {
+                btPairingTimeoutJob?.cancel()
+                _btPairingTcpActive.value = !viaGrpc
+                if (!viaGrpc) {
+                    btPairingTimeoutJob = viewModelScope.launch {
+                        delay(180_000)
+                        _btPairingTcpActive.value = false
+                    }
+                }
+                runCatching { onReady() }
+            } else {
+                _btPairingError.value =
+                    "Couldn't start pairing mode. Press Bluetooth / PAIRING on the soundbar and try again."
+            }
+        }
+    }
+
+    fun stopBluetoothPairing() {
+        viewModelScope.launch {
+            if (_btPairingBusy.value) return@launch
+            _btPairingBusy.value = true
+            _btPairingError.value = null
+            if (grpcRepository.state.value.connected) {
+                if (!grpcRepository.setBluetoothPairing(false)) {
+                    _btPairingError.value = "Couldn't turn off pairing mode."
+                }
+            }
+            btPairingTimeoutJob?.cancel()
+            _btPairingTcpActive.value = false
+            _btPairingBusy.value = false
+        }
+    }
+
+    fun dismissBluetoothPairingError() {
+        _btPairingError.value = null
+        grpcRepository.clearError()
+    }
+
+    fun dismissBluetoothPairingTcpActive() {
+        btPairingTimeoutJob?.cancel()
+        _btPairingTcpActive.value = false
+    }
 
     fun refreshManagement() {
         if (managementJob?.isActive == true) return

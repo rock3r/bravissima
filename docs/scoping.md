@@ -116,7 +116,7 @@ available accountless (gRPC/auth plane only); 🔬 = research/not clean-room in 
 | HDMI signal format | gRPC path not in local caps; TCP unsupported; app setting exists | ✗ | |
 | Dual-screen TV video output | gRPC/cloud only | ✗ | |
 | Bluetooth connection quality (RX codec) | TCP `bluetooth.connectionquality` | ✅ | |
-| Bluetooth pairing / input guide | TCP partial (`bluetooth.mode`); pairing sequence unverified | ◐ | |
+| Bluetooth pairing / input guide | TCP `main.input=bluetooth` + `bluetooth.mode` `Off` → 500 ms → `RX` (verified ACK + pairing light on Bar 9); signed-in gRPC `bluetooth_setting.pairing_mode` + pairing status/result; app offers Pair this phone (opens Bluetooth settings) / Pair another device | ✅ | |
 | Auto standby | TCP `system.autostandby` | ✅ | |
 | Network/Bluetooth standby | TCP `system.netbtstandby` | ✅ | |
 | Auto update | TCP `system.autoupdate` | ✅ | |
@@ -128,7 +128,7 @@ available accountless (gRPC/auth plane only); 🔬 = research/not clean-room in 
 | Account management (user list) | gRPC `account_info.*` / cloud; not applicable without account | n/a | |
 | External Control | TCP `system.externalcontrol` | ✅ | bootstrap only |
 | Device EULA / privacy | cloud/device text | n/a | omit |
-| Easy initial setup / tutorials / 360RA & Spotify guides | app static assets | ◐ | own onboarding/help copy only |
+| Easy initial setup / tutorials / 360RA & Spotify guides | app static assets | ◐ | own onboarding/help copy only; Spotify Connect setup guide + Open/Get Spotify + read-only `playback_control.spotify.status` |
 | Firmware update progress | gRPC `fw_update.*` / HTTP `fw.*` | ◐ | show current version; updating out of scope v1 |
 
 ### Other official app features

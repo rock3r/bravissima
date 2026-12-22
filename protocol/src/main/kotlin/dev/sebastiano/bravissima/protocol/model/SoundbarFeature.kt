@@ -99,7 +99,7 @@ enum class SoundbarFeature(
         FeatureGroup.BLUETOOTH,
         writable = true,
     ),
-    BT_MODE("bluetooth.mode", ValueSpec.Text, FeatureGroup.BLUETOOTH, writable = false),
+    BT_MODE("bluetooth.mode", ValueSpec.Text, FeatureGroup.BLUETOOTH, writable = true),
 
     // --- System -----------------------------------------------------------------------
     AUTO_STANDBY("system.autostandby", ValueSpec.Toggle(), FeatureGroup.SYSTEM, writable = true),

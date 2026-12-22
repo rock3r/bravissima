@@ -138,7 +138,7 @@ protocol docs verified on this family and device responses; treat anything marke
 | `hdmi.standbylink` | RW choice | `auto` / `on` / `off` | Standby through / link |
 | `hdmi.audioreturnchannel` | RW choice | `off`, `arc`, `earc` | negotiated with TV; read-only practically |
 | `bluetooth.connectionquality` | RW choice | `prioritysound` / `priorityconnection` | RX codec quality |
-| `bluetooth.mode` | R | `rx` observed | pairing sequence exists in community docs; unverified on Bar 9 |
+| `bluetooth.mode` | RW text | `rx` read; pairing sequence sets `Off`, waits 500 ms, then `RX` | Verified on Bar 9 001.441: all steps ACK and the pairing light turns on; switching input to `bluetooth` first. Restore previous input if refused. |
 | `system.autostandby` | RW toggle | `on` / `off` | |
 | `system.netbtstandby` | RW toggle | `on` / `off` | Network/Bluetooth standby |
 | `system.autoupdate` | RW toggle | `on` / `off` | |

@@ -1,10 +1,12 @@
 package dev.sebastiano.bravissima
 
+import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.data.GrpcUiState
 import dev.sebastiano.bravissima.ui.components.expirySummary
 import dev.sebastiano.bravissima.ui.components.sonyAccountSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountCopyTest {
@@ -21,6 +23,16 @@ class AccountCopyTest {
         assertEquals("Expired", expirySummary(state.copy(expiresAtMillis = now - 1), now))
         assertNull(expirySummary(state.copy(expiresAtMillis = null), now))
         assertEquals("Imported keys", sonyAccountSummary(state))
+    }
+
+    @Test
+    fun pairingAndSpotifyCapabilitiesAreInTheCuratedCatalog() {
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.BLUETOOTH_PAIRING_MODE_PATH))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.BLUETOOTH_PAIRING_STATUS_PATH))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.BLUETOOTH_PAIRING_RESULT_PATH))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.SPOTIFY_STATUS_PATH))
+        assertEquals(GrpcCatalog.Kind.CHOICE, GrpcCatalog.setting(GrpcCatalog.BLUETOOTH_PAIRING_MODE_PATH)?.kind)
+        assertEquals(GrpcCatalog.Kind.READONLY, GrpcCatalog.setting(GrpcCatalog.SPOTIFY_STATUS_PATH)?.kind)
     }
 
     @Test

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0 — 2026-12-20
+
+- **Bluetooth pairing system** in Settings → Bluetooth:
+  - **Pair this phone** enables soundbar pairing mode then opens Android Bluetooth settings;
+    **Pair another device** enables pairing mode and shows instructions; both show active
+    state, connection/result, and a Done/Stop action.
+  - Signed-in gRPC path uses `bluetooth_setting.pairing_mode` (`pairing`/`off`) and reads
+    `pairing_a2dp_0.status` / `.result`; accountless fallback uses the TCP sequence
+    `main.input=bluetooth` → `bluetooth.mode=Off` → 500 ms → `RX` (verified ACK and pairing
+    light on real Bar 9 001.441), restoring the previous input on refusal.
+  - If gRPC is connected but refuses the pairing setting, the app falls back to TCP.
+- **Spotify Connect setup guide** in Settings: read-only `playback_control.spotify.status`
+  / playlist status, same-Wi-Fi steps, Open/Get Spotify, Spotify Connect help link, and
+  explicit note that Spotify sign-in stays inside the Spotify app.
+- Catalog now polls Bluetooth pairing and Spotify status paths; tests for TCP pairing
+  sequence/restore and catalog coverage.
+- Remote now-playing card stays hidden for TV/Bluetooth inputs that report a playback
+  state but no track metadata (observed on real Bar 9).
+
 ## 1.3.2 — 2026-12-20
 
 - Retry the soundbar connection immediately when MainActivity resumes while disconnected,

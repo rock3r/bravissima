@@ -18,6 +18,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -387,6 +388,39 @@ class GrpcRepository(
                 .onSuccess { _state.update { it.copy(error = null) } }
                 .onFailure { e -> _state.update { it.copy(error = e.message ?: "gRPC refresh failed") } }
         }
+    }
+
+    /** Suspending command write with optimistic update/rollback, used by the pairing flow. */
+    suspend fun setValueAwait(path: String, value: GrpcValue): Boolean {
+        val setting = GrpcCatalog.setting(path) ?: return false
+        if (setting.kind == GrpcCatalog.Kind.READONLY) return false
+        val previous = _state.value.values[path]
+        val c = client
+        if (c == null) {
+            _state.update { it.copy(error = "Not connected") }
+            return false
+        }
+        _state.update { it.copy(values = it.values + (path to value), error = null) }
+        val ok = withContext(Dispatchers.IO) {
+            runCatching { c.execCommand(path, value) }.getOrDefault(false)
+        }
+        if (!ok) {
+            if (previous != null) _state.update { it.copy(values = it.values + (path to previous)) }
+            _state.update { it.copy(error = "Couldn't change ${setting.label}. The soundbar refused that setting.") }
+            return false
+        }
+        withContext(Dispatchers.IO) { runCatching { refreshInternal(c) } }
+        _state.update { it.copy(error = null) }
+        return true
+    }
+
+    suspend fun setBluetoothPairing(enabled: Boolean): Boolean = setValueAwait(
+        GrpcCatalog.BLUETOOTH_PAIRING_MODE_PATH,
+        GrpcValue.Text(if (enabled) "pairing" else "off"),
+    )
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
     }
 
     fun setValue(path: String, value: GrpcValue) {

@@ -243,6 +243,9 @@ private fun MainShell(vm: BravissimaViewModel) {
     val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
     val managementError by vm.managementError.collectAsStateWithLifecycle()
     val grpcState by vm.grpcState.collectAsStateWithLifecycle()
+    val btPairingBusy by vm.btPairingBusy.collectAsStateWithLifecycle()
+    val btPairingTcpActive by vm.btPairingTcpActive.collectAsStateWithLifecycle()
+    val btPairingError by vm.btPairingError.collectAsStateWithLifecycle()
     var delayedOfflineError by remember { mutableStateOf<String?>(null) }
     var offlineSinceElapsed by remember { mutableStateOf<Long?>(null) }
     val backStack = rememberNavBackStack(RemoteRoute)
@@ -373,6 +376,13 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
                                 onSetGrpcValue = vm::setGrpcValue,
+                                btPairingBusy = btPairingBusy,
+                                btPairingTcpActive = btPairingTcpActive,
+                                btPairingError = btPairingError,
+                                onStartBluetoothPairing = { onReady -> vm.startBluetoothPairing(onReady) },
+                                onStopBluetoothPairing = vm::stopBluetoothPairing,
+                                onDismissBluetoothPairingError = vm::dismissBluetoothPairingError,
+                                onDismissBluetoothPairingTcpActive = vm::dismissBluetoothPairingTcpActive,
                             )
                         }
                     },

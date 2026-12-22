@@ -102,7 +102,7 @@ firmware update triggers; EULA/account info.
 Some of those are also missing from the local capability list and require
 vendor-specific handling; full parity is a research track, not a v1 promise.
 
-## Optional authenticated mode (1.3.0)
+## Optional authenticated mode (1.4.0)
 
 Bravissima's default accountless mode still makes zero Sony cloud calls. The optional gRPC
 layer now also includes the same OAuth 2 + PKCE sign-in and automatic key refresh flow used

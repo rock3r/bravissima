@@ -220,6 +220,35 @@ class SoundbarController(
         }
     }
 
+    /**
+     * Accountless Bluetooth pairing sequence observed on BRAVIA Theatre models:
+     * switch input to Bluetooth, set `bluetooth.mode` to `Off`, pause 500 ms, then `RX`.
+     * Restores the previous input if the bar refuses the sequence. Returns true when the
+     * bar acknowledged the final step; the bar's pairing window then runs on its own.
+     */
+    suspend fun startBluetoothPairing(): Boolean {
+        val snapshot = _state.value
+        if (snapshot.link != LinkPhase.CONNECTED) return false
+        val previousInput = snapshot.choice(SoundbarFeature.INPUT)
+        val switchedInput = previousInput != "bluetooth"
+        if (switchedInput && !set(SoundbarFeature.INPUT, FeatureValue.Choice("bluetooth"))) {
+            return false
+        }
+        val offOk = set(SoundbarFeature.BT_MODE, FeatureValue.Text("Off"))
+        if (!offOk) {
+            if (switchedInput && previousInput != null) {
+                set(SoundbarFeature.INPUT, FeatureValue.Choice(previousInput))
+            }
+            return false
+        }
+        delay(500)
+        val rxOk = set(SoundbarFeature.BT_MODE, FeatureValue.Text("RX"))
+        if (!rxOk && switchedInput && previousInput != null) {
+            set(SoundbarFeature.INPUT, FeatureValue.Choice(previousInput))
+        }
+        return rxOk
+    }
+
     /** Refresh a single feature from the device. */
     suspend fun refresh(feature: SoundbarFeature): Boolean {
         val t = transport ?: return false
