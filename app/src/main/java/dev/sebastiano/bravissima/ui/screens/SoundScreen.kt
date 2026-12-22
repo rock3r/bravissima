@@ -34,6 +34,9 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
+import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
+import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
 import dev.sebastiano.bravissima.ui.components.ContextStrip
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
@@ -125,7 +128,21 @@ fun SoundScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
             BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
-                if (maxWidth >= 720.dp) {
+                val connectingEmpty = state.link != LinkPhase.CONNECTED && state.features.isEmpty()
+                if (connectingEmpty) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ConnectingHeroCard(
+                            title = if (state.link == LinkPhase.CONNECTING) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+                            subtitle = if (state.link == LinkPhase.CONNECTING) "Loading sound controls" else "Trying to reach your soundbar",
+                        )
+                        ConnectingSkeletonCard("Sound processing", rows = 3)
+                        ConnectingSkeletonCard("Levels", rows = 2)
+                    }
+                } else if (maxWidth >= 720.dp) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -135,6 +152,7 @@ fun SoundScreen(
                                 .padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
+                            if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
                             if (toggles.isNotEmpty()) {
                                 GroupCard("Sound processing") {
                                     toggles.forEach { feature ->
@@ -198,6 +216,7 @@ fun SoundScreen(
                             .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
                         if (toggles.isNotEmpty()) {
                             GroupCard("Sound processing") {
                                 toggles.forEach { feature ->

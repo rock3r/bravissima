@@ -54,6 +54,14 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 - **Binding** — `AppMotion.defaultEffects` + `AppMotion.defaultSpatial` in `OnboardingScreen`
 - **Tag** — `OBSERVED`
 
+### Connecting / reconnecting surfaces
+- **Intent** — Make waiting feel intentional: branded hero, wavy Material 3 progress and
+  static tonal skeleton rows keep layout stable; cached controls stay visible on warm
+  reconnect with a slim progress line.
+- **Binding** — Material `LinearWavyProgressIndicator` in `ConnectingHeroCard` /
+  `ConnectingProgressLine`; static `ConnectingSkeletonCard`; no decorative loops.
+- **Tag** — `OBSERVED`
+
 ### Switches and Material controls
 - **Intent** — Frequent controls use Material 3 expressive component defaults; optimistic writes confirm in place and roll back on refusal.
 - **Binding** — Material 3 component motion via `MotionScheme.expressive()`

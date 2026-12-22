@@ -9,6 +9,7 @@ import java.net.ServerSocket
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -78,6 +79,47 @@ class TcpSoundbarTransportTest {
                 serverJob.cancel()
             }
         }
+        }
+    }
+
+    @Test
+    fun pipelinesConcurrentRequestsAndMatchesOutOfOrderRepliesById() {
+        runBlocking {
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+                val transport = TcpSoundbarTransport(
+                    DeviceEndpoint("127.0.0.1", server.localPort),
+                    scope = this,
+                    requestTimeoutMs = 2_000,
+                    minRequestIntervalMs = 0,
+                )
+                val serverJob = launch(Dispatchers.IO) {
+                    server.accept().use { client ->
+                        val reader = client.getInputStream().bufferedReader()
+                        val out = client.getOutputStream()
+                        val requests = (1..3).map { reader.readLine() }
+                        // Reply in reverse order, each correlated by id.
+                        for (line in requests.reversed()) {
+                            val id = Regex("\"id\":(\\d+)").find(line)!!.groupValues[1].toInt()
+                            val feature = Regex("\"feature\":\"([^\"]+)\"").find(line)!!.groupValues[1]
+                            out.write("""{"feature":"$feature","id":$id,"type":"result","value":"ok-$feature"}""".toByteArray())
+                        }
+                        out.flush()
+                        while (true) {
+                            if (reader.read() == -1) break
+                        }
+                    }
+                }
+                try {
+                    transport.connect()
+                    val results = listOf("main.power", "main.volumestep", "main.mute").map { feature ->
+                        async { transport.get(feature) }
+                    }.awaitAll()
+                    assertEquals(listOf("ok-main.power", "ok-main.volumestep", "ok-main.mute"), results)
+                } finally {
+                    transport.close()
+                    serverJob.cancel()
+                }
+            }
         }
     }
 

@@ -107,6 +107,14 @@ roll back optimistic UI.
   accept quoted numbers too; serialise from the feature's `FeatureKind`, not by guessing.
 - Unknown / unsupported feature → `value: "ERR"` (occasionally no reply).
 
+## Transport pacing and pipelining
+
+Requests are written with a small minimum interval (15 ms in Bravissima) but replies are
+correlated by JSON `id`, so multiple reads can be in flight. The Bar 9 queues pipelined
+reads and answers them out of order; a full 30-feature probe completes in ~0.6 s instead of
+~0.3 s per serialized request. Writes remain serialized; notifications still arrive
+interleaved.
+
 ## Bar 9 feature catalog (verified `get`)
 
 Legend: **R/W** = read/write, **R** = read-only. Write vocabularies follow community

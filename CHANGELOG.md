@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.1 — 2026-12-20
+
+- **Faster reconnect without a foreground service:** TCP requests are now pipelined
+  (id-correlated, 15 ms write pacing instead of serializing each request behind the
+  previous reply) and the feature probe runs concurrently. On the real Bar 9, 30 feature
+  reads complete in ~0.6 s pipelined vs ~0.3 s per sequential request. Transport/bootstrap
+  timeouts now leave the link DISCONNECTED instead of falsely promoting an empty
+  Connected state, so reconnect/retry works.
+- **Connecting states:** branded connecting/reconnecting surfaces with the soundbar hero,
+  wavy Material 3 progress, and tonal skeleton cards for Input/Sound shortcuts/Sound/
+  Settings/Quick Controls; warm reconnects keep cached controls visible with a slim
+  progress line. Static skeletons; no decorative loops.
+
 ## 1.4.0 — 2026-12-20
 
 - **Bluetooth pairing system** in Settings → Bluetooth:

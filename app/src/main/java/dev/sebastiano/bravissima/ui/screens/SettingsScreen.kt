@@ -85,6 +85,9 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.ManagementFormatter
 import dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter
 import dev.sebastiano.bravissima.ui.components.BravissimaSwitch
+import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
+import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
@@ -334,7 +337,16 @@ fun SettingsScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            DestinationContent(selectedId ?: "soundbar")
+                            if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
+                            if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && selectedId != "account" && selectedId != "app" && selectedId != "about" && selectedId != "spotify") {
+                                ConnectingHeroCard(
+                                    title = if (state.link == LinkPhase.CONNECTING) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+                                    subtitle = if (state.link == LinkPhase.CONNECTING) "Loading soundbar details" else "Trying to reach your soundbar",
+                                )
+                                ConnectingSkeletonCard("Details", rows = 3)
+                            } else {
+                                DestinationContent(selectedId ?: "soundbar")
+                            }
                         }
                     } else if (selectedId == null) {
                         Column(
@@ -342,6 +354,13 @@ fun SettingsScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
+                            if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
+                            if (state.link != LinkPhase.CONNECTED && state.features.isEmpty()) {
+                                ConnectingHeroCard(
+                                    title = if (state.link == LinkPhase.CONNECTING) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+                                    subtitle = if (state.link == LinkPhase.CONNECTING) "Setting up your local connection" else "Trying to reach your soundbar",
+                                )
+                            }
                             SettingsHome(
                                 state = state,
                                 deviceName = deviceName,
@@ -356,7 +375,16 @@ fun SettingsScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            DestinationContent(selectedId!!)
+                            if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
+                            if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && selectedId !in setOf("account", "app", "about", "spotify")) {
+                                ConnectingHeroCard(
+                                    title = if (state.link == LinkPhase.CONNECTING) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+                                    subtitle = if (state.link == LinkPhase.CONNECTING) "Loading soundbar details" else "Trying to reach your soundbar",
+                                )
+                                ConnectingSkeletonCard("Details", rows = 3)
+                            } else {
+                                DestinationContent(selectedId!!)
+                            }
                         }
                     }
                 }

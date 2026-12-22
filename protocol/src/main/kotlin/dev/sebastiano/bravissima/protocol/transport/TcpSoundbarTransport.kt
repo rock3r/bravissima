@@ -45,7 +45,7 @@ class TcpSoundbarTransport(
     private val scope: CoroutineScope,
     private val connectTimeoutMs: Int = 3_000,
     private val requestTimeoutMs: Long = 2_500,
-    private val minRequestIntervalMs: Long = 60,
+    private val minRequestIntervalMs: Long = 15,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : SoundbarTransport {
 
@@ -53,7 +53,6 @@ class TcpSoundbarTransport(
     override val events: Flow<TransportEvent> = _events.asSharedFlow()
 
     private val connectMutex = Mutex()
-    private val requestMutex = Mutex()
     private val writeMutex = Mutex()
     private val nextId = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<String>>()
@@ -96,12 +95,6 @@ class TcpSoundbarTransport(
 
     private suspend fun exchange(featureForError: String, buildLine: (Int) -> String): String =
         withContext(Dispatchers.IO) {
-        requestMutex.withLock {
-            if (socket == null || closing.get()) {
-                throw SoundbarConnectionException("Not connected to the soundbar")
-            }
-            val wait = minRequestIntervalMs - (clock() - lastRequestAtMillis)
-            if (wait > 0) delay(wait)
             if (socket == null || closing.get()) {
                 throw SoundbarConnectionException("Not connected to the soundbar")
             }
@@ -109,7 +102,19 @@ class TcpSoundbarTransport(
             val deferred = CompletableDeferred<String>()
             pending[id] = deferred
             try {
+                // Pipelined requests are allowed: writes are paced and serialized, while each
+                // caller awaits its own id-correlated reply outside the lock. The Bar 9
+                // queues pipelined reads and answers them much faster than one round trip per
+                // feature (full probe ~0.6s instead of 2-4s).
                 writeMutex.withLock {
+                    if (socket == null || closing.get()) {
+                        throw SoundbarConnectionException("Not connected to the soundbar")
+                    }
+                    val wait = minRequestIntervalMs - (clock() - lastRequestAtMillis)
+                    if (wait > 0) delay(wait)
+                    if (socket == null || closing.get()) {
+                        throw SoundbarConnectionException("Not connected to the soundbar")
+                    }
                     val out = output ?: throw SoundbarConnectionException("Not connected to the soundbar")
                     val line = buildLine(id)
                     try {
@@ -118,15 +123,14 @@ class TcpSoundbarTransport(
                     } catch (e: IOException) {
                         throw SoundbarConnectionException("Could not write to the soundbar", e)
                     }
+                    lastRequestAtMillis = clock()
                 }
-                lastRequestAtMillis = clock()
                 val result = withTimeoutOrNull(requestTimeoutMs) { deferred.await() }
                     ?: throw SoundbarTimeoutException("The soundbar did not answer $featureForError in time")
                 result
             } finally {
                 pending.remove(id)
             }
-        }
         }
 
     private suspend fun readLoop(s: Socket, input: BufferedInputStream) {

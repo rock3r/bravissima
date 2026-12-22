@@ -41,6 +41,9 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
+import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
+import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
@@ -105,7 +108,21 @@ fun RemoteScreen(
             BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
                 val wide = maxWidth >= 720.dp
                 val shortWide = wide && maxHeight < 520.dp
-                if (shortWide) {
+                val connectingEmpty = !connected && state.features.isEmpty()
+                if (connectingEmpty) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ConnectingHeroCard(
+                            title = if (connecting) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+                            subtitle = if (connecting) "Setting up your local connection" else "Trying to reach your soundbar",
+                        )
+                        ConnectingSkeletonCard("Input", rows = 2)
+                        ConnectingSkeletonCard("Sound shortcuts", rows = 2)
+                    }
+                } else if (shortWide) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -142,6 +159,7 @@ fun RemoteScreen(
                                 .padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            if (!connected) ConnectingProgressLine()
                             AcousticStageCard(
                                 state = state,
                                 powerOn = powerOn,
@@ -171,6 +189,7 @@ fun RemoteScreen(
                             .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        if (!connected) ConnectingProgressLine()
                         AcousticStageCard(
                             state = state,
                             powerOn = powerOn,

@@ -275,6 +275,18 @@ class SoundbarControllerTest {
     }
 
     @Test
+    fun bootstrapTimeoutLeavesLinkDisconnectedForRetry() = runTest {
+        val fake = fakeWith()
+        fake.getFailure = { feature ->
+            if (feature == "system.externalcontrol") SoundbarTimeoutException("slow") else null
+        }
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        assertFalse(controller.connect(endpoint))
+        assertEquals(LinkPhase.DISCONNECTED, controller.state.value.link)
+        assertTrue(controller.state.value.lastError!!.contains("did not respond"))
+    }
+
+    @Test
     fun probeToleratesSingleFeatureTimeout() = runTest {
         val fake = fakeWith()
         fake.getFailure = { feature -> if (feature == "main.power") SoundbarTimeoutException("slow") else null }

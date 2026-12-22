@@ -41,7 +41,8 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -167,6 +168,7 @@ private fun hasLocalNetworkPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
         PackageManager.PERMISSION_GRANTED
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoadingScreen() {
     Column(
@@ -182,7 +184,7 @@ private fun LoadingScreen() {
             modifier = Modifier.fillMaxWidth(0.7f),
         )
         Spacer(Modifier.height(12.dp))
-        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+        LinearWavyProgressIndicator(modifier = Modifier.width(180.dp))
     }
 }
 
