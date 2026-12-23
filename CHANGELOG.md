@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4 — 2026-12-20
+
+- Redesign the 4×3 lockscreen widget so the card is no longer mostly empty: header row,
+  large centred volume readout with ±5 controls, and a bottom row of labelled Sound field /
+  Night mode (or Voice) toggle chips; rows distribute across the full lockscreen height.
+
 ## 1.4.3 — 2026-12-20
 
 - Fix the 4×3 lockscreen widget layout: the volume label box no longer requests full size

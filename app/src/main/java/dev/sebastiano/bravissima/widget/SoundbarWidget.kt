@@ -269,12 +269,22 @@ private fun WideWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
 @Composable
 private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
     val canControl = snapshot.available && snapshot.powerOn != false
+    val quickToggles = buildList {
+        if (snapshot.supportsSoundField) {
+            add(Triple(SoundbarFeature.SOUND_FIELD, "Sound field", R.drawable.ic_tile_soundfield))
+        }
+        if (snapshot.supportsNightMode) {
+            add(Triple(SoundbarFeature.NIGHT_MODE, "Night mode", R.drawable.ic_tile_night))
+        }
+        if (snapshot.supportsVoiceEnhancer && size < 2) {
+            add(Triple(SoundbarFeature.VOICE_ENHANCER, "Voice", R.drawable.ic_tile_voice))
+        }
+    }.take(2)
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(GlanceTheme.colors.surface)
             .cornerRadius(28.dp)
             .padding(12.dp),
-        verticalAlignment = Alignment.Top,
     ) {
         Row(
             modifier = GlanceModifier.fillMaxWidth().height(48.dp),
@@ -326,9 +336,9 @@ private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
                 ),
             )
         }
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.defaultWeight())
         Row(
-            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            modifier = GlanceModifier.fillMaxWidth().height(64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -350,22 +360,87 @@ private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
                         maxLines = 1,
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
-                            fontSize = 38.sp,
+                            fontSize = 44.sp,
                             fontWeight = FontWeight.Bold,
                         ),
                     )
                 }
             }
             VolumeStepChip(
-                modifier = GlanceModifier.width(56.dp),
+                modifier = GlanceModifier.width(64.dp),
                 enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
                 delta = -5,
             )
             Spacer(GlanceModifier.width(6.dp))
             VolumeStepChip(
-                modifier = GlanceModifier.width(56.dp),
+                modifier = GlanceModifier.width(64.dp),
                 enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
                 delta = 5,
+            )
+        }
+        if (quickToggles.isNotEmpty()) {
+            Spacer(GlanceModifier.defaultWeight())
+            Row(modifier = GlanceModifier.fillMaxWidth().height(56.dp)) {
+                quickToggles.forEachIndexed { index, (feature, label, iconRes) ->
+                    if (index > 0) Spacer(GlanceModifier.width(6.dp))
+                    val value = snapshot.toggleOf(feature)
+                    LabelledToggleChip(
+                        modifier = GlanceModifier.defaultWeight(),
+                        label = label,
+                        iconRes = iconRes,
+                        active = value == true,
+                        enabled = canControl && value != null,
+                        action = actionRunCallback<ToggleFeatureAction>(
+                            actionParametersOf(FeatureKey to feature.wireKey),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabelledToggleChip(
+    modifier: GlanceModifier,
+    label: String,
+    iconRes: Int,
+    active: Boolean,
+    enabled: Boolean,
+    action: androidx.glance.action.Action,
+) {
+    val bg = when {
+        !enabled -> GlanceTheme.colors.surfaceVariant
+        active -> GlanceTheme.colors.primaryContainer
+        else -> GlanceTheme.colors.secondaryContainer
+    }
+    val fg = when {
+        !enabled -> GlanceTheme.colors.onSurfaceVariant
+        active -> GlanceTheme.colors.onPrimaryContainer
+        else -> GlanceTheme.colors.onSecondaryContainer
+    }
+    var chipModifier = modifier.height(56.dp).background(bg).cornerRadius(18.dp)
+    if (enabled) chipModifier = chipModifier.clickable(action)
+    Box(modifier = chipModifier, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = GlanceModifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(fg),
+                modifier = GlanceModifier.size(20.dp),
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            Text(
+                text = label,
+                maxLines = 1,
+                style = TextStyle(
+                    color = fg,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
             )
         }
     }
