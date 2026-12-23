@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="64dp"
+    android:viewportWidth="96"
+    android:viewportHeight="64">
+    <!-- Original abstract soundbar with sound-field waves -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,41h52a6,6 0,0 1,6 6a6,6 0,0 1,-6 6h-52a6,6 0,0 1,-6 -6a6,6 0,0 1,6 -6z" />
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M27,47a1.6,1.6 0,1 0,0.01 0zM33,47a1.6,1.6 0,1 0,0.01 0zM39,47a1.6,1.6 0,1 0,0.01 0zM57,47a1.6,1.6 0,1 0,0.01 0zM63,47a1.6,1.6 0,1 0,0.01 0zM69,47a1.6,1.6 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M33,36a16,16 0,0 1,30 0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.72"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M25,34a25,25 0,0 1,46 0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.46"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M17,32a34,34 0,0 1,62 0" />
+</vector>

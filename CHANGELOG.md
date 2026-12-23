@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.6 — 2026-12-20
+
+- Lockscreen widget visual redesign focused on basics: header (name/status, power, mute),
+  a tonal volume instrument panel with large readout + original abstract soundbar/wave
+  artwork, a 10-segment volume meter, and full-width −5/+5 controls. Removed the extra
+  Sound field/Voice feature chips.
+
+## 1.4.5 — 2026-12-20
+
+- Lockscreen widget: give the volume row 84dp height (readout box 80dp, 40sp digit) so the
+  large volume number is not clipped at its baseline.
+
 ## 1.4.4 — 2026-12-20
 
 - Redesign the 4×3 lockscreen widget so the card is no longer mostly empty: header row,

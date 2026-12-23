@@ -16,8 +16,8 @@ android {
         applicationId = "dev.sebastiano.bravissima"
         minSdk = 36
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.4.4"
+        versionCode = 16
+        versionName = "1.4.6"
     }
 
     val releaseProps = Properties().apply {
