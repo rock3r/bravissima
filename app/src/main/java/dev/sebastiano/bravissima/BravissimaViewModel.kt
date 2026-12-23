@@ -36,7 +36,6 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     val discovered: StateFlow<List<DiscoveredSoundbar>> = container.discovery.found
     val discoveryActive: StateFlow<Boolean> = container.discovery.active
     val dynamicColor = container.deviceStore.dynamicColor
-    val autoDiscovery = container.deviceStore.autoDiscovery
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -69,6 +68,9 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     private val _routeRequest = MutableStateFlow<String?>(null)
     val routeRequest: StateFlow<String?> = _routeRequest.asStateFlow()
 
+    private val _managementLoading = MutableStateFlow(false)
+    val managementLoading: StateFlow<Boolean> = _managementLoading.asStateFlow()
+
     init {
         viewModelScope.launch {
             val stored = repository.stored.filterNotNull().firstOrNull()
@@ -94,10 +96,6 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { container.deviceStore.setDynamicColor(enabled) }
-    }
-
-    fun setAutoDiscovery(enabled: Boolean) {
-        viewModelScope.launch { container.deviceStore.setAutoDiscovery(enabled) }
     }
 
     fun dismissAddressNotice() = repository.dismissAddressNotice()
@@ -154,6 +152,18 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
                 }
             } finally {
                 _busy.value = false
+            }
+        }
+    }
+
+    /** Foreground and page-open refresh: reconnect when cold, otherwise reload device state. */
+    fun refreshSilently() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            when (repository.state.value.link) {
+                LinkPhase.CONNECTED -> repository.refreshAll()
+                LinkPhase.DISCONNECTED -> repository.connectStored()
+                LinkPhase.CONNECTING -> Unit
             }
         }
     }
@@ -262,10 +272,15 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     fun refreshManagement() {
         if (managementJob?.isActive == true) return
         managementJob = viewModelScope.launch {
+            _managementLoading.value = true
             _managementError.value = null
-            repository.fetchManagementDetails()
-                .onSuccess { _managementInfo.value = it }
-                .onFailure { _managementError.value = it.message ?: "Network details unavailable" }
+            try {
+                repository.fetchManagementDetails()
+                    .onSuccess { _managementInfo.value = it }
+                    .onFailure { _managementError.value = it.message ?: "Network details unavailable" }
+            } finally {
+                _managementLoading.value = false
+            }
         }
     }
 

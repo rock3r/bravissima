@@ -27,7 +27,6 @@ class DeviceStore(private val context: Context) {
         val displayName = stringPreferencesKey("device_display_name")
         val noticeAccepted = booleanPreferencesKey("external_control_notice_accepted")
         val dynamicColor = booleanPreferencesKey("pref_dynamic_color")
-        val autoDiscovery = booleanPreferencesKey("pref_auto_discovery")
     }
 
     val device: Flow<StoredDevice?> = context.bravissimaDataStore.data.map { prefs ->
@@ -46,10 +45,6 @@ class DeviceStore(private val context: Context) {
 
     val dynamicColor: Flow<Boolean> = context.bravissimaDataStore.data.map { prefs ->
         prefs[Keys.dynamicColor] ?: true
-    }
-
-    val autoDiscovery: Flow<Boolean> = context.bravissimaDataStore.data.map { prefs ->
-        prefs[Keys.autoDiscovery] ?: true
     }
 
     suspend fun saveDevice(device: StoredDevice) {
@@ -82,9 +77,5 @@ class DeviceStore(private val context: Context) {
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.bravissimaDataStore.edit { prefs -> prefs[Keys.dynamicColor] = enabled }
-    }
-
-    suspend fun setAutoDiscovery(enabled: Boolean) {
-        context.bravissimaDataStore.edit { prefs -> prefs[Keys.autoDiscovery] = enabled }
     }
 }

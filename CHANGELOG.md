@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.5.0 — 2026-12-24
+
+Critique pass fixes from the six-seat Pioneer UI panel and the widget/tiles/popup review.
+
+- **Level control:** rebuilt shared slider for volume, bass, rear and A/V sync — relative
+  drags, track tap steps by one, hold-to-repeat (400 ms then ~8 steps/s), 10 ms A/V sync
+  steps with intermediate device values, 48 dp touch target with 8 dp gaps, expressive
+  vertical handle and gap, focus ring around the handle, digit roll only for single steps.
+- **Mute as a state:** constant Mute toggle and position, filled when muted, subdued number
+  and neutral track, Muted status on Remote/Sound/popup, raising volume unmutes, lowering
+  stays muted, reserved three-digit width.
+- **Choice groups:** measured Material 3 Expressive connected button groups — separate
+  centred buttons, no outline/dividers/check slot, selected pill, primary for Input and
+  secondary for other settings, automatic 1-row / 2-column / single-column fit.
+- **Focus, navigation and accessibility:** shared 3 dp ring 2 dp outside every focusable
+  control (keyboard/D-pad only), Remote at the bottom of the back stack, compact Settings
+  details as real Navigation 3 entries with predictive back slide/fade, saved rename
+  dialog/draft/cursor, Technical details and per-detail scroll state across resizes,
+  adjustable/selected/toggle/heading semantics, 200% text rail and header fixes.
+- **Truthful power and chrome:** one stable top-bar power action on Remote and Sound;
+  removed every top-bar Refresh and reload on foreground/page open; Retry after read
+  failure; single loading Refresh on Connection & diagnostics; Voice zoom grouped below
+  Voice enhancer; full-width shortcut switch rows; outlined Settings icons, shared card
+  title pattern, capped wide Settings detail (640 dp) and 320 dp list, aligned Sound
+  columns, moved Automatic firmware updates, direct Add Quick Settings tile prompt,
+  removed setup auto-search switch, Spotify polish.
+- **Widgets:** responsive layouts by available space/text size; tall widget shows only a
+  large volume number (meter/artwork removed, Glance 10-child Row bug gone); launcher 2×2
+  uses status/power/volume/mute/steps; 150×150 and 4×1 layouts fit 48 dp targets; 110×110
+  and 56 dp tall are unsupported; setup-only state; last confirmed state never disables by
+  age; optimistic taps coalesce to one final write; Reconnecting… then Unreachable + Retry;
+  Glance state revision recomposes open sessions immediately; static 2×2 add-widget preview.
+- **Tiles:** shared snapshot; Soundbar tile is a plain launcher (never lit, always tappable);
+  toggles keep last confirmed state while checking, become unavailable on failure/after
+  3 s, before setup and (sound toggles) in standby; soundbar-anchored icon family.
+- **Popup:** no Close target beside Power; power/Retry at row end; reserved status line with
+  Muted/Standby/Reconnecting…/Unreachable; full-width switch rows; shared disabled and mute
+  treatments; TalkBack dismiss action; fits on one screen at 100% text.
+
 ## 1.4.6 — 2026-12-20
 
 - Lockscreen widget visual redesign focused on basics: header (name/status, power, mute),

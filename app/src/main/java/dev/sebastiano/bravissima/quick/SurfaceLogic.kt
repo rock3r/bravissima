@@ -7,7 +7,9 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarState
 
 /**
  * Pure state projection and action policy shared by Glance widgets, Quick Settings tiles and
- * their unit tests. Keeps last-known values warm across reconnects and a cold app process.
+ * their unit tests. The cached values are the last confirmed state; age alone never changes
+ * [SurfaceSnapshot.reconnecting] or [SurfaceSnapshot.unreachable] — only an explicit attempt
+ * and its failure do.
  */
 data class SurfaceSnapshot(
     val available: Boolean = false,
@@ -25,6 +27,10 @@ data class SurfaceSnapshot(
     val supportsSoundField: Boolean = false,
     val supportsVoiceEnhancer: Boolean = false,
     val updatedAtMillis: Long = 0,
+    /** True only while a user-initiated widget/popup action is waiting for the soundbar. */
+    val reconnecting: Boolean = false,
+    /** True only after a user-initiated attempt actually failed. */
+    val unreachable: Boolean = false,
 ) {
     fun toggleOf(feature: SoundbarFeature): Boolean? = when (feature) {
         SoundbarFeature.POWER -> powerOn
@@ -67,6 +73,8 @@ object QuickSurfaceProjector {
             supportsSoundField = if (hasFeatures) state.supports(SoundbarFeature.SOUND_FIELD) else previous?.supportsSoundField == true,
             supportsVoiceEnhancer = if (hasFeatures) state.supports(SoundbarFeature.VOICE_ENHANCER) else previous?.supportsVoiceEnhancer == true,
             updatedAtMillis = if (live) now else previous?.updatedAtMillis ?: now,
+            reconnecting = if (live) false else previous?.reconnecting == true,
+            unreachable = if (live) false else previous?.unreachable == true,
         )
     }
 
@@ -78,43 +86,66 @@ object QuickSurfaceProjector {
                 live = false,
                 link = state.link,
                 name = if (state.link == LinkPhase.CONNECTING) cached.name else projected.name,
+                reconnecting = cached.reconnecting && !projected.live,
+                unreachable = cached.unreachable,
             ) ?: projected
         }
     }
 
+    /** Compact state name for the widget: On, Muted, Standby, Reconnecting…, Unreachable. */
+    fun widgetStatus(snapshot: SurfaceSnapshot): String = when {
+        snapshot.unreachable -> "Unreachable"
+        snapshot.reconnecting -> "Reconnecting…"
+        snapshot.muted == true && snapshot.powerOn == true -> "Muted"
+        snapshot.powerOn == false -> "Standby"
+        snapshot.powerOn == true -> "On"
+        else -> "On"
+    }
+
+    /** Shared status line for the Soundbar launcher tile; no "Last seen" and no "Connected". */
     fun statusLine(snapshot: SurfaceSnapshot): String = when {
-        !snapshot.live -> if (snapshot.available) "Last seen" else "Offline"
-        snapshot.link == LinkPhase.CONNECTED -> when {
-            snapshot.powerOn == true -> buildString {
-                append("On")
-                snapshot.volume?.let { append(" · Volume $it") }
-                if (snapshot.muted == true) append(" · Muted")
-            }
-            snapshot.powerOn == false -> "Standby"
-            else -> "Connected"
+        !snapshot.available -> ""
+        snapshot.unreachable -> "Unreachable"
+        snapshot.reconnecting -> "Reconnecting…"
+        snapshot.muted == true && snapshot.powerOn == true -> "Muted"
+        snapshot.powerOn == true -> buildString {
+            append("On")
+            snapshot.volume?.let { append(" · Volume $it") }
         }
-        snapshot.link == LinkPhase.CONNECTING -> "Connecting…"
-        else -> "Offline"
+        snapshot.powerOn == false -> "Standby"
+        else -> "On"
     }
 
-    fun tileState(feature: SoundbarFeature, snapshot: SurfaceSnapshot): Int {
-        val on = snapshot.toggleOf(feature) ?: return android.service.quicksettings.Tile.STATE_INACTIVE
-        return when {
-            !snapshot.available -> android.service.quicksettings.Tile.STATE_UNAVAILABLE
-            !snapshot.supports(feature) -> android.service.quicksettings.Tile.STATE_UNAVAILABLE
-            on -> android.service.quicksettings.Tile.STATE_ACTIVE
-            else -> android.service.quicksettings.Tile.STATE_INACTIVE
+    /**
+     * Toggle-tile projection. While a check is in flight [failed] stays false so tiles keep
+     * the last confirmed state; once it fails or the 3-second deadline passes they become
+     * unavailable. Before setup every toggle is unavailable; sound toggles are unavailable
+     * in standby.
+     */
+    fun tileState(feature: SoundbarFeature, snapshot: SurfaceSnapshot, failed: Boolean = false): Int {
+        if (!snapshot.available) return android.service.quicksettings.Tile.STATE_UNAVAILABLE
+        if (snapshot.unreachable || failed) return android.service.quicksettings.Tile.STATE_UNAVAILABLE
+        if (!snapshot.supports(feature)) return android.service.quicksettings.Tile.STATE_UNAVAILABLE
+        if (feature != SoundbarFeature.POWER && snapshot.powerOn == false) {
+            return android.service.quicksettings.Tile.STATE_UNAVAILABLE
         }
+        if (feature == SoundbarFeature.POWER) {
+            return if (snapshot.powerOn == true) android.service.quicksettings.Tile.STATE_ACTIVE
+            else android.service.quicksettings.Tile.STATE_INACTIVE
+        }
+        val on = snapshot.toggleOf(feature) ?: return android.service.quicksettings.Tile.STATE_UNAVAILABLE
+        return if (on) android.service.quicksettings.Tile.STATE_ACTIVE else android.service.quicksettings.Tile.STATE_INACTIVE
     }
 
-    fun tileSubtitle(feature: SoundbarFeature, snapshot: SurfaceSnapshot): String {
-        val on = snapshot.toggleOf(feature) ?: return if (snapshot.available) "Unknown" else "Offline"
-        val state = when {
-            !snapshot.available -> "Offline"
-            on -> "On"
-            else -> "Off"
+    fun tileSubtitle(feature: SoundbarFeature, snapshot: SurfaceSnapshot, failed: Boolean = false): String {
+        if (!snapshot.available) return "Not set up"
+        if (snapshot.unreachable || failed) return "Unreachable"
+        if (!snapshot.supports(feature)) return "Unavailable"
+        if (feature == SoundbarFeature.POWER) {
+            return if (snapshot.powerOn == true) "On" else "Standby"
         }
-        return if (!snapshot.live && snapshot.available) "$state · Last seen" else state
+        if (snapshot.powerOn == false) return "Standby"
+        return if (snapshot.toggleOf(feature) == true) "On" else "Off"
     }
 
     fun adjustVolume(volume: Int?, delta: Int, powerOn: Boolean?): Int? {

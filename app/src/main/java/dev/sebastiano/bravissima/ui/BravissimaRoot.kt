@@ -8,33 +8,40 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -42,44 +49,55 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.delay
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -87,12 +105,19 @@ import dev.sebastiano.bravissima.ui.components.OrbStyle
 import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
+import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
+import dev.sebastiano.bravissima.ui.components.rememberReducedMotion
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.screens.OnboardingScreen
 import dev.sebastiano.bravissima.ui.screens.RemoteScreen
-import dev.sebastiano.bravissima.ui.screens.SoundScreen
 import dev.sebastiano.bravissima.ui.screens.SettingsScreen
+import dev.sebastiano.bravissima.ui.screens.SettingsState
+import dev.sebastiano.bravissima.ui.screens.SoundScreen
+import dev.sebastiano.bravissima.ui.screens.rememberSettingsState
+import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
+import android.os.SystemClock
+import kotlin.math.max
 
 @Serializable
 sealed interface AppRoute : NavKey
@@ -105,6 +130,9 @@ data object SoundRoute : AppRoute
 
 @Serializable
 data object SystemRoute : AppRoute
+
+@Serializable
+data class SettingsDetailRoute(val id: String) : AppRoute
 
 private enum class TopLevelDestination(
     val label: String,
@@ -233,17 +261,16 @@ private fun LocalNetworkPermissionScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun MainShell(vm: BravissimaViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
     val dynamicColor by vm.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
-    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = true)
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
     val routeRequest by vm.routeRequest.collectAsStateWithLifecycle()
     val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
     val managementError by vm.managementError.collectAsStateWithLifecycle()
+    val managementLoading by vm.managementLoading.collectAsStateWithLifecycle()
     val grpcState by vm.grpcState.collectAsStateWithLifecycle()
     val btPairingBusy by vm.btPairingBusy.collectAsStateWithLifecycle()
     val btPairingTcpActive by vm.btPairingTcpActive.collectAsStateWithLifecycle()
@@ -251,16 +278,17 @@ private fun MainShell(vm: BravissimaViewModel) {
     var delayedOfflineError by remember { mutableStateOf<String?>(null) }
     var offlineSinceElapsed by remember { mutableStateOf<Long?>(null) }
     val backStack = rememberNavBackStack(RemoteRoute)
-    val adaptiveInfo = currentWindowAdaptiveInfoV2()
-    val suiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
-    val bottomBarInset = if (suiteType == NavigationSuiteType.NavigationBar) 80.dp else 0.dp
+    val tabSaveableState = rememberSaveableStateHolder()
+    val settingsState = rememberSettingsState()
+    val inputMode = LocalInputModeManager.current
+    val reducedMotion = rememberReducedMotion()
+    val navFastFloat = AppMotion.fastEffects<Float>()
+    val navDefaultFloat = AppMotion.defaultEffects<Float>()
+    val navDefaultOffset = AppMotion.defaultSpatial<IntOffset>()
+    var wasWide by rememberSaveable { mutableStateOf(false) }
     val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
         ?: stored?.displayName
         ?: "Soundbar"
-    val navEnterSpec = AppMotion.defaultEffects<Float>()
-    val navExitSpec = AppMotion.fastEffects<Float>()
-    val navPopEnterSpec = AppMotion.fastEffects<Float>()
-    val navPopExitSpec = AppMotion.defaultEffects<Float>()
 
     StateChangeAnnouncer(state)
 
@@ -268,11 +296,13 @@ private fun MainShell(vm: BravissimaViewModel) {
         when (routeRequest) {
             "sound" -> {
                 backStack.clear()
+                backStack.add(RemoteRoute)
                 backStack.add(SoundRoute)
                 vm.consumeRoute()
             }
             "system" -> {
                 backStack.clear()
+                backStack.add(RemoteRoute)
                 backStack.add(SystemRoute)
                 vm.consumeRoute()
             }
@@ -281,48 +311,102 @@ private fun MainShell(vm: BravissimaViewModel) {
         }
     }
 
-    NavigationSuiteScaffold(
-        navigationSuiteType = suiteType,
-        navigationItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                val selected = backStack.lastOrNull() == destination.route
-                NavigationSuiteItem(
-                    selected = selected,
-                    onClick = {
-                        if (!selected) {
-                            backStack.clear()
-                            backStack.add(destination.route)
-                        }
-                    },
-                    icon = { Icon(destination.icon, contentDescription = null) },
-                    label = { Text(destination.label, maxLines = 1) },
-                    navigationSuiteType = suiteType,
-                )
-            }
-        },
+    val currentRoute = backStack.lastOrNull()
+    // Opening a device-reading page reloads state; failed reads surface the shared Retry notice.
+    LaunchedEffect(currentRoute) {
+        vm.refreshSilently()
+    }
+
+    fun navigateTo(destination: TopLevelDestination) {
+        val last = backStack.lastOrNull()
+        if (destination.route == RemoteRoute) {
+            backStack.clear()
+            backStack.add(RemoteRoute)
+            return
+        }
+        if (last == destination.route) return
+        if (destination.route == SystemRoute && last is SettingsDetailRoute) {
+            backStack.removeAt(backStack.lastIndex)
+            return
+        }
+        backStack.clear()
+        backStack.add(RemoteRoute)
+        backStack.add(destination.route)
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
     ) {
-        Column(
-            Modifier.fillMaxSize()
-                .statusBarsPadding()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && backStack.size > 1) {
-                        backStack.removeAt(backStack.lastIndex)
-                        true
-                    } else {
-                        false
+        val wide = maxWidth >= 600.dp
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            LaunchedEffect(wide) {
+                if (wide && backStack.lastOrNull() is SettingsDetailRoute) {
+                    val id = (backStack.last() as SettingsDetailRoute).id
+                    settingsState.selectedId = id
+                    backStack.removeAt(backStack.lastIndex)
+                    if (backStack.lastOrNull() != SystemRoute) {
+                        if (backStack.isEmpty()) backStack.add(RemoteRoute)
+                        backStack.add(SystemRoute)
                     }
-                },
-        ) {
-            Box(Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                } else if (!wide && wasWide && backStack.lastOrNull() == SystemRoute && settingsState.selectedId != null) {
+                    // Preserve the open Settings category when shrinking from a two-pane window.
+                    backStack.add(SettingsDetailRoute(settingsState.selectedId ?: "soundbar"))
+                }
+                wasWide = wide
+            }
+
+            val navDisplay: @Composable () -> Unit = {
                 NavDisplay(
                     backStack = backStack,
-                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onBack = {
+                        if (backStack.size > 1) {
+                            backStack.removeAt(backStack.lastIndex)
+                        }
+                    },
                     transitionSpec = {
-                        fadeIn(animationSpec = navEnterSpec) togetherWith fadeOut(animationSpec = navExitSpec)
+                        val instant = inputMode.inputMode == InputMode.Keyboard
+                        val enteringDetail = targetState.key is SettingsDetailRoute
+                        when {
+                            instant -> EnterTransition.None togetherWith ExitTransition.None
+                            reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
+                                fadeOut(animationSpec = navFastFloat)
+                            enteringDetail -> (
+                                slideInHorizontally(animationSpec = navDefaultOffset) { it / 3 } +
+                                    fadeIn(animationSpec = navDefaultFloat)
+                                ) togetherWith fadeOut(animationSpec = navFastFloat)
+                            else -> fadeIn(animationSpec = navDefaultFloat) togetherWith
+                                fadeOut(animationSpec = navFastFloat)
+                        }
                     },
                     popTransitionSpec = {
-                        fadeIn(animationSpec = navPopEnterSpec) togetherWith fadeOut(animationSpec = navPopExitSpec)
+                        val instant = inputMode.inputMode == InputMode.Keyboard
+                        when {
+                            instant -> EnterTransition.None togetherWith ExitTransition.None
+                            reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
+                                fadeOut(animationSpec = navFastFloat)
+                            initialState.key is SettingsDetailRoute -> fadeIn(animationSpec = navFastFloat) togetherWith (
+                                slideOutHorizontally(animationSpec = navDefaultOffset) { it / 3 } +
+                                    fadeOut(animationSpec = navDefaultFloat)
+                                )
+                            else -> fadeIn(animationSpec = navFastFloat) togetherWith
+                                fadeOut(animationSpec = navDefaultFloat)
+                        }
+                    },
+                    predictivePopTransitionSpec = { _ ->
+                        val instant = inputMode.inputMode == InputMode.Keyboard
+                        when {
+                            instant -> EnterTransition.None togetherWith ExitTransition.None
+                            reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
+                                fadeOut(animationSpec = navFastFloat)
+                            initialState.key is SettingsDetailRoute -> fadeIn(animationSpec = navFastFloat) togetherWith (
+                                slideOutHorizontally(animationSpec = navDefaultOffset) { it / 4 } +
+                                    fadeOut(animationSpec = navDefaultFloat)
+                                )
+                            else -> fadeIn(animationSpec = navFastFloat) togetherWith
+                                fadeOut(animationSpec = navDefaultFloat)
+                        }
                     },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
@@ -330,40 +414,53 @@ private fun MainShell(vm: BravissimaViewModel) {
                     ),
                     entryProvider = entryProvider<NavKey> {
                         entry<RemoteRoute> {
+                            tabSaveableState.SaveableStateProvider("tab:remote") {
                             RemoteScreen(
                                 state = state,
                                 deviceName = deviceName,
                                 grpcState = grpcState,
                                 onSendGrpcTransport = vm::sendGrpcTransport,
-                                onRefresh = vm::retry,
-                                onToggleFeature = vm::toggle,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
                             )
+                            }
                         }
                         entry<SoundRoute> {
+                            tabSaveableState.SaveableStateProvider("tab:sound") {
                             SoundScreen(
                                 state = state,
                                 deviceName = deviceName,
                                 grpcState = grpcState,
                                 onSetGrpcValue = vm::setGrpcValue,
-                                onRefresh = vm::retry,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
                             )
+                            }
                         }
                         entry<SystemRoute> {
+                            tabSaveableState.SaveableStateProvider("tab:settings") {
                             SettingsScreen(
                                 state = state,
-                                deviceHost = stored?.host,
                                 deviceName = deviceName,
                                 dynamicColor = dynamicColor,
-                                autoDiscovery = autoDiscovery,
-                                onRefresh = vm::retry,
+                                settingsState = settingsState,
+                                detailId = null,
+                                onOpenDetail = { id ->
+                                    settingsState.selectedId = id
+                                    if (backStack.lastOrNull() != SettingsDetailRoute(id)) {
+                                        if (backStack.isEmpty()) backStack.add(RemoteRoute)
+                                        if (backStack.lastOrNull() != SystemRoute) {
+                                            backStack.clear()
+                                            backStack.add(RemoteRoute)
+                                            backStack.add(SystemRoute)
+                                        }
+                                        backStack.add(SettingsDetailRoute(id))
+                                    }
+                                },
+                                onBackDetail = {},
                                 onSetDynamicColor = vm::setDynamicColor,
-                                onSetAutoDiscovery = vm::setAutoDiscovery,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
@@ -371,6 +468,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onForget = vm::forgetDevice,
                                 managementInfo = managementInfo,
                                 managementError = managementError,
+                                managementLoading = managementLoading,
                                 onRefreshManagement = vm::refreshManagement,
                                 grpcState = grpcState,
                                 onStartGrpcSignIn = vm::startGrpcSignIn,
@@ -386,65 +484,228 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onDismissBluetoothPairingError = vm::dismissBluetoothPairingError,
                                 onDismissBluetoothPairingTcpActive = vm::dismissBluetoothPairingTcpActive,
                             )
+                            }
+                        }
+                        entry<SettingsDetailRoute> { route ->
+                            tabSaveableState.SaveableStateProvider("tab:settings:detail:${route.id}") {
+                            SettingsScreen(
+                                state = state,
+                                deviceName = deviceName,
+                                dynamicColor = dynamicColor,
+                                settingsState = settingsState,
+                                detailId = route.id,
+                                onOpenDetail = {},
+                                onBackDetail = {
+                                    if (backStack.size > 1 && backStack.lastOrNull() is SettingsDetailRoute) {
+                                        backStack.removeAt(backStack.lastIndex)
+                                    }
+                                },
+                                onSetDynamicColor = vm::setDynamicColor,
+                                onSetToggle = vm::setToggle,
+                                onSetLevel = vm::setLevel,
+                                onSetChoice = vm::setChoice,
+                                onRename = vm::renameDevice,
+                                onForget = vm::forgetDevice,
+                                managementInfo = managementInfo,
+                                managementError = managementError,
+                                managementLoading = managementLoading,
+                                onRefreshManagement = vm::refreshManagement,
+                                grpcState = grpcState,
+                                onStartGrpcSignIn = vm::startGrpcSignIn,
+                                onCancelGrpcSignIn = vm::cancelGrpcSignIn,
+                                onImportGrpcKeys = vm::importGrpcKeys,
+                                onRemoveGrpcKeys = vm::removeGrpcKeys,
+                                onSetGrpcValue = vm::setGrpcValue,
+                                btPairingBusy = btPairingBusy,
+                                btPairingTcpActive = btPairingTcpActive,
+                                btPairingError = btPairingError,
+                                onStartBluetoothPairing = { onReady -> vm.startBluetoothPairing(onReady) },
+                                onStopBluetoothPairing = vm::stopBluetoothPairing,
+                                onDismissBluetoothPairingError = vm::dismissBluetoothPairingError,
+                                onDismissBluetoothPairingTcpActive = vm::dismissBluetoothPairingTcpActive,
+                            )
+                            }
                         }
                     },
                 )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .padding(bottom = 72.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    addressNotice?.let { notice ->
-                        FloatingNotice(
-                            text = notice,
-                            primaryLabel = "Dismiss",
-                            onPrimary = vm::dismissAddressNotice,
-                        )
-                    }
-                    val error = state.lastError
-                    // Connection failures are retried automatically. Keep one persistent
-                    // offline-since timestamp across DISCONNECTED/CONNECTING transitions so
-                    // repeated reconnect attempts cannot indefinitely postpone the notice.
-                    LaunchedEffect(error, state.link) {
-                        when {
-                            state.link == LinkPhase.CONNECTED -> {
-                                offlineSinceElapsed = null
-                                delayedOfflineError = if (error.isNullOrBlank()) null else error
-                            }
-                            state.link == LinkPhase.CONNECTING -> {
-                                // Preserve offlineSinceElapsed; hide the notice while trying.
-                                delayedOfflineError = null
-                            }
-                            !error.isNullOrBlank() -> {
-                                if (offlineSinceElapsed == null) {
-                                    offlineSinceElapsed = SystemClock.elapsedRealtime()
+            }
+
+            Column(Modifier.fillMaxSize()) {
+                if (wide) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(
+                            Modifier.width(IntrinsicSize.Max).widthIn(min = 96.dp).fillMaxHeight()
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            TopLevelDestination.entries.forEach { destination ->
+                                val selected = when (destination) {
+                                    TopLevelDestination.Remote -> currentRoute == RemoteRoute
+                                    TopLevelDestination.Sound -> currentRoute == SoundRoute
+                                    TopLevelDestination.Settings -> currentRoute == SystemRoute || currentRoute is SettingsDetailRoute
                                 }
-                                val remaining = 8_000L - (SystemClock.elapsedRealtime() - (offlineSinceElapsed ?: 0L))
-                                if (remaining > 0) delay(remaining)
-                                delayedOfflineError = error
+                                BravissimaNavItem(
+                                    destination = destination,
+                                    selected = selected,
+                                    expanded = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { navigateTo(destination) },
+                                )
                             }
-                            else -> delayedOfflineError = null
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            navDisplay()
+                            NoticeOverlay(
+                                vm = vm,
+                                state = state,
+                                addressNotice = addressNotice,
+                                delayedOfflineError = delayedOfflineError,
+                                offlineSinceElapsed = offlineSinceElapsed,
+                                onDelayedOfflineError = { delayedOfflineError = it },
+                                onOfflineSinceElapsed = { offlineSinceElapsed = it },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
                         }
                     }
-                    val shownError = delayedOfflineError
-                    if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
-                        FloatingNotice(
-                            text = shownError,
-                            primaryLabel = if (state.link == LinkPhase.DISCONNECTED) "Retry" else "Refresh",
-                            onPrimary = vm::retry,
-                            secondaryLabel = "Dismiss",
-                            onSecondary = {
-                                vm.dismissError()
-                                delayedOfflineError = null
-                                offlineSinceElapsed = null
-                            },
+                } else {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        navDisplay()
+                        NoticeOverlay(
+                            vm = vm,
+                            state = state,
+                            addressNotice = addressNotice,
+                            delayedOfflineError = delayedOfflineError,
+                            offlineSinceElapsed = offlineSinceElapsed,
+                            onDelayedOfflineError = { delayedOfflineError = it },
+                            onOfflineSinceElapsed = { offlineSinceElapsed = it },
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TopLevelDestination.entries.forEach { destination ->
+                            val selected = when (destination) {
+                                TopLevelDestination.Remote -> currentRoute == RemoteRoute
+                                TopLevelDestination.Sound -> currentRoute == SoundRoute
+                                TopLevelDestination.Settings -> currentRoute == SystemRoute || currentRoute is SettingsDetailRoute
+                            }
+                            BravissimaNavItem(
+                                destination = destination,
+                                selected = selected,
+                                expanded = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { navigateTo(destination) },
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NoticeOverlay(
+    vm: BravissimaViewModel,
+    state: dev.sebastiano.bravissima.protocol.model.SoundbarState,
+    addressNotice: String?,
+    delayedOfflineError: String?,
+    offlineSinceElapsed: Long?,
+    onDelayedOfflineError: (String?) -> Unit,
+    onOfflineSinceElapsed: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val error = state.lastError
+    LaunchedEffect(error, state.link) {
+        when {
+            state.link == LinkPhase.CONNECTED -> {
+                onOfflineSinceElapsed(null)
+                onDelayedOfflineError(if (error.isNullOrBlank()) null else error)
+            }
+            state.link == LinkPhase.CONNECTING -> onDelayedOfflineError(null)
+            !error.isNullOrBlank() -> {
+                val since = offlineSinceElapsed ?: SystemClock.elapsedRealtime().also(onOfflineSinceElapsed)
+                val remaining = 8_000L - (SystemClock.elapsedRealtime() - since)
+                if (remaining > 0) delay(remaining)
+                onDelayedOfflineError(error)
+            }
+            else -> onDelayedOfflineError(null)
+        }
+    }
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        addressNotice?.let { notice ->
+            FloatingNotice(
+                text = notice,
+                primaryLabel = "Dismiss",
+                onPrimary = vm::dismissAddressNotice,
+            )
+        }
+        val shownError = delayedOfflineError
+        if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
+            FloatingNotice(
+                text = shownError,
+                primaryLabel = "Retry",
+                onPrimary = vm::retry,
+                secondaryLabel = "Dismiss",
+                onSecondary = {
+                    vm.dismissError()
+                    onDelayedOfflineError(null)
+                    onOfflineSinceElapsed(null)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BravissimaNavItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val fg = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant
+    val content: @Composable () -> Unit = {
+        Icon(destination.icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(if (expanded) 4.dp else 2.dp))
+        Text(
+            destination.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            textAlign = TextAlign.Center,
+        )
+    }
+    Column(
+        modifier = modifier
+            .heightIn(min = if (expanded) 64.dp else 56.dp)
+            .bravissimaFocusRing(source, 18.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) cs.secondaryContainer else Color.Transparent)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .semantics { contentDescription = destination.label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        content()
     }
 }
 
@@ -477,9 +738,9 @@ private fun FloatingNotice(
                 modifier = Modifier.weight(1f),
             )
             if (secondaryLabel != null && onSecondary != null) {
-                TextButton(onClick = onSecondary) { Text(secondaryLabel) }
+                TextButton(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
             }
-            TextButton(onClick = onPrimary) { Text(primaryLabel) }
+            TextButton(onClick = onPrimary, modifier = Modifier.heightIn(min = 48.dp)) { Text(primaryLabel) }
         }
     }
 }

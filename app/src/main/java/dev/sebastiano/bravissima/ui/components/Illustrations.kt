@@ -110,7 +110,7 @@ fun SoundbarHero(
         val barTop = h * 0.52f
         val barWidth = w * 0.74f
         val barHeight = h * 0.16f
-        val barColor = if (powerOn == true) colors.body else colors.backdrop
+        val barColor = if (powerOn == true) colors.body else colors.stand.copy(alpha = 0.62f)
         drawRoundRect(
             color = barColor,
             topLeft = Offset(barLeft, barTop),
@@ -169,11 +169,6 @@ fun SoundbarHero(
             )
         }
 
-        // Standby glyph above the bar.
-        if (powerOn == false && !connecting) {
-            val y = h * 0.30f
-            drawLine(colors.waveIdle, Offset(w * 0.47f, y), Offset(w * 0.53f, y), strokeWidth = w * 0.012f)
-        }
     }
 }
 

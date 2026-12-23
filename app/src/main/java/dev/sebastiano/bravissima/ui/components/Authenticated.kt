@@ -257,16 +257,11 @@ private fun GrpcSettingControl(
                 setting.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                 Spacer(Modifier.height(8.dp))
                 val options = setting.options
-                val longLabels = options.any { setting.labelFor(it).length > 18 }
                 ConnectedChoiceGrid(
                     labels = options.map(setting::labelFor),
                     selectedIndex = options.indexOf(current),
                     enabled = true,
-                    columns = when {
-                        longLabels -> 1
-                        options.size >= 4 -> 2
-                        else -> options.size.coerceAtLeast(1)
-                    },
+                    groupLabel = setting.label,
                     onSelectIndex = { index -> options.getOrNull(index)?.let { onChange(GrpcValue.Text(it)) } },
                 )
             }

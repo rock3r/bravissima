@@ -83,24 +83,20 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val scanRunning by vm.scanRunning.collectAsStateWithLifecycle()
     val scanResults by vm.scanResults.collectAsStateWithLifecycle()
     val scanError by vm.scanError.collectAsStateWithLifecycle()
-    val autoDiscovery by vm.autoDiscovery.collectAsStateWithLifecycle(initialValue = false)
     val forgetNotice by vm.forgetNotice.collectAsStateWithLifecycle()
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
 
     var manualIp by rememberSaveable { mutableStateOf("") }
-    var userRequestedSearch by rememberSaveable { mutableStateOf(false) }
     var discoveryStarted by rememberSaveable { mutableStateOf(false) }
     var showNetworkTools by rememberSaveable { mutableStateOf(false) }
     var subnetPrefix by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
-    // mDNS multicast does not cross VLANs: stop the multicast search after a short window
-    // and let the user enter an IP or scan the other /24 subnet. Users who prefer no
-    // automatic multicast probe can leave discovery off until they tap Search.
-    val searchAllowed = autoDiscovery || userRequestedSearch
-    LaunchedEffect(searchTick, searchAllowed) {
-        if (!searchAllowed) return@LaunchedEffect
+    // Setup always searches; mDNS multicast does not cross VLANs, so stop after a short
+    // window and keep manual IP entry and subnet scan available on their own screens.
+    val searchAllowed = true
+    LaunchedEffect(searchTick) {
         discoveryStarted = true
         vm.startDiscovery()
         delay(8_000)
@@ -197,7 +193,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                         onManualIpChange = { manualIp = it },
                         onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
                         onManualConnect = { startConnect(manualIp.trim(), null) },
-                        onRetrySearch = { userRequestedSearch = true; searchTick += 1 },
+                        onRetrySearch = { searchTick += 1 },
                         onDismissError = vm::dismissError,
                         subnetPrefix = subnetPrefix,
                         onSubnetPrefixChange = { subnetPrefix = it },
@@ -230,7 +226,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
                     onManualIpChange = { manualIp = it },
                     onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
                     onManualConnect = { startConnect(manualIp.trim(), null) },
-                    onRetrySearch = { userRequestedSearch = true; searchTick += 1 },
+                    onRetrySearch = { searchTick += 1 },
                     onDismissError = vm::dismissError,
                     subnetPrefix = subnetPrefix,
                     onSubnetPrefixChange = { subnetPrefix = it },

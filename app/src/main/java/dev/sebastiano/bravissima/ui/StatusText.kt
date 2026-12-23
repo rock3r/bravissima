@@ -11,18 +11,18 @@ fun soundbarStatusLine(state: SoundbarState, includeInput: Boolean = false): Str
     val input = state.choice(SoundbarFeature.INPUT)
     return buildString {
         when {
-            state.link == LinkPhase.CONNECTING -> append("Connecting…")
+            state.link == LinkPhase.CONNECTING -> append("Reconnecting…")
             state.link != LinkPhase.CONNECTED -> append("Reconnecting…")
+            state.powerOn == true && muted == true -> append("Muted")
             state.powerOn == true -> {
                 append("On")
                 if (includeInput && input != null) {
                     append(" · ").append(FeatureLabels.choice(SoundbarFeature.INPUT, input))
                 }
                 volume?.let { append(" · Volume $it") }
-                if (muted == true) append(" · Muted")
             }
             state.powerOn == false -> append("Standby")
-            else -> append("Connected")
+            else -> append("On")
         }
     }
 }

@@ -210,8 +210,18 @@ class DeviceRepository(
         }
     }
 
-    suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean =
-        controller.set(feature, value)
+    suspend fun set(feature: SoundbarFeature, value: FeatureValue): Boolean {
+        // Raising the level while muted unmutes at the new level; lowering stays silent.
+        if (feature == SoundbarFeature.VOLUME && value is FeatureValue.Level &&
+            controller.state.value.toggle(SoundbarFeature.MUTE) == true
+        ) {
+            val current = controller.state.value.level(SoundbarFeature.VOLUME) ?: 0
+            if (value.value > current) {
+                controller.set(SoundbarFeature.MUTE, FeatureValue.Toggle(false))
+            }
+        }
+        return controller.set(feature, value)
+    }
 
     suspend fun toggle(feature: SoundbarFeature): Boolean = controller.toggle(feature)
 

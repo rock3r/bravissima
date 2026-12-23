@@ -4,17 +4,55 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import dev.sebastiano.bravissima.BravissimaApplication
 import dev.sebastiano.bravissima.R
+import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Main Quick Settings tile: shows cached/live status and opens the compact control popup. */
+/** Tracks whether the main Soundbar tile has been added so Settings can hide the add button. */
+object QuickTilePrefs {
+    private const val PREFS = "quick_tile_state"
+    private const val KEY_SOUNDBAR_ADDED = "soundbar_tile_added"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isSoundbarTileAdded(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SOUNDBAR_ADDED, false)
+
+    fun setSoundbarTileAdded(context: Context, added: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SOUNDBAR_ADDED, added).apply()
+    }
+}
+
+/**
+ * Main Quick Settings tile: a plain launcher. It is never lit, never unavailable and
+ * always opens the compact control popup. State text comes from the shared projector.
+ */
 class SoundbarTileService : TileService() {
     private val container get() = (application as BravissimaApplication).container
+
+    override fun onTileAdded() {
+        super.onTileAdded()
+        QuickTilePrefs.setSoundbarTileAdded(this, true)
+    }
+
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        QuickTilePrefs.setSoundbarTileAdded(this, false)
+    }
 
     override fun onStartListening() {
         super.onStartListening()
@@ -24,18 +62,8 @@ class SoundbarTileService : TileService() {
             container.surfaceCache.read(),
         )
         tile.label = getString(R.string.tile_soundbar)
-        // Use the shared projector so cached/offline state is always labelled "Last seen"
-        // instead of masquerading as a live "On · Volume 27".
-        tile.subtitle = QuickSurfaceProjector.statusLine(snapshot).let { line ->
-            if (!snapshot.live && snapshot.available && line == "Last seen") "Last seen" else line
-        }
-        tile.state = when {
-            !snapshot.available -> Tile.STATE_INACTIVE
-            !snapshot.live -> Tile.STATE_INACTIVE
-            snapshot.powerOn == false -> Tile.STATE_INACTIVE
-            snapshot.powerOn == true -> Tile.STATE_ACTIVE
-            else -> Tile.STATE_INACTIVE
-        }
+        tile.subtitle = QuickSurfaceProjector.statusLine(snapshot)
+        tile.state = Tile.STATE_INACTIVE
         tile.updateTile()
     }
 
@@ -55,56 +83,100 @@ class SoundbarTileService : TileService() {
 }
 
 /**
- * Shared toggle-tile behavior: optimistic tile state from the warm cache/live snapshot,
- * then connect/toggle on the application-scoped repository so work outlives the short
- * TileService lifecycle. Never shows a false Connecting state over warm data.
+ * Shared toggle-tile behavior driven by one shared snapshot. While checking after a fresh
+ * shade open, tiles keep their last confirmed state; after a failed attempt or 3 seconds
+ * without a connection they become unavailable instead of looking on.
  */
 abstract class BaseToggleTileService : TileService() {
     protected abstract val feature: SoundbarFeature
     protected abstract val tileLabelRes: Int
 
     private val container get() = (application as BravissimaApplication).container
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var listenJob: Job? = null
 
     override fun onStartListening() {
         super.onStartListening()
         val tile = qsTile ?: return
-        val snapshot = QuickSurfaceProjector.display(
-            container.repository.state.value,
-            container.surfaceCache.read(),
-        )
+        val repository = container.repository
+        val snapshot = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
+        val state = repository.state.value
+        val initialFailed = !snapshot.live && snapshot.available &&
+            state.link == LinkPhase.DISCONNECTED && state.lastError != null
         tile.label = getString(tileLabelRes)
-        tile.state = QuickSurfaceProjector.tileState(feature, snapshot)
-        tile.subtitle = QuickSurfaceProjector.tileSubtitle(feature, snapshot)
+        applyTile(tile, snapshot, failed = initialFailed)
+        listenJob?.cancel()
+        if (snapshot.available && !snapshot.live && !initialFailed && !snapshot.unreachable) {
+            val deadline = SystemClock.elapsedRealtime() + 3_000L
+            listenJob = serviceScope.launch {
+                if (repository.state.value.link == LinkPhase.DISCONNECTED) {
+                    container.appScope.launch { repository.connectStored() }
+                }
+                while (isActive && SystemClock.elapsedRealtime() < deadline) {
+                    val liveState = repository.state.value
+                    val liveSnapshot = QuickSurfaceProjector.display(liveState, container.surfaceCache.read())
+                    when {
+                        liveSnapshot.live -> {
+                            qsTile?.let { applyTile(it, liveSnapshot, failed = false) }
+                            return@launch
+                        }
+                        liveState.link == LinkPhase.DISCONNECTED && liveState.lastError != null -> {
+                            qsTile?.let { applyTile(it, liveSnapshot, failed = true) }
+                            return@launch
+                        }
+                    }
+                    delay(100)
+                }
+                val finalSnapshot = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
+                val finalFailed = !finalSnapshot.live || repository.state.value.lastError != null
+                qsTile?.let { applyTile(it, finalSnapshot, failed = finalFailed) }
+            }
+        }
+    }
+
+    override fun onStopListening() {
+        listenJob?.cancel()
+        listenJob = null
+        super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private fun applyTile(tile: Tile, snapshot: SurfaceSnapshot, failed: Boolean) {
+        tile.state = QuickSurfaceProjector.tileState(feature, snapshot, failed = failed)
+        tile.subtitle = QuickSurfaceProjector.tileSubtitle(feature, snapshot, failed = failed)
         tile.updateTile()
     }
 
     override fun onClick() {
         super.onClick()
-        val tile = qsTile
-        val snapshot = QuickSurfaceProjector.display(
-            container.repository.state.value,
-            container.surfaceCache.read(),
-        )
-        val current = snapshot.toggleOf(feature)
-        if (tile != null && current != null && snapshot.supports(feature)) {
-            val nextOn = !current
-            tile.state = if (nextOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.subtitle = if (nextOn) "On" else "Off"
-            tile.updateTile()
+        val tile = qsTile ?: return
+        val repository = container.repository
+        val snapshot = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
+        if (QuickSurfaceProjector.tileState(feature, snapshot) == Tile.STATE_UNAVAILABLE) return
+        val current = snapshot.toggleOf(feature) ?: return
+        val nextOn = !current
+        tile.state = if (nextOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.subtitle = when {
+            feature == SoundbarFeature.POWER && !nextOn -> "Standby"
+            nextOn -> "On"
+            else -> "Off"
         }
+        tile.updateTile()
         container.appScope.launch {
-            val repository = container.repository
             if (repository.state.value.link != LinkPhase.CONNECTED) {
                 repository.connectStored()
             }
             if (repository.state.value.link == LinkPhase.CONNECTED) {
-                repository.toggle(feature)
-            }
-            val refreshed = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
-            qsTile?.let { tileNow ->
-                tileNow.state = QuickSurfaceProjector.tileState(feature, refreshed)
-                tileNow.subtitle = QuickSurfaceProjector.tileSubtitle(feature, refreshed)
-                tileNow.updateTile()
+                repository.set(feature, FeatureValue.Toggle(nextOn))
+                val refreshed = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
+                qsTile?.let { applyTile(it, refreshed, failed = false) }
+            } else {
+                val failedSnapshot = QuickSurfaceProjector.display(repository.state.value, container.surfaceCache.read())
+                qsTile?.let { applyTile(it, failedSnapshot, failed = true) }
             }
         }
     }

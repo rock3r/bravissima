@@ -56,16 +56,19 @@ class SurfaceLogicTest {
         val cold = QuickSurfaceProjector.display(SoundbarState(), cachedOnly)
         assertTrue(cold.available)
         assertEquals(31, cold.volume)
-        assertEquals("Last seen", QuickSurfaceProjector.statusLine(cold))
+        assertEquals("On · Volume 31", QuickSurfaceProjector.statusLine(cold))
+        assertEquals("On", QuickSurfaceProjector.widgetStatus(cold))
+        assertTrue(!cold.unreachable && !cold.reconnecting)
 
         val connecting = SoundbarState(link = LinkPhase.CONNECTING)
         val warm = QuickSurfaceProjector.display(connecting, cachedOnly)
         assertEquals(31, warm.volume)
         assertEquals(
-            "no false reconnecting status over warm values",
-            "Last seen",
+            "age alone never changes the confirmed state",
+            "On · Volume 31",
             QuickSurfaceProjector.statusLine(warm),
         )
+        assertEquals("On", QuickSurfaceProjector.widgetStatus(warm))
     }
 
     @Test
@@ -81,7 +84,34 @@ class SurfaceLogicTest {
         assertEquals(Tile.STATE_UNAVAILABLE, QuickSurfaceProjector.tileState(SoundbarFeature.SOUND_FIELD, unsupported))
 
         val stale = snap.copy(live = false, link = LinkPhase.DISCONNECTED)
-        assertEquals("On · Last seen", QuickSurfaceProjector.tileSubtitle(SoundbarFeature.NIGHT_MODE, stale))
+        assertEquals("On", QuickSurfaceProjector.tileSubtitle(SoundbarFeature.NIGHT_MODE, stale))
+
+        // Checking keeps last confirmed state; a failed attempt or deadline makes toggles unavailable.
+        assertEquals(Tile.STATE_ACTIVE, QuickSurfaceProjector.tileState(SoundbarFeature.NIGHT_MODE, stale))
+        assertEquals(Tile.STATE_UNAVAILABLE, QuickSurfaceProjector.tileState(SoundbarFeature.NIGHT_MODE, stale, failed = true))
+        assertEquals("Unreachable", QuickSurfaceProjector.tileSubtitle(SoundbarFeature.NIGHT_MODE, stale, failed = true))
+
+        // Before setup all toggles are unavailable; sound toggles are unavailable in standby.
+        val unconfigured = SurfaceSnapshot(available = false)
+        assertEquals(Tile.STATE_UNAVAILABLE, QuickSurfaceProjector.tileState(SoundbarFeature.POWER, unconfigured))
+        val standby = snap.copy(powerOn = false)
+        assertEquals(Tile.STATE_UNAVAILABLE, QuickSurfaceProjector.tileState(SoundbarFeature.NIGHT_MODE, standby))
+        assertEquals("Standby", QuickSurfaceProjector.tileSubtitle(SoundbarFeature.NIGHT_MODE, standby))
+        assertEquals(Tile.STATE_INACTIVE, QuickSurfaceProjector.tileState(SoundbarFeature.POWER, standby))
+    }
+
+    @Test
+    fun widgetStatesUseOneVocabularyAndNoLastSeen() {
+        val on = QuickSurfaceProjector.fromState(connectedState(power = true, volume = 34))
+        assertEquals("On", QuickSurfaceProjector.widgetStatus(on))
+        assertEquals("On · Volume 34", QuickSurfaceProjector.statusLine(on))
+        assertEquals("Muted", QuickSurfaceProjector.widgetStatus(on.copy(muted = true)))
+        assertEquals("Standby", QuickSurfaceProjector.widgetStatus(on.copy(powerOn = false)))
+        assertEquals("Reconnecting…", QuickSurfaceProjector.widgetStatus(on.copy(reconnecting = true)))
+        assertEquals("Unreachable", QuickSurfaceProjector.widgetStatus(on.copy(unreachable = true)))
+        assertEquals("Unreachable", QuickSurfaceProjector.statusLine(on.copy(unreachable = true)))
+        assertTrue(!QuickSurfaceProjector.statusLine(on).contains("Last seen"))
+        assertTrue(!QuickSurfaceProjector.statusLine(on).contains("Connected"))
     }
 
     @Test

@@ -45,10 +45,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Returning to the foreground is a good moment to retry immediately instead of
-        // waiting for the background reconnect backoff after the soundbar/network came back.
-        if (vm.storedDevice.value != null && vm.state.value.link == LinkPhase.DISCONNECTED) {
-            vm.retry()
+        // Returning to the foreground reloads state (or reconnects when cold) so values
+        // changed on the soundbar while we were away are current without a Refresh button.
+        if (vm.storedDevice.value != null) {
+            vm.refreshSilently()
         }
     }
 

@@ -8,11 +8,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,15 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -48,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -55,6 +54,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaApplication
@@ -62,12 +66,16 @@ import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.MainActivity
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
+import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
-import dev.sebastiano.bravissima.ui.components.QuickToggleGrid
+import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
+import dev.sebastiano.bravissima.ui.components.MuteToggle
+import dev.sebastiano.bravissima.ui.components.PowerActionButton
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
-import dev.sebastiano.bravissima.ui.soundbarStatusLine
+import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
+import dev.sebastiano.bravissima.ui.components.headingSemantics
 import dev.sebastiano.bravissima.ui.theme.BravissimaTheme
 import kotlinx.coroutines.launch
 
@@ -201,16 +209,19 @@ private fun QuickControlsContent(
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
-    val controlsEnabled = connected && state.powerOn != false
     val powerOn = state.powerOn
     val muted = state.toggle(SoundbarFeature.MUTE)
+    val unreachable = stored != null && state.link == LinkPhase.DISCONNECTED && state.lastError != null
+    val reconnecting = state.link == LinkPhase.CONNECTING || (stored != null && state.link == LinkPhase.DISCONNECTED && state.lastError == null)
+    val controlsEnabled = connected && powerOn != false && !unreachable && !reconnecting
     val title = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
         ?: stored?.displayName ?: "Soundbar"
     val statusLine = when {
-        state.link == LinkPhase.CONNECTING -> "Connecting…"
+        unreachable -> "Unreachable"
         state.link != LinkPhase.CONNECTED -> "Reconnecting…"
-        state.powerOn == false -> "Standby"
-        else -> "Connected"
+        powerOn == false -> "Standby"
+        muted == true -> "Muted"
+        else -> ""
     }
 
     StateChangeAnnouncer(state)
@@ -233,45 +244,56 @@ private fun QuickControlsContent(
         modifier = Modifier.fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 16.dp),
+            .padding(bottom = 16.dp)
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Dismiss quick controls") {
+                        onDismiss()
+                        true
+                    },
+                )
+            },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (state.link != LinkPhase.CONNECTED && state.features.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, maxLines = 2)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close quick controls")
-                }
-            }
-            ConnectingHeroCard(
-                title = if (state.link == LinkPhase.CONNECTING) "Connecting to $title" else "Reconnecting to $title",
-                subtitle = if (state.link == LinkPhase.CONNECTING) "Setting up your local connection" else "Trying to reach your soundbar",
-            )
-            return@Column
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, maxLines = 2)
-                Text(statusLine, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                // Reserve the status line so the title never moves when status appears.
+                Text(
+                    text = statusLine.ifEmpty { "\u00A0" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (statusLine.isEmpty()) androidx.compose.ui.graphics.Color.Transparent else cs.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
-            if (powerOn != null && state.supports(SoundbarFeature.POWER)) {
-                FilledTonalButton(
+            Spacer(Modifier.width(8.dp))
+            if (unreachable) {
+                RetrySlotButton(onClick = { vm.retry() })
+            } else {
+                PowerActionButton(
+                    powerOn = powerOn,
+                    enabled = connected && powerOn != null && !reconnecting,
                     onClick = { vm.setToggle(SoundbarFeature.POWER, powerOn != true) },
-                    enabled = connected,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (powerOn == true) "Turn off" else "Turn on")
-                }
-                Spacer(Modifier.width(4.dp))
+                )
             }
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close quick controls")
+        }
+        if (!connected && state.features.isEmpty()) {
+            if (unreachable) {
+                Text(
+                    "Couldn't reach the soundbar. Tap Retry to try again.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            } else {
+                ConnectingHeroCard(
+                    title = "Reconnecting to $title",
+                    subtitle = "Setting up your local connection",
+                )
             }
+            return@Column
         }
         if (state.supports(SoundbarFeature.VOLUME)) {
             FeatureSlider(
@@ -279,22 +301,14 @@ private fun QuickControlsContent(
                 state = state,
                 enabled = controlsEnabled,
                 prominent = true,
+                muted = muted == true,
                 headerAction = if (state.supports(SoundbarFeature.MUTE) && muted != null) {
                     {
-                        FilledTonalButton(
-                            onClick = { vm.toggle(SoundbarFeature.MUTE) },
-                            enabled = controlsEnabled && muted != null,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (muted == true) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (muted == true) "Unmute" else "Mute")
-                        }
+                        MuteToggle(
+                            muted = muted,
+                            enabled = controlsEnabled,
+                            onToggle = { vm.setToggle(SoundbarFeature.MUTE, it) },
+                        )
                     }
                 } else {
                     null
@@ -304,30 +318,50 @@ private fun QuickControlsContent(
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = cs.surfaceContainerLow,
+            color = cs.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(16.dp)) {
                 if (state.supports(SoundbarFeature.INPUT)) {
+                    Text(
+                        "Input",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = cs.onSurface,
+                        modifier = Modifier.padding(bottom = 8.dp).headingSemantics(),
+                    )
                     FeatureChoiceRow(
                         feature = SoundbarFeature.INPUT,
                         state = state,
                         enabled = controlsEnabled,
+                        showLabel = false,
                         onSelect = { vm.setChoice(SoundbarFeature.INPUT, it) },
                     )
                 }
             }
         }
-        QuickToggleGrid(
-            features = listOf(
-                SoundbarFeature.NIGHT_MODE,
-                SoundbarFeature.SOUND_FIELD,
-                SoundbarFeature.VOICE_ENHANCER,
-            ),
-            state = state,
-            enabled = controlsEnabled,
-            onSetToggle = { feature, on -> vm.setToggle(feature, on) },
-        )
+        val shortcuts = listOf(
+            SoundbarFeature.NIGHT_MODE,
+            SoundbarFeature.SOUND_FIELD,
+            SoundbarFeature.VOICE_ENHANCER,
+        ).filter { state.supports(it) }
+        if (shortcuts.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cs.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    shortcuts.forEach { feature ->
+                        FeatureToggleRow(
+                            feature = feature,
+                            state = state,
+                            enabled = controlsEnabled,
+                            showHint = false,
+                        ) { on -> vm.setToggle(feature, on) }
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onOpenSound, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("More sound settings")
@@ -335,5 +369,26 @@ private fun QuickControlsContent(
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun RetrySlotButton(onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        interactionSource = source,
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = cs.primary,
+            contentColor = cs.onPrimary,
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.heightIn(min = 48.dp).bravissimaFocusRing(source, 24.dp),
+    ) {
+        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Retry", style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }

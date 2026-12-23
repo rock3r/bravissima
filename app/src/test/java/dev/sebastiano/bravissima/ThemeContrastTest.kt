@@ -33,6 +33,8 @@ class ThemeContrastTest {
             assertTrue("$name $label contrast $r < 4.5", r >= 4.5)
         }
         assertTrue("$name outline contrast", ratio(scheme.outline, scheme.surface) >= 3.0)
+        assertTrue("$name focus ring on surface >=3", ratio(scheme.primary, scheme.surface) >= 3.0)
+        assertTrue("$name focus ring on card >=3", ratio(scheme.primary, scheme.surfaceContainerLow) >= 3.0)
     }
 
     @Test

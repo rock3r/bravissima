@@ -76,7 +76,7 @@ enum class SoundbarFeature(
     VOICE_ZOOM("audio.voicezoom3", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
     VOICE_ZOOM_LEVEL("audio.voicezoom3step", ValueSpec.Level(0, 2), FeatureGroup.SOUND, writable = true),
     IMAX_ENHANCED("audio.imaxmode", ValueSpec.Choice(listOf("auto", "on", "off")), FeatureGroup.SOUND, writable = true),
-    AV_SYNC("audio.avsync", ValueSpec.Level(0, 300), FeatureGroup.SOUND, writable = true),
+    AV_SYNC("audio.avsync", ValueSpec.Level(0, 300, step = 10), FeatureGroup.SOUND, writable = true),
     DUAL_MONO("audio.dualmono", ValueSpec.Choice(listOf("main", "sub", "main_sub")), FeatureGroup.SOUND, writable = true),
     DRC("audio.drangecomp", ValueSpec.Choice(listOf("auto", "on", "off")), FeatureGroup.SOUND, writable = true, notifies = false),
     AUTO_VOLUME("audio.aav", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true, notifies = false),

@@ -36,9 +36,10 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 - BLE is not a control path on the Bar 9 (no Tandem service); BLE-only models are out of v1
   scope unless requested.
 - Sound Field Optimization (microphone calibration) is deferred to phase 2.
-- Quick surfaces: one "Soundbar" popup tile (power, volume, mute, input, night mode, sound
-  field) plus toggle tiles (night mode, sound field, voice enhancer, power); widgets 2×2
-  compact and 4×1 wide.
+- Quick surfaces: one "Soundbar" launcher tile opening the popup (power, volume, mute,
+  input, full-width sound shortcuts) plus shared-state toggle tiles (night mode, sound
+  field, voice enhancer, power); responsive 2×2, 4×1 and 4×3 widgets with setup, optimistic
+  action, Reconnecting… and Retry/Unreachable states.
 - No firmware flashing in v1; show versions/diagnostics only.
 
 ## Brand Commitments

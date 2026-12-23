@@ -3,6 +3,7 @@ package dev.sebastiano.bravissima.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -12,7 +13,9 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.currentState
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -31,6 +34,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -43,416 +47,261 @@ import androidx.glance.text.TextStyle
 import dev.sebastiano.bravissima.BravissimaApplication
 import dev.sebastiano.bravissima.MainActivity
 import dev.sebastiano.bravissima.R
-import dev.sebastiano.bravissima.protocol.model.FeatureValue
-import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
-import dev.sebastiano.bravissima.protocol.model.levelOrNull
 import dev.sebastiano.bravissima.quick.QuickSurfaceProjector
 import dev.sebastiano.bravissima.quick.SurfaceSnapshot
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class SoundbarWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SoundbarWidget()
 }
 
 /**
- * Compact 2×2 and wide 4×1 home-screen widget. Reads the shared warm cache first so a cold
- * process never flashes "Connecting…" over known state. Concentric rounded chips, app-like
- * type hierarchy, state sublabels and a single "Last seen · HH:mm" line.
+ * Responsive home/lockscreen widget driven by the shared surface snapshot:
+ * no "Last seen", no device name on compact sizes, no meter artwork, and a setup-only state
+ * before a soundbar exists. Every target is at least 48 dp; layouts adapt to actual size and
+ * font scale.
  */
 class SoundbarWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(110.dp, 110.dp),
-            DpSize(150.dp, 150.dp),
-            DpSize(250.dp, 56.dp),
-            DpSize(250.dp, 180.dp),
-        ),
-    )
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val app = context.applicationContext as BravissimaApplication
-        val repository = app.container.repository
-        val cache = app.container.surfaceCache
-        val snapshot = QuickSurfaceProjector.display(repository.state.value, cache.read())
-        val openAppIntent = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         provideContent {
+            // Observe a per-widget revision so cache changes recompose an open session.
+            @Suppress("UNUSED_VARIABLE")
+            val revision = currentState(WidgetUpdater.RevisionKey) ?: 0
+            val app = LocalContext.current.applicationContext as BravissimaApplication
+            val repository = app.container.repository
+            val cache = app.container.surfaceCache
+            val cached = cache.read()
+            val configured = cached?.available == true || repository.stored.value != null
+            val projected = QuickSurfaceProjector.display(repository.state.value, cached)
+            val snapshot = if (configured && !projected.available) {
+                projected.copy(available = true, reconnecting = true)
+            } else {
+                projected
+            }
+            val openAppIntent = Intent(LocalContext.current, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val size = LocalSize.current
-            val tall = size.width >= 200.dp && size.height >= 130.dp
-            val wide = size.width >= 220.dp
+            val fontScale = LocalContext.current.resources.configuration.fontScale
+            val largeText = fontScale >= 1.5f
+            val variant = WidgetLayoutPolicy.choose(
+                widthDp = size.width.value,
+                heightDp = size.height.value,
+                fontScale = fontScale,
+                configured = configured,
+                unreachable = snapshot.unreachable,
+            )
             GlanceTheme {
-                when {
-                    tall -> TallWidget(snapshot, openAppIntent)
-                    wide -> WideWidget(snapshot, openAppIntent)
-                    else -> CompactWidget(snapshot, openAppIntent)
+                when (variant) {
+                    WidgetVariant.SETUP -> SetupWidget(size, largeText, openAppIntent)
+                    WidgetVariant.UNREACHABLE -> UnreachableWidget(size, largeText, openAppIntent)
+                    WidgetVariant.TOO_SMALL -> TooSmallWidget(largeText)
+                    WidgetVariant.TALL -> TallWidget(snapshot, size, largeText, openAppIntent)
+                    WidgetVariant.LAUNCHER_2X2 -> Launcher2x2Widget(snapshot, largeText, openAppIntent)
+                    WidgetVariant.COMPACT_150 -> Compact150Widget(snapshot, largeText, openAppIntent)
+                    WidgetVariant.STRIP -> StripWidget(snapshot, size, largeText, openAppIntent)
+                    WidgetVariant.NARROW_STRIP -> NarrowStripWidget(snapshot, largeText, openAppIntent)
                 }
             }
         }
     }
 }
 
-private fun statusText(snapshot: SurfaceSnapshot): String = when {
-    !snapshot.available -> "Offline"
-    !snapshot.live -> {
-        val time = if (snapshot.updatedAtMillis > 0L) {
-            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(snapshot.updatedAtMillis))
-        } else "—"
-        "Last seen · $time"
-    }
-    snapshot.powerOn == true -> if (snapshot.muted == true) "On · Muted" else "On"
-    snapshot.powerOn == false -> "Standby"
-    else -> "Connected"
+@Composable
+private fun WidgetSurface(
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = GlanceModifier.fillMaxSize()
+            .background(GlanceTheme.colors.surface)
+            .cornerRadius(26.dp),
+    ) { content() }
 }
 
 @Composable
-private fun CompactWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
-    val canControl = snapshot.available && snapshot.powerOn != false
-    val size = LocalSize.current
-    val showVolume = size.height >= 132.dp
-    Column(
-        modifier = GlanceModifier.fillMaxSize()
-            .background(GlanceTheme.colors.surface)
-            .cornerRadius(26.dp)
-            .padding(4.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = GlanceModifier.defaultWeight().height(48.dp)
-                    .clickable(actionStartActivity(openAppIntent))
-                    .padding(start = 4.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Column {
-                    Text(
-                        text = snapshot.name,
-                        maxLines = 2,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                    Text(
-                        text = statusText(snapshot),
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 9.sp,
-                        ),
-                    )
-                }
-            }
-            IconChip(
-                iconRes = R.drawable.ic_tile_power,
-                contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
-                enabled = snapshot.available && snapshot.powerOn != null,
-                active = snapshot.powerOn == true,
-                action = actionRunCallback<ToggleFeatureAction>(
-                    actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
-                ),
-            )
-        }
-        if (showVolume) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth().height(36.dp)
-                    .clickable(actionStartActivity(openAppIntent))
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Volume",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 10.sp,
-                    ),
-                )
-                Spacer(GlanceModifier.width(6.dp))
-                Text(
-                    text = snapshot.volume?.let { "${it}" } ?: "—",
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
-        }
-        Spacer(GlanceModifier.height(2.dp))
-        Row(modifier = GlanceModifier.fillMaxWidth().height(48.dp)) {
-            VolumeStepChip(
-                modifier = GlanceModifier.defaultWeight(),
-                enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
-                delta = -5,
-            )
-            Spacer(GlanceModifier.width(4.dp))
-            VolumeStepChip(
-                modifier = GlanceModifier.defaultWeight(),
-                enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
-                delta = 5,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WideWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
-    val canControl = snapshot.available && snapshot.powerOn != false
-    Row(
-        modifier = GlanceModifier.fillMaxSize()
-            .background(GlanceTheme.colors.surface)
-            .cornerRadius(26.dp)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun SetupWidget(size: androidx.compose.ui.unit.DpSize, largeText: Boolean, openAppIntent: Intent) {
+    WidgetSurface {
         Box(
-            modifier = GlanceModifier.defaultWeight().height(48.dp)
+            modifier = GlanceModifier.fillMaxSize()
                 .clickable(actionStartActivity(openAppIntent))
-                .padding(start = 4.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Column {
-                Text(
-                    text = snapshot.volume?.let { "${it}" } ?: "—",
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-                Text(
-                    text = statusText(snapshot),
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurfaceVariant,
-                        fontSize = 10.sp,
-                    ),
-                )
-            }
-        }
-        IconChip(
-            iconRes = R.drawable.ic_tile_power,
-            contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
-            enabled = snapshot.available && snapshot.powerOn != null,
-            active = snapshot.powerOn == true,
-            action = actionRunCallback<ToggleFeatureAction>(
-                actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
-            ),
-        )
-        Spacer(GlanceModifier.width(4.dp))
-        VolumeStepChip(
-            modifier = GlanceModifier.width(48.dp),
-            enabled = canControl && snapshot.volume != null && snapshot.volume > 0,
-            delta = -5,
-        )
-        Spacer(GlanceModifier.width(4.dp))
-        VolumeStepChip(
-            modifier = GlanceModifier.width(48.dp),
-            enabled = canControl && snapshot.volume != null && snapshot.volume < 100,
-            delta = 5,
-        )
-    }
-}
-
-/**
- * 4×3 / lockscreen-friendly layout: generous header, large volume readout and big tonal
- * power/mute/step controls. Fills the slot instead of leaving the wide strip half empty.
- */
-@Composable
-private fun TallWidget(snapshot: SurfaceSnapshot, openAppIntent: Intent) {
-    val canControl = snapshot.available && snapshot.powerOn != false
-    val volume = snapshot.volume
-    val activeSegments = ((volume ?: 0) + 9) / 10
-    Column(
-        modifier = GlanceModifier.fillMaxSize()
-            .background(GlanceTheme.colors.surface)
-            .cornerRadius(28.dp)
-            .padding(12.dp),
-    ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = GlanceModifier.defaultWeight().height(48.dp)
-                    .clickable(actionStartActivity(openAppIntent))
-                    .padding(start = 2.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Column {
-                    Text(
-                        text = snapshot.name,
-                        maxLines = 2,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                    Text(
-                        text = statusText(snapshot),
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 10.sp,
-                        ),
-                    )
-                }
-            }
-            IconChip(
-                iconRes = R.drawable.ic_tile_power,
-                contentDescription = if (snapshot.powerOn == true) "Turn soundbar off" else "Turn soundbar on",
-                enabled = snapshot.available && snapshot.powerOn != null,
-                active = snapshot.powerOn == true,
-                action = actionRunCallback<ToggleFeatureAction>(
-                    actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
-                ),
-            )
-            Spacer(GlanceModifier.width(4.dp))
-            IconChip(
-                iconRes = R.drawable.ic_widget_mute,
-                contentDescription = if (snapshot.muted == true) "Unmute soundbar" else "Mute soundbar",
-                enabled = canControl && snapshot.muted != null,
-                active = snapshot.muted == true,
-                action = actionRunCallback<ToggleFeatureAction>(
-                    actionParametersOf(FeatureKey to SoundbarFeature.MUTE.wireKey),
-                ),
-            )
-        }
-        Spacer(GlanceModifier.height(8.dp))
-        Box(
-            modifier = GlanceModifier.fillMaxWidth().defaultWeight()
-                .background(GlanceTheme.colors.secondaryContainer)
-                .cornerRadius(24.dp)
-                .clickable(actionStartActivity(openAppIntent))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(4.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = "Volume",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSecondaryContainer,
-                            fontSize = 12.sp,
-                        ),
-                    )
-                    Text(
-                        text = volume?.let { "$it" } ?: "—",
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSecondaryContainer,
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                }
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_soundbar_waves),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer),
-                    modifier = GlanceModifier.width(96.dp).height(64.dp),
-                )
-            }
-        }
-        Spacer(GlanceModifier.height(8.dp))
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().height(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            repeat(10) { index ->
-                val active = index < activeSegments
-                Box(
-                    modifier = GlanceModifier.defaultWeight().height(8.dp)
-                        .background(
-                            if (active) GlanceTheme.colors.primary else GlanceTheme.colors.surfaceVariant,
-                        )
-                        .cornerRadius(4.dp),
-                ) { }
-                if (index < 9) Spacer(GlanceModifier.width(4.dp))
-            }
-        }
-        Spacer(GlanceModifier.height(8.dp))
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().height(56.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TallStepButton(
-                modifier = GlanceModifier.defaultWeight(),
-                label = "−5",
-                enabled = canControl && volume != null && volume > 0,
-                delta = -5,
-            )
-            Spacer(GlanceModifier.width(8.dp))
-            TallStepButton(
-                modifier = GlanceModifier.defaultWeight(),
-                label = "+5",
-                enabled = canControl && volume != null && volume < 100,
-                delta = 5,
+            Text(
+                text = "Set up a soundbar",
+                maxLines = 2,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = if (size.height < 100.dp) 10.sp else if (largeText) 14.sp else 16.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
             )
         }
     }
 }
 
 @Composable
-private fun TallStepButton(
-    modifier: GlanceModifier,
-    label: String,
-    enabled: Boolean,
-    delta: Int,
-) {
-    val action = actionRunCallback<AdjustVolumeAction>(actionParametersOf(DeltaKey to delta))
-    val bg = if (enabled) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.surfaceVariant
-    val fg = if (enabled) GlanceTheme.colors.onPrimaryContainer else GlanceTheme.colors.onSurfaceVariant
-    var chipModifier = modifier.height(56.dp).background(bg).cornerRadius(18.dp)
-    if (enabled) chipModifier = chipModifier.clickable(action)
-    Box(modifier = chipModifier, contentAlignment = Alignment.Center) {
+private fun UnreachableWidget(size: androidx.compose.ui.unit.DpSize, largeText: Boolean, openAppIntent: Intent) {
+    val strip = size.width >= 200.dp && size.height < 150.dp
+    WidgetSurface {
+        if (strip) {
+            Row(
+                modifier = GlanceModifier.fillMaxSize().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Unreachable",
+                    modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openAppIntent)),
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = if (largeText) 11.sp else 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                RetryButton(modifier = GlanceModifier.width(96.dp).height(48.dp), largeText = largeText)
+            }
+        } else {
+            Box(modifier = GlanceModifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Unreachable",
+                        modifier = GlanceModifier.clickable(actionStartActivity(openAppIntent)),
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = if (largeText) 12.sp else 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                    Spacer(GlanceModifier.height(8.dp))
+                    RetryButton(
+                        modifier = GlanceModifier.width(if (size.width < 140.dp) 96.dp else 128.dp).height(48.dp),
+                        largeText = largeText,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RetryButton(modifier: GlanceModifier, largeText: Boolean) {
+    val action = actionRunCallback<RetryWidgetAction>()
+    Box(
+        modifier = modifier
+            .background(GlanceTheme.colors.primary)
+            .cornerRadius(16.dp)
+            .clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
-            text = label,
+            text = "Retry",
+            maxLines = 1,
             style = TextStyle(
-                color = fg,
-                fontSize = 16.sp,
+                color = GlanceTheme.colors.onPrimary,
+                fontSize = if (largeText) 12.sp else 14.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
     }
 }
 
+
 @Composable
-private fun IconChip(
-    iconRes: Int,
-    contentDescription: String,
-    enabled: Boolean,
-    active: Boolean,
-    action: androidx.glance.action.Action,
+private fun TooSmallWidget(largeText: Boolean) {
+    WidgetSurface {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().padding(2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Enlarge widget",
+                maxLines = 2,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = if (largeText) 8.sp else 9.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NarrowStripWidget(snapshot: SurfaceSnapshot, largeText: Boolean, openAppIntent: Intent) {
+    val interactive = snapshot.available && !snapshot.unreachable && !snapshot.reconnecting
+    val volume = snapshot.volume
+    WidgetSurface {
+        Row(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = GlanceModifier.defaultWeight()
+                    .clickable(actionStartActivity(openAppIntent)),
+            ) {
+                VolumeNumber(
+                    volume = volume,
+                    largeText = largeText,
+                    modifier = GlanceModifier,
+                    fontSizeSp = if (largeText) 15f else 22f,
+                )
+                StatusHeader(
+                    snapshot = snapshot,
+                    largeText = largeText,
+                    modifier = GlanceModifier,
+                    statusSizeSp = if (largeText) 8f else 11f,
+                )
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            PowerChip(snapshot, interactive && snapshot.powerOn != null)
+        }
+    }
+}
+
+@Composable
+private fun StatusHeader(
+    snapshot: SurfaceSnapshot,
+    largeText: Boolean,
+    modifier: GlanceModifier,
+    statusSizeSp: Float,
 ) {
+    Text(
+        text = QuickSurfaceProjector.widgetStatus(snapshot),
+        modifier = modifier,
+        maxLines = 1,
+        style = TextStyle(
+            color = GlanceTheme.colors.onSurfaceVariant,
+            fontSize = statusSizeSp.sp,
+            fontWeight = FontWeight.Medium,
+        ),
+    )
+}
+
+@Composable
+private fun PowerChip(snapshot: SurfaceSnapshot, enabled: Boolean) {
+    val active = snapshot.powerOn == true
     val bg = when {
         !enabled -> GlanceTheme.colors.surfaceVariant
-        active -> GlanceTheme.colors.primaryContainer
-        else -> GlanceTheme.colors.secondaryContainer
+        active -> GlanceTheme.colors.secondaryContainer
+        else -> GlanceTheme.colors.primary
     }
     val fg = when {
         !enabled -> GlanceTheme.colors.onSurfaceVariant
-        active -> GlanceTheme.colors.onPrimaryContainer
-        else -> GlanceTheme.colors.onSecondaryContainer
+        active -> GlanceTheme.colors.onSecondaryContainer
+        else -> GlanceTheme.colors.onPrimary
     }
+    val action = actionRunCallback<ToggleFeatureAction>(
+        actionParametersOf(FeatureKey to SoundbarFeature.POWER.wireKey),
+    )
     var modifier = GlanceModifier.size(48.dp).background(bg).cornerRadius(16.dp)
     if (enabled) modifier = modifier.clickable(action)
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Image(
-            provider = ImageProvider(iconRes),
-            contentDescription = contentDescription,
+            provider = ImageProvider(R.drawable.ic_tile_power),
+            contentDescription = if (active) "Turn soundbar off" else "Turn soundbar on",
             colorFilter = ColorFilter.tint(fg),
             modifier = GlanceModifier.size(22.dp),
         )
@@ -460,26 +309,322 @@ private fun IconChip(
 }
 
 @Composable
-private fun VolumeStepChip(
+private fun MuteChip(snapshot: SurfaceSnapshot, enabled: Boolean) {
+    val muted = snapshot.muted == true
+    val bg = when {
+        !enabled -> GlanceTheme.colors.surfaceVariant
+        muted -> GlanceTheme.colors.primary
+        else -> GlanceTheme.colors.secondaryContainer
+    }
+    val fg = when {
+        !enabled -> GlanceTheme.colors.onSurfaceVariant
+        muted -> GlanceTheme.colors.onPrimary
+        else -> GlanceTheme.colors.onSecondaryContainer
+    }
+    val action = actionRunCallback<ToggleFeatureAction>(
+        actionParametersOf(FeatureKey to SoundbarFeature.MUTE.wireKey),
+    )
+    var modifier = GlanceModifier.size(48.dp).background(bg).cornerRadius(16.dp)
+    if (enabled) modifier = modifier.clickable(action)
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_mute),
+            contentDescription = "Mute soundbar",
+            colorFilter = ColorFilter.tint(fg),
+            modifier = GlanceModifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun StepButton(
     modifier: GlanceModifier,
+    label: String,
     enabled: Boolean,
     delta: Int,
+    largeText: Boolean,
 ) {
     val action = actionRunCallback<AdjustVolumeAction>(actionParametersOf(DeltaKey to delta))
-    val bg = if (enabled) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.surfaceVariant
-    val fg = if (enabled) GlanceTheme.colors.onSecondaryContainer else GlanceTheme.colors.onSurfaceVariant
-    val label = if (delta > 0) "+$delta" else "−${-delta}"
-    var chipModifier = modifier.height(48.dp).background(bg).cornerRadius(16.dp)
+    val bg = if (enabled) GlanceTheme.colors.primaryContainer else GlanceTheme.colors.surfaceVariant
+    val fg = if (enabled) GlanceTheme.colors.onPrimaryContainer else GlanceTheme.colors.onSurfaceVariant
+    var chipModifier = modifier.background(bg).cornerRadius(18.dp)
     if (enabled) chipModifier = chipModifier.clickable(action)
     Box(modifier = chipModifier, contentAlignment = Alignment.Center) {
         Text(
             text = label,
+            maxLines = 1,
             style = TextStyle(
                 color = fg,
-                fontSize = 14.sp,
+                fontSize = if (largeText) 13.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
             ),
         )
+    }
+}
+
+@Composable
+private fun VolumeNumber(
+    volume: Int?,
+    largeText: Boolean,
+    modifier: GlanceModifier,
+    fontSizeSp: Float,
+) {
+    Text(
+        text = volume?.let { "$it" } ?: "—",
+        modifier = modifier,
+        maxLines = 1,
+        style = TextStyle(
+            color = GlanceTheme.colors.onSurface,
+            fontSize = fontSizeSp.sp,
+            fontWeight = FontWeight.Bold,
+        ),
+    )
+}
+
+/** 4×3 / launcher-resized tall: status + power/mute, large number, −5/+5. No meter or artwork. */
+@Composable
+private fun TallWidget(
+    snapshot: SurfaceSnapshot,
+    size: androidx.compose.ui.unit.DpSize,
+    largeText: Boolean,
+    openAppIntent: Intent,
+) {
+    val interactive = snapshot.available && !snapshot.unreachable && !snapshot.reconnecting
+    val canControl = interactive && snapshot.powerOn != false
+    val volume = snapshot.volume
+    val padding = 4.dp
+    val stepHeight = 48.dp
+    WidgetSurface {
+        Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = padding)) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusHeader(
+                    snapshot = snapshot,
+                    largeText = largeText,
+                    modifier = GlanceModifier.defaultWeight()
+                        .clickable(actionStartActivity(openAppIntent)),
+                    statusSizeSp = if (largeText) 10f else 11f,
+                )
+                PowerChip(snapshot, interactive && snapshot.powerOn != null)
+                Spacer(GlanceModifier.width(6.dp))
+                MuteChip(snapshot, canControl && snapshot.muted != null)
+            }
+            Box(
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight()
+                    .clickable(actionStartActivity(openAppIntent)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                VolumeNumber(
+                    volume = volume,
+                    largeText = largeText,
+                    modifier = GlanceModifier,
+                    fontSizeSp = if (largeText) 18f else 36f,
+                )
+            }
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(stepHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().height(stepHeight),
+                    label = "−5",
+                    enabled = canControl && volume != null && volume > 0,
+                    delta = -5,
+                    largeText = largeText,
+                )
+                Spacer(GlanceModifier.width(8.dp))
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().height(stepHeight),
+                    label = "+5",
+                    enabled = canControl && volume != null && volume < 100,
+                    delta = 5,
+                    largeText = largeText,
+                )
+            }
+        }
+    }
+}
+
+/** Launcher 2×2 (~150×180): status + power, volume + mute, then −5/+5 filling the rest. */
+@Composable
+private fun Launcher2x2Widget(
+    snapshot: SurfaceSnapshot,
+    largeText: Boolean,
+    openAppIntent: Intent,
+) {
+    val interactive = snapshot.available && !snapshot.unreachable && !snapshot.reconnecting
+    val canControl = interactive && snapshot.powerOn != false
+    val volume = snapshot.volume
+    WidgetSurface {
+        Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusHeader(
+                    snapshot = snapshot,
+                    largeText = largeText,
+                    modifier = GlanceModifier.defaultWeight()
+                        .clickable(actionStartActivity(openAppIntent)),
+                    statusSizeSp = if (largeText) 10f else 13f,
+                )
+                PowerChip(snapshot, interactive && snapshot.powerOn != null)
+            }
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VolumeNumber(
+                    volume = volume,
+                    largeText = largeText,
+                    modifier = GlanceModifier.defaultWeight()
+                        .clickable(actionStartActivity(openAppIntent)),
+                    fontSizeSp = if (largeText) 18f else 32f,
+                )
+                MuteChip(snapshot, canControl && snapshot.muted != null)
+            }
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+                    label = "−5",
+                    enabled = canControl && volume != null && volume > 0,
+                    delta = -5,
+                    largeText = largeText,
+                )
+                Spacer(GlanceModifier.width(6.dp))
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+                    label = "+5",
+                    enabled = canControl && volume != null && volume < 100,
+                    delta = 5,
+                    largeText = largeText,
+                )
+            }
+        }
+    }
+}
+
+/** About 150×150: volume with status beneath, plus power, then −5 and +5. */
+@Composable
+private fun Compact150Widget(
+    snapshot: SurfaceSnapshot,
+    largeText: Boolean,
+    openAppIntent: Intent,
+) {
+    val interactive = snapshot.available && !snapshot.unreachable && !snapshot.reconnecting
+    val canControl = interactive && snapshot.powerOn != false
+    val volume = snapshot.volume
+    WidgetSurface {
+        Column(modifier = GlanceModifier.fillMaxSize().padding(4.dp)) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight()
+                        .clickable(actionStartActivity(openAppIntent)),
+                ) {
+                    VolumeNumber(
+                        volume = volume,
+                        largeText = largeText,
+                        modifier = GlanceModifier,
+                        fontSizeSp = if (largeText) 17f else 30f,
+                    )
+                    StatusHeader(
+                        snapshot = snapshot,
+                        largeText = largeText,
+                        modifier = GlanceModifier,
+                        statusSizeSp = if (largeText) 8f else 11f,
+                    )
+                }
+                PowerChip(snapshot, interactive && snapshot.powerOn != null)
+            }
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().height(48.dp),
+                    label = "−5",
+                    enabled = canControl && volume != null && volume > 0,
+                    delta = -5,
+                    largeText = largeText,
+                )
+                Spacer(GlanceModifier.width(6.dp))
+                StepButton(
+                    modifier = GlanceModifier.defaultWeight().height(48.dp),
+                    label = "+5",
+                    enabled = canControl && volume != null && volume < 100,
+                    delta = 5,
+                    largeText = largeText,
+                )
+            }
+        }
+    }
+}
+
+/** 4×1 strip: volume/status then −5, +5, mute (when wide enough) and power in one 48 dp row. */
+@Composable
+private fun StripWidget(
+    snapshot: SurfaceSnapshot,
+    size: androidx.compose.ui.unit.DpSize,
+    largeText: Boolean,
+    openAppIntent: Intent,
+) {
+    val interactive = snapshot.available && !snapshot.unreachable && !snapshot.reconnecting
+    val canControl = interactive && snapshot.powerOn != false
+    val volume = snapshot.volume
+    val showMute = WidgetLayoutPolicy.stripShowsMute(size.width.value, if (largeText) 2f else 1f)
+    WidgetSurface {
+        Row(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = GlanceModifier.defaultWeight()
+                    .clickable(actionStartActivity(openAppIntent)),
+            ) {
+                VolumeNumber(
+                    volume = volume,
+                    largeText = largeText,
+                    modifier = GlanceModifier,
+                    fontSizeSp = if (largeText) 10f else 14f,
+                )
+                StatusHeader(
+                    snapshot = snapshot,
+                    largeText = largeText,
+                    modifier = GlanceModifier,
+                    statusSizeSp = if (largeText) 7f else 10f,
+                )
+            }
+            Spacer(GlanceModifier.width(6.dp))
+            StepButton(
+                modifier = GlanceModifier.width(48.dp).height(48.dp),
+                label = "−5",
+                enabled = canControl && volume != null && volume > 0,
+                delta = -5,
+                largeText = largeText,
+            )
+            Spacer(GlanceModifier.width(4.dp))
+            StepButton(
+                modifier = GlanceModifier.width(48.dp).height(48.dp),
+                label = "+5",
+                enabled = canControl && volume != null && volume < 100,
+                delta = 5,
+                largeText = largeText,
+            )
+            if (showMute) {
+                Spacer(GlanceModifier.width(4.dp))
+                MuteChip(snapshot, canControl && snapshot.muted != null)
+            }
+            Spacer(GlanceModifier.width(4.dp))
+            PowerChip(snapshot, interactive && snapshot.powerOn != null)
+        }
     }
 }
 
@@ -491,14 +636,7 @@ class ToggleFeatureAction : ActionCallback {
         val key = parameters[FeatureKey] ?: return
         val feature = SoundbarFeature.byWireKey[key] ?: return
         val container = (context.applicationContext as BravissimaApplication).container
-        val repository = container.repository
-        if (repository.state.value.link != LinkPhase.CONNECTED) {
-            repository.connectStored()
-        }
-        if (repository.state.value.link == LinkPhase.CONNECTED) {
-            repository.toggle(feature)
-        }
-        SoundbarWidget().updateAll(context)
+        container.surfaceActions.toggleFeature(feature, glanceId)
     }
 }
 
@@ -506,15 +644,13 @@ class AdjustVolumeAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val delta = parameters[DeltaKey] ?: return
         val container = (context.applicationContext as BravissimaApplication).container
-        val repository = container.repository
-        if (repository.state.value.link != LinkPhase.CONNECTED) {
-            repository.connectStored()
-        }
-        val state = repository.state.value
-        val current = state.level(SoundbarFeature.VOLUME) ?: container.surfaceCache.read()?.volume ?: return
-        if (state.powerOn == false) return
-        val target = QuickSurfaceProjector.adjustVolume(current, delta, state.powerOn ?: true) ?: return
-        repository.set(SoundbarFeature.VOLUME, FeatureValue.Level(target))
-        SoundbarWidget().updateAll(context)
+        container.surfaceActions.adjustVolume(delta, glanceId)
+    }
+}
+
+class RetryWidgetAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val container = (context.applicationContext as BravissimaApplication).container
+        container.surfaceActions.retry(glanceId)
     }
 }

@@ -29,24 +29,29 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 - **Binding** — `TextMorph` with `AppMotion.textMorphDuration` (fast tier; `odometer()` for Volume, `numbers/groups/fade` for other levels)
 - **Tag** — `OBSERVED`
 
-### Quick-toggle tiles and connected choice groups
-- **Intent** — Immediate, non-bouncing confirmation: container/ink colours ease and the check glyph scales into its fixed slot without reflowing neighbours.
-- **Binding** — `AppMotion.fastEffects` in `QuickToggleTile` and `ConnectedChoiceGrid`
+### Connected choice groups
+- **Intent** — Immediate confirmation without spatial travel: the selected option changes to a fully rounded filled pill while labels stay centred; no check glyph or reserved slot can reflow neighbours.
+- **Binding** — `AppMotion.fastEffects` in `ConnectedChoiceGrid` / `ChoiceButton`
 - **Tag** — `OBSERVED`
 
-### Top-level destination change (Navigation 3)
-- **Intent** — Unordered peer destinations cross-fade calmly without spatial travel.
-- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `NavDisplay`
+### Keyboard / D-pad focus ring
+- **Intent** — Keyboard and D-pad focus is unmistakable without motion; a static 3 dp ring sits 2 dp outside the control shape. Touch presses never show it.
+- **Binding** — `Modifier.bravissimaFocusRing` (`Interaction.kt`), no animation
 - **Tag** — `OBSERVED`
 
-### System category change
-- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce.
-- **Binding** — `AppMotion.defaultEffects` / `AppMotion.fastEffects` in `SystemScreen`
+### Top-level destination change and compact Settings details (Navigation 3)
+- **Intent** — Peer tabs cross-fade calmly; a compact Settings detail enters/leaves with a short reversible spatial slide plus fade so predictive Back previews the list; reduced motion uses a plain fade and keyboard-initiated changes do not animate.
+- **Binding** — `AppMotion.defaultSpatial` / `defaultEffects` / `fastEffects` in `NavDisplay` (transition, pop and predictive-pop specs)
+- **Tag** — `OBSERVED`
+
+### Settings category change (wide) and Technical details
+- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce, started immediately on tap. Technical details expands below its header only; press feedback is limited to the header.
+- **Binding** — `AppMotion.defaultEffects` / `fastEffects` in `SettingsScreen`
 - **Tag** — `OBSERVED`
 
 ### Quick Controls sheet
-- **Intent** — Everyday sheet follows swipe and scrim gestures; Close/Escape hide before the activity finishes.
-- **Binding** — M3 `ModalBottomSheet` + `sheetState.hide()` in `QuickControlsSheet`
+- **Intent** — Everyday sheet follows swipe, scrim, Back and TalkBack dismiss; no Close target sits beside Power. Escape hides before the activity finishes.
+- **Binding** — M3 `ModalBottomSheet` + `sheetState.hide()` in `QuickControlsSheet`; dismiss custom accessibility action
 - **Tag** — `OBSERVED`
 
 ### Onboarding hero entrance
@@ -70,7 +75,8 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 ## Exceptions
 - `SoundbarHero` — waves and glow snap to the resting level when `MotionDurationScale` is zero.
 - `SoundFieldOrb` — deliberately static artwork; no loop, safe under Remove Animations.
-- `FeatureSlider` — dragging uses the direct thumb fraction; only non-drag track fill eases.
+- `FeatureSlider` — dragging is relative to the thumb and direct; single steps/hold repeats commit optimistically and roll digits only for single steps. Focus ring is drawn statically around the handle.
+- `SettingsScreen` — compact detail slide driven by NavDisplay back progress; wide category fade starts on tap; keyboard changes use no transition; reduced motion uses a plain fade.
 
 ## Frequency map
 - **Never animate** — decorative loops, chart/list data rows.

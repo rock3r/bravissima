@@ -26,6 +26,8 @@ class SurfaceCache(context: Context) {
             supportsSoundField = prefs.getBoolean(KEY_SUPPORTS_SOUND_FIELD, false),
             supportsVoiceEnhancer = prefs.getBoolean(KEY_SUPPORTS_VOICE, false),
             updatedAtMillis = prefs.getLong(KEY_UPDATED, 0L),
+            reconnecting = prefs.getBoolean(KEY_RECONNECTING, false),
+            unreachable = prefs.getBoolean(KEY_UNREACHABLE, false),
         )
     }
 
@@ -45,6 +47,8 @@ class SurfaceCache(context: Context) {
             .putBoolean(KEY_SUPPORTS_SOUND_FIELD, snapshot.supportsSoundField)
             .putBoolean(KEY_SUPPORTS_VOICE, snapshot.supportsVoiceEnhancer)
             .putLong(KEY_UPDATED, snapshot.updatedAtMillis)
+            .putBoolean(KEY_RECONNECTING, snapshot.reconnecting)
+            .putBoolean(KEY_UNREACHABLE, snapshot.unreachable)
             .apply()
     }
 
@@ -76,5 +80,7 @@ class SurfaceCache(context: Context) {
         const val KEY_SUPPORTS_SOUND_FIELD = "supports_sound_field"
         const val KEY_SUPPORTS_VOICE = "supports_voice"
         const val KEY_UPDATED = "updated"
+        const val KEY_RECONNECTING = "reconnecting"
+        const val KEY_UNREACHABLE = "unreachable"
     }
 }

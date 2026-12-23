@@ -16,9 +16,11 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.transport.TcpSoundbarTransport
 import androidx.glance.appwidget.updateAll
 import dev.sebastiano.bravissima.quick.QuickSurfaceProjector
+import dev.sebastiano.bravissima.quick.SurfaceActionCoordinator
 import dev.sebastiano.bravissima.quick.SurfaceCache
 import dev.sebastiano.bravissima.quick.requestTileRefresh
 import dev.sebastiano.bravissima.widget.SoundbarWidget
+import dev.sebastiano.bravissima.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +60,7 @@ class AppContainer(context: Context) {
             grpcRepository.removeKeys()
             surfaceCache.clear()
             requestTileRefresh(appContext)
-            runCatching { SoundbarWidget().updateAll(appContext) }
+            runCatching { WidgetUpdater.refreshAll(appContext) }
         },
     )
     val grpcRepository: GrpcRepository = GrpcRepository(
@@ -67,6 +69,18 @@ class AppContainer(context: Context) {
         uniqueIdProvider = { repository.stored.value?.uniqueId },
         scheduleBackgroundRefresh = { GrpcRefreshScheduler.schedule(appContext) },
         cancelBackgroundRefresh = { GrpcRefreshScheduler.cancel(appContext) },
+    )
+    val surfaceActions: SurfaceActionCoordinator = SurfaceActionCoordinator(
+        scope = appScope,
+        repository = repository,
+        cache = surfaceCache,
+        updateWidget = { glanceId ->
+            if (glanceId != null) {
+                WidgetUpdater.refreshOne(appContext, glanceId)
+            } else {
+                WidgetUpdater.refreshAll(appContext)
+            }
+        },
     )
 
     init {
@@ -98,11 +112,13 @@ class AppContainer(context: Context) {
                         a.input == b.input && a.name == b.name &&
                         a.supportsNightMode == b.supportsNightMode &&
                         a.supportsSoundField == b.supportsSoundField &&
-                        a.supportsVoiceEnhancer == b.supportsVoiceEnhancer
+                        a.supportsVoiceEnhancer == b.supportsVoiceEnhancer &&
+                        a.reconnecting == b.reconnecting &&
+                        a.unreachable == b.unreachable
                 }
                 .collect { snapshot ->
                     if (snapshot.available || snapshot.live) surfaceCache.write(snapshot)
-                    runCatching { SoundbarWidget().updateAll(appContext) }
+                    runCatching { WidgetUpdater.refreshAll(appContext) }
                 }
         }
     }
