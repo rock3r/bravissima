@@ -642,25 +642,29 @@ private fun NoticeOverlay(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        LaunchedEffect(addressNotice) {
+            if (addressNotice != null) {
+                delay(5_000)
+                vm.dismissAddressNotice()
+            }
+        }
         addressNotice?.let { notice ->
-            FloatingNotice(
-                text = notice,
-                primaryLabel = "Dismiss",
-                onPrimary = vm::dismissAddressNotice,
-            )
+            FloatingNotice(text = notice)
         }
         val shownError = delayedOfflineError
+        LaunchedEffect(shownError) {
+            if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
+                delay(5_000)
+                vm.dismissError()
+                onDelayedOfflineError(null)
+                onOfflineSinceElapsed(null)
+            }
+        }
         if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
             FloatingNotice(
                 text = shownError,
-                primaryLabel = "Retry",
-                onPrimary = vm::retry,
-                secondaryLabel = "Dismiss",
-                onSecondary = {
-                    vm.dismissError()
-                    onDelayedOfflineError(null)
-                    onOfflineSinceElapsed(null)
-                },
+                actionLabel = "Retry",
+                onAction = vm::retry,
             )
         }
     }
@@ -717,10 +721,8 @@ private fun BravissimaNavItem(
 @Composable
 private fun FloatingNotice(
     text: String,
-    primaryLabel: String,
-    onPrimary: () -> Unit,
-    secondaryLabel: String? = null,
-    onSecondary: (() -> Unit)? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Surface(
@@ -733,7 +735,8 @@ private fun FloatingNotice(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = 14.dp, end = if (actionLabel != null) 6.dp else 14.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -742,10 +745,9 @@ private fun FloatingNotice(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
-            if (secondaryLabel != null && onSecondary != null) {
-                TextButton(onClick = onSecondary, modifier = Modifier.heightIn(min = 48.dp)) { Text(secondaryLabel) }
+            if (actionLabel != null && onAction != null) {
+                TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) { Text(actionLabel) }
             }
-            TextButton(onClick = onPrimary, modifier = Modifier.heightIn(min = 48.dp)) { Text(primaryLabel) }
         }
     }
 }

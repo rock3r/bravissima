@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 — 2026-12-24
+
+- **Snackbars:** removed Dismiss buttons; transient notices now dismiss automatically after 5 seconds. Connection-failure snackbars keep their Retry action.
+
 ## 1.5.1 — 2026-12-24
 
 Follow-up fixes from the second main-app panel and surfaces review.
