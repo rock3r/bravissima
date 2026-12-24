@@ -513,7 +513,7 @@ private fun VolumeNumber(
     )
 }
 
-/** Tall: name/status, Mute, Power on top; then −5, number, +5 filling the remaining height. */
+/** Tall/lock screen: name or exception, Mute and Power on top; large number; −5/+5 footer. */
 @Composable
 private fun TallWidget(
     snapshot: SurfaceSnapshot,
@@ -525,35 +525,44 @@ private fun TallWidget(
     val powerOn = snapshot.powerOn
     val canControl = interactive && powerOn != false
     val volume = snapshot.volume
-    val stepHeight = 48.dp
+    val tall = size.height >= 190.dp
+    val stepHeight = if (tall) 64.dp else 48.dp
     WidgetSurface {
         Column(modifier = GlanceModifier.fillMaxSize().padding(8.dp)) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth().height(48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (largeText) {
-                    Spacer(GlanceModifier.defaultWeight())
-                } else {
-                    Text(
-                        text = headerLabel(snapshot),
-                        modifier = GlanceModifier.defaultWeight()
-                            .clickable(actionStartActivity(popupIntent)),
-                        maxLines = 2,
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurface,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                }
+                Text(
+                    text = headerLabel(snapshot),
+                    modifier = GlanceModifier.defaultWeight()
+                        .clickable(actionStartActivity(popupIntent)),
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = if (largeText) 9.sp else 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
                 MuteChip(snapshot, canControl && snapshot.muted != null)
                 Spacer(GlanceModifier.width(8.dp))
                 PowerChip(snapshot, interactive && powerOn != null)
             }
-            Spacer(GlanceModifier.height(8.dp))
+            Box(
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight()
+                    .clickable(actionStartActivity(popupIntent)),
+                contentAlignment = Alignment.Center,
+            ) {
+                VolumeNumber(
+                    volume = volume,
+                    largeText = largeText,
+                    normalFont = if (tall) 44f else 34f,
+                    color = if (powerOn == false) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
+                    modifier = GlanceModifier,
+                )
+            }
             Row(
-                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                modifier = GlanceModifier.fillMaxWidth().height(stepHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StepButton(
@@ -562,22 +571,8 @@ private fun TallWidget(
                     enabled = canControl && volume != null && volume > 0,
                     delta = -5,
                     largeText = largeText,
-                    fontSizeNormal = 18f,
+                    fontSizeNormal = if (tall) 20f else 18f,
                 )
-                Spacer(GlanceModifier.width(8.dp))
-                Box(
-                    modifier = GlanceModifier.defaultWeight().fillMaxHeight()
-                        .clickable(actionStartActivity(popupIntent)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    VolumeNumber(
-                        volume = volume,
-                        largeText = largeText,
-                        normalFont = 40f,
-                        color = if (powerOn == false) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
-                        modifier = GlanceModifier,
-                    )
-                }
                 Spacer(GlanceModifier.width(8.dp))
                 StepButton(
                     modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
@@ -585,7 +580,7 @@ private fun TallWidget(
                     enabled = canControl && volume != null && volume < 100,
                     delta = 5,
                     largeText = largeText,
-                    fontSizeNormal = 18f,
+                    fontSizeNormal = if (tall) 20f else 18f,
                 )
             }
         }

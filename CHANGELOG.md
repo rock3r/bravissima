@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3 — 2026-12-24
+
+- **Lock-screen widget:** tall/lock-screen layout now matches the redesigned widget: name/status with Mute and Power on top, large centred volume number, and a −5/+5 footer. On taller layouts the footer grows to 64 dp.
+
 ## 1.5.2 — 2026-12-24
 
 - **Snackbars:** removed Dismiss buttons; transient notices now dismiss automatically after 5 seconds. Connection-failure snackbars keep their Retry action.
