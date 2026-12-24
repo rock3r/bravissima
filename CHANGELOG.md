@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4 — 2026-12-25
+
+- **Lock-screen widget redesign:** warm-dark "listening stage" card with sound-field artwork and apricot glow, device name + status line, instrument volume readout with 5-segment meter, and stateful controls: active shows Mute/Power header + −5/+5 footer; standby shows a full-width Turn on button. Fixes the clipped compact layout.
+
 ## 1.5.3 — 2026-12-24
 
 - **Lock-screen widget:** tall/lock-screen layout now matches the redesigned widget: name/status with Mute and Power on top, large centred volume number, and a −5/+5 footer. On taller layouts the footer grows to 64 dp.
