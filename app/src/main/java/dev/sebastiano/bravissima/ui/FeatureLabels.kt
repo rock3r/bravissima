@@ -63,9 +63,9 @@ object FeatureLabels {
             else -> option.replaceFirstChar { it.uppercase() }
         }
         SoundbarFeature.DUAL_MONO -> when (option) {
-            "main" -> "Main"
-            "sub" -> "Sub"
-            "main_sub" -> "Main + Sub"
+            "main" -> "Main audio"
+            "sub" -> "Second audio"
+            "main_sub" -> "Both"
             else -> option
         }
         SoundbarFeature.BT_CONNECTION_QUALITY -> when (option) {
@@ -101,14 +101,12 @@ object FeatureLabels {
         SoundbarFeature.VOICE_ZOOM_LEVEL -> null
         SoundbarFeature.IMAX_ENHANCED -> null
         SoundbarFeature.AV_SYNC -> "Delays audio to match the picture"
-        SoundbarFeature.DUAL_MONO -> "Choose which audio feeds each speaker channel"
         SoundbarFeature.DRC -> "Compresses loud peaks on Dolby content"
         SoundbarFeature.AUTO_VOLUME -> "Keeps volume consistent between sources"
         SoundbarFeature.HDMI_CEC -> "Control the soundbar with your TV remote"
         SoundbarFeature.HDMI_PASSTHROUGH -> "Sends video and audio to the TV while the soundbar is in standby"
         SoundbarFeature.HDMI_STANDBY_LINK -> "Turns the soundbar on and off with the TV"
         SoundbarFeature.HDMI_ARC -> "Uses the HDMI connection to send TV audio to the soundbar"
-        SoundbarFeature.BT_CONNECTION_QUALITY -> "Prioritize sound quality or a stable connection"
         SoundbarFeature.AUTO_STANDBY -> "Powers the soundbar off after a period of inactivity"
         SoundbarFeature.NETWORK_BT_STANDBY -> "Keeps the soundbar reachable on the network or Bluetooth"
         SoundbarFeature.AUTO_UPDATE -> null

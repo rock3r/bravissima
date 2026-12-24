@@ -10,14 +10,6 @@ class LevelControlMathTest {
     private val bass = LevelRange(-10, 10, 1)
 
     @Test
-    fun trackTapMovesOneStepTowardTheTapInsteadOfJumping() {
-        assertEquals(27, volume.tapStep(26, 0.9f))
-        assertEquals(25, volume.tapStep(26, 0.1f))
-        assertEquals(26, volume.tapStep(26, 0.26f))
-        assertEquals(99, volume.tapStep(100, 0.95f))
-    }
-
-    @Test
     fun singleStepsRespectLimitsAndBipolarRange() {
         assertEquals(0, volume.stepOnce(0, -1))
         assertEquals(100, volume.stepOnce(100, 1))

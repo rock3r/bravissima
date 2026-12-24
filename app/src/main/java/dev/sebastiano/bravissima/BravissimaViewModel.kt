@@ -71,6 +71,9 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     private val _managementLoading = MutableStateFlow(false)
     val managementLoading: StateFlow<Boolean> = _managementLoading.asStateFlow()
 
+    private val _pendingInput = MutableStateFlow<String?>(null)
+    val pendingInput: StateFlow<String?> = _pendingInput.asStateFlow()
+
     init {
         viewModelScope.launch {
             val stored = repository.stored.filterNotNull().firstOrNull()
@@ -297,7 +300,22 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setChoice(feature: SoundbarFeature, value: String) {
+        if (feature == SoundbarFeature.INPUT && state.value.powerOn == false) {
+            viewModelScope.launch {
+                _pendingInput.value = value
+                try {
+                    repository.selectInputFromStandby(value)
+                } finally {
+                    _pendingInput.value = null
+                }
+            }
+            return
+        }
         viewModelScope.launch { repository.set(feature, FeatureValue.Choice(value)) }
+    }
+
+    fun setVoiceZoom(level: Int?) {
+        viewModelScope.launch { repository.setVoiceZoom(level) }
     }
 
     fun renameDevice(name: String) {

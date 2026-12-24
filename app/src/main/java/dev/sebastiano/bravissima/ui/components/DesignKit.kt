@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -38,14 +39,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -62,7 +61,7 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import kotlin.math.max
 
-/** Shared M3 switch: on shows a check; off stays clean with no cross glyph. */
+/** Shared M3 switch with explicit state colours, including a visible checked disabled track. */
 @Composable
 fun BravissimaSwitch(
     checked: Boolean,
@@ -70,11 +69,30 @@ fun BravissimaSwitch(
     modifier: Modifier = Modifier,
     onCheckedChange: ((Boolean) -> Unit)? = null,
 ) {
+    val cs = MaterialTheme.colorScheme
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = cs.onPrimary,
+            checkedTrackColor = cs.primary,
+            checkedBorderColor = Color.Transparent,
+            checkedIconColor = cs.onPrimary,
+            uncheckedThumbColor = cs.outline,
+            uncheckedTrackColor = cs.surfaceContainerHighest,
+            uncheckedBorderColor = cs.outline,
+            uncheckedIconColor = cs.surface,
+            disabledCheckedThumbColor = cs.surface,
+            disabledCheckedTrackColor = cs.onSurface.copy(alpha = 0.48f),
+            disabledCheckedBorderColor = Color.Transparent,
+            disabledCheckedIconColor = cs.onSurface,
+            disabledUncheckedThumbColor = cs.outline.copy(alpha = 0.55f),
+            disabledUncheckedTrackColor = cs.surfaceContainerHighest,
+            disabledUncheckedBorderColor = cs.outline.copy(alpha = 0.38f),
+            disabledUncheckedIconColor = cs.surface,
+        ),
         thumbContent = {
             if (checked) {
                 Icon(
@@ -94,7 +112,12 @@ fun BravissimaSwitch(
 fun rememberBravissimaTopBarScrollBehavior(): TopAppBarScrollBehavior =
     TopAppBarDefaults.pinnedScrollBehavior()
 
-/** One top-bar pattern: stable title/status area, optional up, and end-aligned actions. */
+/**
+ * One Material top app bar for every screen. When there is no subtitle the title,
+ * navigation icon and actions share one centred line; with a subtitle the title block
+ * stays vertically centred and the bar grows with large text. Header colour runs behind
+ * the status bar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BravissimaTopBar(
@@ -109,7 +132,6 @@ fun BravissimaTopBar(
     val backSource = remember { MutableInteractionSource() }
     TopAppBar(
         modifier = modifier,
-        windowInsets = WindowInsets(0, 0, 0, 0),
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = cs.surface,
@@ -127,24 +149,31 @@ fun BravissimaTopBar(
             }
         },
         title = {
-            Column {
+            Column(verticalArrangement = Arrangement.Center) {
                 Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                Crossfade(
-                    targetState = subtitle.orEmpty(),
-                    animationSpec = AppMotion.fastEffects(),
-                    label = "topbar-status",
-                ) { text ->
-                    Text(
-                        text = text.ifEmpty { "\u00A0" },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (text.isEmpty()) Color.Transparent else cs.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = if (text.isNotEmpty()) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-                    )
+                if (!subtitle.isNullOrBlank()) {
+                    Crossfade(
+                        targetState = subtitle,
+                        animationSpec = AppMotion.fastEffects(),
+                        label = "topbar-status",
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
             }
         },
-        actions = { actions() },
+        actions = {
+            Row(
+                modifier = Modifier.padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { actions() }
+        },
     )
 }
 
@@ -178,7 +207,6 @@ fun ContextStrip(
     }
 }
 
-/** Daily quick toggle tile: label + switch; kept compact for embedded grids. */
 @Composable
 fun QuickToggleTile(
     feature: SoundbarFeature,
@@ -194,12 +222,12 @@ fun QuickToggleTile(
     val cs = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val container by animateColorAsState(
-        targetValue = if (on) cs.secondaryContainer else cs.surfaceContainerHigh,
+        targetValue = if (on) cs.primaryContainer else cs.surfaceContainerHighest,
         animationSpec = AppMotion.fastEffects(),
         label = "tile-container",
     )
     val content by animateColorAsState(
-        targetValue = if (on) cs.onSecondaryContainer else cs.onSurface,
+        targetValue = if (on) cs.onPrimaryContainer else cs.onSurface,
         animationSpec = AppMotion.fastEffects(),
         label = "tile-content",
     )
@@ -217,11 +245,7 @@ fun QuickToggleTile(
                 role = Role.Switch,
                 interactionSource = source,
                 onValueChange = onToggle,
-            )
-            .semantics {
-                contentDescription = FeatureLabels.shortLabel(feature)
-                stateDescription = if (on) "On" else "Off"
-            },
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -276,6 +300,10 @@ fun QuickToggleGrid(
     }
 }
 
+/**
+ * One shared choice-setting template: title, optional single-line description (4 dp),
+ * then the choice group (8 dp). Callers add 24 dp between settings.
+ */
 @Composable
 fun FeatureChoiceRow(
     feature: SoundbarFeature,
@@ -283,15 +311,19 @@ fun FeatureChoiceRow(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     showLabel: Boolean = true,
+    pendingValue: String? = null,
+    tonalSelection: Boolean = false,
     onSelect: (String) -> Unit,
 ) {
     val snapshot = state.snapshot(feature)
     if (!snapshot.isAvailable) return
     val spec = feature.spec as? ValueSpec.Choice ?: return
     val current = snapshot.value?.choiceOrNull
-    val options = spec.selectable
+    // Always put Off first; remaining options keep their protocol order.
+    val options = spec.selectable.sortedBy { if (it.equals("off", ignoreCase = true)) 0 else 1 }
     val label = FeatureLabels.label(feature)
-    Column(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val shown = pendingValue ?: current
+    Column(modifier.fillMaxWidth()) {
         if (showLabel) {
             Text(
                 text = label,
@@ -299,22 +331,26 @@ fun FeatureChoiceRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             FeatureLabels.hint(feature)?.let { hint ->
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = hint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.height(8.dp))
         }
         ConnectedChoiceGrid(
             labels = options.map { FeatureLabels.choice(feature, it) },
-            selectedIndex = options.indexOf(current),
+            selectedIndex = options.indexOf(shown),
             enabled = enabled,
             groupLabel = label,
-            primary = feature == SoundbarFeature.INPUT,
+            tonalSelection = tonalSelection || pendingValue != null,
+            pending = pendingValue != null,
             onSelectIndex = { index -> options.getOrNull(index)?.let(onSelect) },
         )
         if (current != null && current !in options) {
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = "Current: ${FeatureLabels.choice(feature, current)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -331,15 +367,15 @@ fun ConnectedChoiceGrid(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     groupLabel: String? = null,
-    primary: Boolean = false,
+    tonalSelection: Boolean = false,
+    pending: Boolean = false,
     onSelectIndex: (Int) -> Unit,
 ) {
     if (labels.isEmpty()) return
-    val cs = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
-    val gap = 8.dp
+    val gap = 2.dp
     val horizontalPadding = 24.dp
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val available = maxWidth
@@ -354,7 +390,6 @@ fun ConnectedChoiceGrid(
         }
         val gapsOneRow = gap * max(0, labels.size - 1)
         val widest = widths.maxOfOrNull { it } ?: 0.dp
-        // Equal-width buttons fit one row only when the widest label fits in a segment.
         val oneRow = widest * labels.size + gapsOneRow <= available
         val twoCols = !oneRow && labels.size % 2 == 0 && widest * 2 + gap <= available
         val cols = when {
@@ -363,9 +398,7 @@ fun ConnectedChoiceGrid(
             else -> 1
         }
         Column(
-            modifier = Modifier.fillMaxWidth()
-                .then(if (groupLabel != null) Modifier.semantics { contentDescription = groupLabel } else Modifier)
-                .selectableGroup(),
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             labels.chunked(cols).forEachIndexed { rowIndex, row ->
@@ -379,8 +412,8 @@ fun ConnectedChoiceGrid(
                             label = label,
                             selected = index == selectedIndex,
                             enabled = enabled,
-                            primary = primary,
-                            groupLabel = groupLabel,
+                            tonalSelection = tonalSelection,
+                            pending = pending && index == selectedIndex,
                             onClick = { onSelectIndex(index) },
                             modifier = Modifier.weight(1f),
                         )
@@ -396,19 +429,20 @@ private fun ChoiceButton(
     label: String,
     selected: Boolean,
     enabled: Boolean,
-    primary: Boolean,
-    groupLabel: String?,
+    tonalSelection: Boolean,
+    pending: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val shape = if (selected) RoundedCornerShape(50) else RoundedCornerShape(12.dp)
+    val shape = if (selected) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
     val bg by animateColorAsState(
         targetValue = when {
             !enabled -> cs.surfaceContainerHighest
-            selected -> if (primary) cs.primary else cs.secondary
-            else -> cs.surfaceContainerHigh
+            selected && tonalSelection -> cs.primaryContainer
+            selected -> cs.primary
+            else -> cs.surfaceContainerHighest
         },
         animationSpec = AppMotion.fastEffects(),
         label = "choice-fill",
@@ -416,7 +450,8 @@ private fun ChoiceButton(
     val fg by animateColorAsState(
         targetValue = when {
             !enabled -> cs.onSurfaceVariant.copy(alpha = 0.62f)
-            selected -> if (primary) cs.onPrimary else cs.onSecondary
+            selected && tonalSelection -> cs.onPrimaryContainer
+            selected -> cs.onPrimary
             else -> cs.onSurface
         },
         animationSpec = AppMotion.fastEffects(),
@@ -425,7 +460,7 @@ private fun ChoiceButton(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .bravissimaFocusRing(source, if (selected) 28.dp else 16.dp)
+            .bravissimaFocusRing(source, if (selected) 28.dp else 14.dp)
             .clip(shape)
             .drawBehind { drawRect(bg) }
             .selectable(
@@ -436,9 +471,9 @@ private fun ChoiceButton(
                 onClick = onClick,
             )
             .padding(horizontal = 12.dp, vertical = 12.dp)
-            .semantics {
-                contentDescription = if (groupLabel != null) "$groupLabel, $label" else label
-            },
+            .then(
+                if (pending) Modifier.semantics { stateDescription = "Pending" } else Modifier,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(

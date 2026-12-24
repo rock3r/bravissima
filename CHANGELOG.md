@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 — 2026-12-24
+
+Follow-up fixes from the second main-app panel and surfaces review.
+
+- **Slider safety:** vertical scrolling that starts on a slider no longer changes a level and track taps do nothing; relative horizontal drags still start after touch slop, hold-to-repeat still commits the final value, and disabled/muted tracks are distinct.
+- **Voice zoom:** one Voice zoom single-select (Off, Low, Medium, High) under Voice enhancer; Off sends off, Low/Medium/High send on + levels 0/1/2 as one optimistic combined change with rollback.
+- **Top bar, insets and navigation:** edge-to-edge headers behind the status bar, vertically centred title/back/action line, aligned 16 dp content margins, content scrolling behind the bottom bar with bottom inset padding, icon-only navigation indicators, 32 dp detail slide on phones with predictive back, fast tab fade, tab scroll preservation, no duplicate state keys on compact↔medium resize (also fixed a resize crash caught by the regression test).
+- **Standby and settings:** standby inputs stay enabled and wake+select in one tap with pending tonal state; network standby turning off asks for confirmation; checked disabled switches keep a visible track; Technical details and Advanced use a top-anchored disclosure; Advanced folds IMAX/DRC/Dual mono with a changed-values summary; Sound order is Levels → Processing → Advanced; Dual mono options renamed Main audio/Second audio/Both; diagnostics loads on open with no Refresh row and merged network facts; Soundbar facts split into three groups without Manufacturer; rename validates >32 characters with counter, disables Save and focuses the field; wide Settings has a category heading, centred capped detail and wider list at large text; InfoRow values start in a fixed column near labels; option order puts Off first; choice spacing 4/8/24; expanded Remote volume pane is dominant; navigation icons and copy polished.
+- **Accessibility semantics:** removed duplicate content descriptions from controls, one focusable node per control with matching roles and selected/expanded/value state, sliders expose range and spoken units, headings on card/pane titles, Mute as a button with on/off state.
+- **Surfaces:** speaker-with-waves mute icon, small widgets show number/−5/+5/Mute or Turn on (Power only on tall), tall widget fills its height with ≥72 dp steps, name/glyph context and exceptional statuses, forced tiny widgets show state and open popup instead of Enlarge text; setup uses a filled button; uniform 8 dp insets; Soundbar tile is active when on, inactive in standby/unreachable and unavailable during setup; distinct soundbar-anchored tile icons; unreachable popup shows only name/Unreachable/Retry; popup status icons readable in light/dark; 200% popup scrolls clear of gesture bar; widget dark theme verified; launcher widget taps verified.
+
 ## 1.5.0 — 2026-12-24
 
 Critique pass fixes from the six-seat Pioneer UI panel and the widget/tiles/popup review.

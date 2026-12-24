@@ -62,18 +62,20 @@ fun SoundbarHero(
         val h = size.height
         val center = Offset(w * 0.5f, h * 0.58f)
 
-        // Tonal backdrop disc grows slightly with the live level.
-        drawCircle(
-            color = colors.backdrop,
-            radius = w * (0.26f + 0.04f * level),
-            center = center,
-        )
-        if (glowLevel > 0.01f) {
+        // Halo only when the soundbar is on; standby removes it entirely.
+        if (powerOn != false || connecting) {
             drawCircle(
-                color = colors.waveActive.copy(alpha = 0.12f * glowLevel),
-                radius = w * (0.30f + 0.05f * level),
+                color = colors.backdrop,
+                radius = w * (0.26f + 0.04f * level),
                 center = center,
             )
+            if (glowLevel > 0.01f) {
+                drawCircle(
+                    color = colors.waveActive.copy(alpha = 0.12f * glowLevel),
+                    radius = w * (0.30f + 0.05f * level),
+                    center = center,
+                )
+            }
         }
 
         // Sound-field waves above the bar.
@@ -110,7 +112,7 @@ fun SoundbarHero(
         val barTop = h * 0.52f
         val barWidth = w * 0.74f
         val barHeight = h * 0.16f
-        val barColor = if (powerOn == true) colors.body else colors.stand.copy(alpha = 0.62f)
+        val barColor = if (powerOn == true) colors.body else colors.stand.copy(alpha = 0.38f)
         drawRoundRect(
             color = barColor,
             topLeft = Offset(barLeft, barTop),
@@ -119,7 +121,7 @@ fun SoundbarHero(
         )
         // Top sheen.
         drawRoundRect(
-            color = colors.sheen.copy(alpha = 0.16f),
+            color = colors.sheen.copy(alpha = if (powerOn == true) 0.16f else 0.06f),
             topLeft = Offset(barLeft + barWidth * 0.04f, barTop + barHeight * 0.12f),
             size = Size(barWidth * 0.92f, barHeight * 0.22f),
             cornerRadius = CornerRadius(barHeight * 0.18f),
@@ -127,7 +129,7 @@ fun SoundbarHero(
 
         // Speaker grille: two clean symmetric banks with a clear centre gap; the LED sits
         // in its own recessed zone to the right of the grille (never overlaps a dot).
-        val dotColor = colors.grille.copy(alpha = 0.72f)
+        val dotColor = colors.grille.copy(alpha = if (powerOn == true) 0.72f else 0.30f)
         val dotY = barTop + barHeight * 0.56f
         val gap = barWidth * 0.043f
         val startX = barLeft + barWidth * 0.10f

@@ -3,8 +3,8 @@
 - **Foundation** — Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`)
 - **Color Direction** — Apricot Glaze (Hue 44°, Chroma 64%, Scheme: expressive, Dark: neutral)
 - **Dynamic Color** — `Allowed on Android 12+ with custom brand fallback`
-- **Light Tokens** — Primary `#9F3D00`, PrimaryContainer `#FFCFBB`, Tertiary `#006457`, Surface `#FFF7F4`
-- **Dark Tokens** — Primary `#FF9E74`, PrimaryContainer `#5C1F00`, Tertiary `#00DCC1`, Surface `#110E0C`
+- **Light Tokens** — Primary `#9F3D00`, PrimaryContainer `#FFCFBB`, Secondary `#7A5A48`, SecondaryContainer `#F3DDD2`, OnSecondaryContainer `#3A1F14`, Tertiary `#006457`, Surface `#FFF7F4`
+- **Dark Tokens** — Primary `#FF9E74`, PrimaryContainer `#5C1F00`, Secondary `#D8B8A4`, SecondaryContainer `#3A2B24`, OnSecondaryContainer `#F3DDD2`, Tertiary `#00DCC1`, Surface `#110E0C`
 - **Headline & Display Font** — `Schibsted Grotesk` (Google Fonts via `GoogleFont.Provider`)
 - **Supporting Body & UI Font** — `Schibsted Grotesk` (single-family system matching headline)
 - **Accent Silhouette** — `MaterialShapes.Cookie12Sided` (1–2 hero badges & status callouts; standard cards use rounded tonal containers)
@@ -18,8 +18,9 @@
 ## Color & Atmospheric Polarity
 - **Polarity** — Dual Light & Dark (Neutral charcoal dark (`#161616` surface))
 - **Primary Seed** — `#B64700`
-- **Light Scheme** — `primary=#9F3D00`, `primaryContainer=#FFCFBB`, `secondaryContainer=#EEDEAE`, `tertiary=#006457`, `surface=#FFF7F4`, `surfaceContainer=#F6E6DF`, `onSurface=#17100C`
-- **Dark Scheme** — `primary=#FF9E74`, `primaryContainer=#5C1F00`, `secondaryContainer=#3C2F00`, `tertiary=#00DCC1`, `surface=#110E0C`, `surfaceContainer=#211C1A`, `onSurface=#EAE7E6`
+- **State colour rule** — `primary` means on/selected in switches, every choice group and slider fills; `secondaryContainer` is reserved for quiet actions and the navigation indicator; unselected choices use `surfaceContainerHighest` without borders; cards use `surfaceContainerLow`.
+- **Light Scheme** — `primary=#9F3D00`, `primaryContainer=#FFCFBB`, `secondary=#7A5A48`, `secondaryContainer=#F3DDD2`, `tertiary=#006457`, `surface=#FFF7F4`, `surfaceContainer=#F6E6DF`, `onSurface=#17100C`
+- **Dark Scheme** — `primary=#FF9E74`, `primaryContainer=#5C1F00`, `secondary=#D8B8A4`, `secondaryContainer=#3A2B24`, `tertiary=#00DCC1`, `surface=#110E0C`, `surfaceContainer=#211C1A`, `onSurface=#EAE7E6`
 
 ## Typography & Scannable Hierarchy
 - **Display & Headline** — `Schibsted Grotesk` (`DisplayFontFamily`)

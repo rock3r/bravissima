@@ -45,14 +45,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
@@ -91,6 +90,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.semantics.Role
@@ -104,6 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import dev.sebastiano.bravissima.BuildConfig
 import dev.sebastiano.bravissima.R
 import dev.sebastiano.bravissima.data.GrpcCatalog
@@ -123,6 +128,8 @@ import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
 import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
+import dev.sebastiano.bravissima.ui.components.DisclosureCard
+import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
@@ -144,15 +151,16 @@ import dev.sebastiano.bravissima.widget.SoundbarWidgetReceiver
 private data class SettingsDestination(
     val id: String,
     val title: String,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
+    val iconRes: Int? = null,
 )
 
 private val destinations = listOf(
-    SettingsDestination("soundbar", "Soundbar", Icons.Outlined.Speaker),
+    SettingsDestination("soundbar", "Soundbar", iconRes = R.drawable.ic_settings_soundbar),
     SettingsDestination("hdmi", "TV & HDMI", Icons.Outlined.Tv),
     SettingsDestination("bluetooth", "Bluetooth", Icons.Outlined.Bluetooth),
     SettingsDestination("power", "Power & standby", Icons.Outlined.PowerSettingsNew),
-    SettingsDestination("account", "Sony account", Icons.Outlined.AutoAwesome),
+    SettingsDestination("account", "Sony account", Icons.Outlined.AccountCircle),
     SettingsDestination("spotify", "Spotify Connect", Icons.Outlined.MusicNote),
     SettingsDestination("app", "App colors & widgets", Icons.Outlined.Palette),
     SettingsDestination("diagnostics", "Connection & diagnostics", Icons.Outlined.Wifi),
@@ -161,8 +169,8 @@ private val destinations = listOf(
 
 private val hdmiFeatures = listOf(
     SoundbarFeature.HDMI_CEC,
-    SoundbarFeature.HDMI_PASSTHROUGH,
     SoundbarFeature.HDMI_STANDBY_LINK,
+    SoundbarFeature.HDMI_PASSTHROUGH,
     SoundbarFeature.HDMI_ARC,
 )
 
@@ -215,9 +223,7 @@ fun SettingsScreen(
     val categoryDefaultFloat = AppMotion.defaultEffects<Float>()
     var instantCategoryChange by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.link) {
-        if (state.link == LinkPhase.CONNECTED && managementInfo == null) onRefreshManagement()
-    }
+    // Network details load whenever the diagnostics page opens; failed loads offer Retry in place.
 
     if (settingsState.renameOpen) {
         DeviceRenameDialog(
@@ -227,6 +233,25 @@ fun SettingsScreen(
             onRename = {
                 settingsState.renameOpen = false
                 onRename(it)
+            },
+        )
+    }
+    if (settingsState.networkStandbyConfirm) {
+        AlertDialog(
+            onDismissRequest = { settingsState.networkStandbyConfirm = false },
+            modifier = Modifier.dismissOnEscape { settingsState.networkStandbyConfirm = false },
+            title = { Text("Turn off network standby?") },
+            text = { Text("Bravissima may not be able to turn the soundbar on.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsState.networkStandbyConfirm = false
+                        onSetToggle(SoundbarFeature.NETWORK_BT_STANDBY, false)
+                    },
+                ) { Text("Turn off") }
+            },
+            dismissButton = {
+                TextButton(onClick = { settingsState.networkStandbyConfirm = false }) { Text("Cancel") }
             },
         )
     }
@@ -319,7 +344,16 @@ fun SettingsScreen(
                 onDismissPairingError = onDismissBluetoothPairingError,
                 onDismissTcpActive = onDismissBluetoothPairingTcpActive,
             )
-            "power" -> FeatureSettings("Power & standby", powerFeatures, state, enabled, onSetToggle, onSetLevel, onSetChoice)
+            "power" -> FeatureSettings(
+                title = "Power & standby",
+                features = powerFeatures,
+                state = state,
+                enabled = enabled,
+                onSetToggle = onSetToggle,
+                onSetLevel = onSetLevel,
+                onSetChoice = onSetChoice,
+                onRequestTurnOffNetworkStandby = { settingsState.networkStandbyConfirm = true },
+            )
             "account" -> SonyAccountSection(
                 grpcState = grpcState,
                 onStartGrpcSignIn = onStartGrpcSignIn,
@@ -339,7 +373,7 @@ fun SettingsScreen(
                 managementLoading = managementLoading,
                 technicalExpanded = settingsState.technicalExpanded,
                 onTechnicalExpandedChange = { settingsState.technicalExpanded = it },
-                onRefreshManagement = onRefreshManagement,
+                onRetry = onRefreshManagement,
                 grpcState = grpcState,
                 onSetGrpcValue = onSetGrpcValue,
             )
@@ -348,7 +382,8 @@ fun SettingsScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 600.dp
+        val shellMaxWidth = maxWidth
+        val wide = shellMaxWidth >= 600.dp
         val expanded = maxWidth >= 840.dp
         val compactDetail = !wide && detailId != null
         val activeId = when {
@@ -358,6 +393,9 @@ fun SettingsScreen(
         }
         val title = if (wide) "Settings" else activeId?.let { id -> destinations.firstOrNull { it.id == id }?.title } ?: "Settings"
         val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
+        LaunchedEffect(activeId) {
+            if (activeId == "diagnostics" && state.link == LinkPhase.CONNECTED) onRefreshManagement()
+        }
         Scaffold(
             containerColor = cs.surface,
             topBar = {
@@ -369,15 +407,18 @@ fun SettingsScreen(
                 )
             },
         ) { padding ->
+            val contentBottom = padding.calculateBottomPadding() + LocalBottomContentInset.current + 24.dp
             Row(
-                Modifier.fillMaxSize().padding(padding),
+                Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
                 verticalAlignment = Alignment.Top,
             ) {
                 if (wide) {
-                    val railWidth = if (expanded) 320.dp else 220.dp
+                    val baseListWidth = if (expanded) 320.dp else 220.dp
+                    val maxListWidth = (shellMaxWidth - 360.dp).coerceAtLeast(200.dp)
                     Column(
-                        Modifier.width(railWidth).fillMaxHeight().verticalScroll(rememberScrollState())
-                            .padding(start = 12.dp, top = 8.dp, bottom = 16.dp, end = 8.dp),
+                        Modifier.width(IntrinsicSize.Max).widthIn(min = baseListWidth, max = maxListWidth)
+                            .fillMaxHeight().verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, top = 8.dp, bottom = contentBottom, end = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         destinations.forEach { destination ->
@@ -397,7 +438,7 @@ fun SettingsScreen(
                 }
                 Box(
                     Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.TopStart,
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     if (wide) {
                         AnimatedContent(
@@ -414,14 +455,16 @@ fun SettingsScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopStart,
+                            contentAlignment = Alignment.TopCenter,
                             label = "settings-category",
                         ) { idKey ->
                             DetailColumn(
                                 id = idKey,
                                 settingsState = settingsState,
                                 scrollModifier = scrollModifier,
-                                maxContentWidth = if (expanded) 640.dp else null,
+                                maxContentWidth = 640.dp,
+                                heading = destinations.firstOrNull { it.id == idKey }?.title,
+                                contentBottom = contentBottom,
                             ) {
                                 if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
                                 if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && idKey !in setOf("account", "app", "about", "spotify")) {
@@ -438,7 +481,7 @@ fun SettingsScreen(
                     } else if (activeId == null) {
                         Column(
                             Modifier.fillMaxSize().then(scrollModifier).verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
@@ -461,6 +504,8 @@ fun SettingsScreen(
                             settingsState = settingsState,
                             scrollModifier = scrollModifier,
                             maxContentWidth = null,
+                            heading = null,
+                            contentBottom = contentBottom,
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
                             if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && activeId !in setOf("account", "app", "about", "spotify")) {
@@ -486,6 +531,8 @@ private fun DetailColumn(
     settingsState: SettingsState,
     scrollModifier: Modifier,
     maxContentWidth: Dp?,
+    heading: String?,
+    contentBottom: Dp,
     content: @Composable () -> Unit,
 ) {
     key(id) {
@@ -496,19 +543,27 @@ private fun DetailColumn(
         LaunchedEffect(scroll.value) {
             settingsState.detailScroll[id] = scroll.value
         }
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-            val targetWidth = if (maxContentWidth != null) {
-                (maxWidth - 32.dp).coerceAtMost(maxContentWidth)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val cardWidth = if (maxContentWidth != null) {
+                (maxWidth - 32.dp).coerceAtMost(maxContentWidth).coerceAtLeast(0.dp)
             } else {
-                maxWidth
+                (maxWidth - 32.dp).coerceAtLeast(0.dp)
             }
             Column(
-                modifier = Modifier.width(targetWidth + 32.dp)
+                modifier = Modifier.width(cardWidth + 32.dp)
                     .fillMaxHeight()
                     .then(scrollModifier).verticalScroll(scroll)
-                    .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                if (!heading.isNullOrBlank()) {
+                    Text(
+                        text = heading,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.headingSemantics(),
+                    )
+                }
                 content()
             }
         }
@@ -538,8 +593,7 @@ private fun SettingsHome(
                 role = Role.Button,
                 onClick = { onOpen("soundbar") },
             )
-            .padding(16.dp)
-            .semantics { contentDescription = listOfNotNull(deviceName, model).joinToString(", ") },
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -559,7 +613,7 @@ private fun SettingsHome(
     SettingsGroup("Bravissima") {
         SettingsRow(
             title = "Sony account",
-            icon = Icons.Outlined.AutoAwesome,
+            icon = Icons.Outlined.AccountCircle,
             subtitle = sonyAccountSummary(grpcState),
             onClick = { onOpen("account") },
         )
@@ -588,7 +642,7 @@ private fun SettingsGroup(
                 title,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                modifier = Modifier.padding(start = 16.dp, bottom = 2.dp),
             )
         }
         Surface(
@@ -604,8 +658,9 @@ private fun SettingsGroup(
 @Composable
 private fun SettingsRow(
     title: String,
-    icon: ImageVector,
+    icon: ImageVector? = null,
     subtitle: String? = null,
+    iconRes: Int? = null,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -620,11 +675,14 @@ private fun SettingsRow(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .semantics { contentDescription = listOfNotNull(title, subtitle).joinToString(", ") },
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        if (iconRes != null) {
+            Icon(painterResource(iconRes), contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
@@ -658,16 +716,24 @@ private fun SettingsNavItem(
                 indication = LocalIndication.current,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .semantics { contentDescription = listOfNotNull(destination.title, badge).joinToString(", ") },
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            destination.icon,
-            contentDescription = null,
-            tint = if (selected) cs.onSurface else cs.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
-        )
+        if (destination.iconRes != null) {
+            Icon(
+                painterResource(destination.iconRes),
+                contentDescription = null,
+                tint = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        } else if (destination.icon != null) {
+            Icon(
+                destination.icon,
+                contentDescription = null,
+                tint = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -696,6 +762,7 @@ private fun FeatureSettings(
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
+    onRequestTurnOffNetworkStandby: (() -> Unit)? = null,
 ) {
     val visible = features.filter { state.supports(it) }
     if (visible.isEmpty()) {
@@ -707,13 +774,23 @@ private fun FeatureSettings(
         return
     }
     SettingsGroup(title = "") {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
             visible.forEach { feature ->
                 val snapshot = state.snapshot(feature)
                 when (val value = snapshot.value) {
                     is FeatureValue.Toggle -> {
                         if (feature.writable) {
-                            FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
+                            val checked = value.on
+                            FeatureToggleRow(feature, state, enabled) { on ->
+                                if (feature == SoundbarFeature.NETWORK_BT_STANDBY && checked && !on && onRequestTurnOffNetworkStandby != null) {
+                                    onRequestTurnOffNetworkStandby()
+                                } else {
+                                    onSetToggle(feature, on)
+                                }
+                            }
                         } else {
                             InfoRow(FeatureLabels.label(feature), SoundbarPresentationFormatter.formattedValue(feature, value) ?: "")
                         }
@@ -798,10 +875,12 @@ private fun BluetoothSettings(
     }
     SettingsGroup(title = "") {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            if (state.supports(SoundbarFeature.BT_CONNECTION_QUALITY)) {
+            val hasChoice = state.supports(SoundbarFeature.BT_CONNECTION_QUALITY)
+            if (hasChoice) {
                 FeatureChoiceRow(SoundbarFeature.BT_CONNECTION_QUALITY, state, enabled) {
                     onSetChoice(SoundbarFeature.BT_CONNECTION_QUALITY, it)
                 }
+                Spacer(Modifier.height(24.dp))
             }
             state.text(SoundbarFeature.BT_MODE)?.let { mode ->
                 InfoRow(
@@ -1025,22 +1104,10 @@ private fun SoundbarSettings(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             SettingsRow(
                 title = "Soundbar name",
-                icon = Icons.Outlined.Speaker,
+                iconRes = R.drawable.ic_settings_soundbar,
                 subtitle = deviceName,
                 onClick = onRenameClick,
             )
-            val detailsBefore = listOf(
-                SoundbarFeature.MODEL,
-                SoundbarFeature.FIRMWARE,
-            )
-            detailsBefore.forEach { feature ->
-                val value = when (val v = state.snapshot(feature).value) {
-                    is FeatureValue.Text -> SoundbarPresentationFormatter.readOnlyValue(feature, v.value)
-                    is FeatureValue.Choice -> SoundbarPresentationFormatter.formattedValue(feature, v)
-                    else -> null
-                }
-                value?.let { InfoRow(FeatureLabels.label(feature), it) }
-            }
             if (state.supports(SoundbarFeature.AUTO_UPDATE)) {
                 FeatureToggleRow(
                     feature = SoundbarFeature.AUTO_UPDATE,
@@ -1049,13 +1116,18 @@ private fun SoundbarSettings(
                     showHint = false,
                 ) { on -> onSetToggle(SoundbarFeature.AUTO_UPDATE, on) }
             }
-            val detailsAfter = listOf(
+        }
+    }
+    SettingsGroup(title = "") {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val facts = listOf(
+                SoundbarFeature.MODEL,
+                SoundbarFeature.FIRMWARE,
                 SoundbarFeature.SERIAL,
-                SoundbarFeature.MANUFACTURER,
                 SoundbarFeature.DESTINATION,
                 SoundbarFeature.LANGUAGE,
             )
-            detailsAfter.forEach { feature ->
+            facts.forEach { feature ->
                 val value = when (val v = state.snapshot(feature).value) {
                     is FeatureValue.Text -> SoundbarPresentationFormatter.readOnlyValue(feature, v.value)
                     is FeatureValue.Choice -> SoundbarPresentationFormatter.formattedValue(feature, v)
@@ -1071,7 +1143,10 @@ private fun SoundbarSettings(
                     null -> "Unknown"
                 },
             )
-            Spacer(Modifier.height(10.dp))
+        }
+    }
+    SettingsGroup(title = "") {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             OutlinedButton(
                 onClick = onForgetClick,
                 shape = RoundedCornerShape(18.dp),
@@ -1089,6 +1164,14 @@ private fun DeviceRenameDialog(
     onDismiss: () -> Unit,
     onRename: (String) -> Unit,
 ) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val overLimit = value.text.length > 32
+    LaunchedEffect(Unit) {
+        delay(120)
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.dismissOnEscape(onDismiss),
@@ -1096,18 +1179,22 @@ private fun DeviceRenameDialog(
         text = {
             OutlinedTextField(
                 value = value,
-                onValueChange = { next ->
-                    onValueChange(next.copy(text = next.text.take(32)))
-                },
+                onValueChange = onValueChange,
                 label = { Text("Soundbar name") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                isError = overLimit,
+                supportingText = if (overLimit) {
+                    { Text("${value.text.length}/32") }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             )
         },
         confirmButton = {
             Button(
                 onClick = { onRename(value.text) },
-                enabled = value.text.isNotBlank(),
+                enabled = value.text.isNotBlank() && !overLimit,
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
@@ -1244,15 +1331,14 @@ private fun DiagnosticsSettings(
     managementLoading: Boolean,
     technicalExpanded: Boolean,
     onTechnicalExpandedChange: (Boolean) -> Unit,
-    onRefreshManagement: () -> Unit,
+    onRetry: () -> Unit,
     grpcState: GrpcUiState,
     onSetGrpcValue: (String, GrpcValue) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val rows = ManagementFormatter.displayRows(managementInfo.orEmpty())
     val mainLabels = setOf("Connection type", "Wi-Fi name", "Wi-Fi signal", "IPv4 address")
-    val mainRows = rows.filter { it.first in mainLabels }
-    val technicalRows = rows.filterNot { it.first in mainLabels }
+    val rows = ManagementFormatter.displayRows(managementInfo.orEmpty())
+    val httpMain = rows.filter { it.first in mainLabels }
     val stateText: (SoundbarFeature) -> String? = { feature ->
         when (val v = state.snapshot(feature).value) {
             is FeatureValue.Text -> SoundbarPresentationFormatter.readOnlyValue(feature, v.value)
@@ -1260,97 +1346,57 @@ private fun DiagnosticsSettings(
             else -> null
         }
     }
-    val technicalSource = remember { MutableInteractionSource() }
+    val connectionRows = buildList {
+        addAll(httpMain)
+        if (none { it.first == "Connection type" }) {
+            stateText(SoundbarFeature.NETWORK_MODE)?.let { add("Connection type" to it) }
+        }
+        if (none { it.first == "IPv4 address" }) {
+            stateText(SoundbarFeature.IP_ADDRESS)?.let { add("IPv4 address" to it) }
+        }
+    }
+    val technicalRows = buildList {
+        addAll(rows.filterNot { it.first in mainLabels })
+        fun addIfMissing(label: String, value: String?) {
+            if (!value.isNullOrBlank() && none { it.first == label }) add(label to value)
+        }
+        addIfMissing("DHCP", stateText(SoundbarFeature.NETWORK_DHCP))
+        val hasMac = any { it.first.contains("MAC address") }
+        if (!hasMac) addIfMissing("MAC address", stateText(SoundbarFeature.MAC_ADDRESS))
+        addIfMissing(FeatureLabels.label(SoundbarFeature.TIMEZONE), stateText(SoundbarFeature.TIMEZONE))
+        addIfMissing(FeatureLabels.label(SoundbarFeature.TEMPERATURE), stateText(SoundbarFeature.TEMPERATURE))
+    }
     SettingsGroup("Connection") {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            mainRows.forEach { (label, value) -> InfoRow(label, value) }
-            if (mainRows.isEmpty()) {
-                stateText(SoundbarFeature.IP_ADDRESS)?.let { InfoRow("IP address", it) }
-            }
-            managementError?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            connectionRows.forEach { (label, value) -> InfoRow(label, value) }
+            if (managementError != null) {
                 Text(
-                    if (managementError != null) "Network details unavailable" else "Network details",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = cs.onSurface,
-                    modifier = Modifier.weight(1f),
+                    managementError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.error,
+                    modifier = Modifier.padding(top = 6.dp),
                 )
                 TextButton(
-                    onClick = onRefreshManagement,
-                    enabled = !managementLoading,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    onClick = onRetry,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    if (managementLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(if (managementLoading) "Refreshing…" else if (managementError != null) "Retry" else "Refresh")
-                }
-            }
-            if (rows.isEmpty() && managementError == null && !managementLoading) {
-                Text("Reading network details…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                ) { Text("Retry") }
+            } else if (rows.isEmpty() || managementLoading) {
+                Text(
+                    "Reading network details…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
             }
         }
     }
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+    DisclosureCard(
+        title = "Technical details",
+        expanded = technicalExpanded,
+        onToggle = { onTechnicalExpandedChange(!technicalExpanded) },
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .bravissimaFocusRing(technicalSource, 14.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(
-                        interactionSource = technicalSource,
-                        indication = LocalIndication.current,
-                        role = Role.Button,
-                        onClick = { onTechnicalExpandedChange(!technicalExpanded) },
-                    )
-                    .padding(vertical = 4.dp)
-                    .semantics {
-                        stateDescription = if (technicalExpanded) "Expanded" else "Collapsed"
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Technical details",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = cs.onSurface,
-                    modifier = Modifier.weight(1f).headingSemantics(),
-                )
-                Text(if (technicalExpanded) "Hide" else "Show", style = MaterialTheme.typography.labelMedium, color = cs.primary)
-            }
-            AnimatedVisibility(
-                visible = technicalExpanded,
-                enter = expandVertically(animationSpec = AppMotion.fastEffects()) + fadeIn(animationSpec = AppMotion.fastEffects()),
-                exit = shrinkVertically(animationSpec = AppMotion.fastEffects()) + fadeOut(animationSpec = AppMotion.fastEffects()),
-            ) {
-                Column(Modifier.padding(top = 6.dp)) {
-                    technicalRows.forEach { (label, value) -> InfoRow(label, value) }
-                    listOf(
-                        SoundbarFeature.NETWORK_MODE,
-                        SoundbarFeature.NETWORK_DHCP,
-                        SoundbarFeature.IP_ADDRESS,
-                        SoundbarFeature.MAC_ADDRESS,
-                        SoundbarFeature.SERIAL,
-                        SoundbarFeature.TIMEZONE,
-                        SoundbarFeature.TEMPERATURE,
-                    ).forEach { feature ->
-                        stateText(feature)?.let { InfoRow(FeatureLabels.label(feature), it) }
-                    }
-                    InfoRow("Control port", "TCP 33336 · LAN, unencrypted")
-                    InfoRow("External Control", if (state.externalControlOn == true) "On" else if (state.externalControlOn == false) "Off" else "Unknown")
-                }
-            }
-        }
+        technicalRows.forEach { (label, value) -> InfoRow(label, value) }
+        InfoRow("Control port", "TCP 33336 · LAN, unencrypted")
     }
     if (grpcState.connected) {
         GrpcSettingsGroupCard(

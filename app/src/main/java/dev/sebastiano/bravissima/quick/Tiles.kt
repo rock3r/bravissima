@@ -38,8 +38,8 @@ object QuickTilePrefs {
 }
 
 /**
- * Main Quick Settings tile: a plain launcher. It is never lit, never unavailable and
- * always opens the compact control popup. State text comes from the shared projector.
+ * Main Quick Settings tile: active when the soundbar is on, inactive in standby and when
+ * unreachable (still tappable), unavailable during setup; always opens the popup.
  */
 class SoundbarTileService : TileService() {
     private val container get() = (application as BravissimaApplication).container
@@ -62,8 +62,13 @@ class SoundbarTileService : TileService() {
             container.surfaceCache.read(),
         )
         tile.label = getString(R.string.tile_soundbar)
-        tile.subtitle = QuickSurfaceProjector.statusLine(snapshot)
-        tile.state = Tile.STATE_INACTIVE
+        tile.subtitle = if (snapshot.available) QuickSurfaceProjector.statusLine(snapshot) else "Not set up"
+        tile.state = when {
+            !snapshot.available -> Tile.STATE_UNAVAILABLE
+            snapshot.unreachable -> Tile.STATE_INACTIVE
+            snapshot.powerOn == true -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_INACTIVE
+        }
         tile.updateTile()
     }
 

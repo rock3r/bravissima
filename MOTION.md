@@ -20,8 +20,8 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 - **Tag** — `OBSERVED`
 
 ### Volume slider track and steppers
-- **Intent** — Confirm a step immediately without deflecting the thumb: track fill eases while the thumb stays direct, including centre-zero bipolar tracks.
-- **Binding** — `AppMotion.fastEffects` in `FeatureSlider`
+- **Intent** — Confirm a step immediately without deflecting the thumb: relative horizontal drags start only after touch slop beats vertical movement, track fill eases while the thumb stays direct (including centre-zero bipolar tracks), track taps do nothing, and hold-to-repeat updates live then commits the final value.
+- **Binding** — `AppMotion.fastEffects` in `FeatureSlider` (track fill; focus ring is static)
 - **Tag** — `OBSERVED`
 
 ### Numeric level readouts (Torph text morphing)
@@ -30,7 +30,7 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 - **Tag** — `OBSERVED`
 
 ### Connected choice groups
-- **Intent** — Immediate confirmation without spatial travel: the selected option changes to a fully rounded filled pill while labels stay centred; no check glyph or reserved slot can reflow neighbours.
+- **Intent** — Immediate confirmation without spatial travel: selected option becomes a fully rounded primary pill, unselected options use tonal neutral shapes, labels stay centred, and 2 dp gaps keep the group connected; no check glyph or reserved slot can reflow neighbours.
 - **Binding** — `AppMotion.fastEffects` in `ConnectedChoiceGrid` / `ChoiceButton`
 - **Tag** — `OBSERVED`
 
@@ -39,13 +39,13 @@ Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMot
 - **Binding** — `Modifier.bravissimaFocusRing` (`Interaction.kt`), no animation
 - **Tag** — `OBSERVED`
 
-### Top-level destination change and compact Settings details (Navigation 3)
-- **Intent** — Peer tabs cross-fade calmly; a compact Settings detail enters/leaves with a short reversible spatial slide plus fade so predictive Back previews the list; reduced motion uses a plain fade and keyboard-initiated changes do not animate.
-- **Binding** — `AppMotion.defaultSpatial` / `defaultEffects` / `fastEffects` in `NavDisplay` (transition, pop and predictive-pop specs)
+### Top-level destination change, compact Settings details and disclosures (Navigation 3)
+- **Intent** — Peer tabs use the fast effects fade started in the same frame as the highlight; a compact Settings detail slides ~32 dp from the end edge with the default spatial spring while the list fades out fast, and Back/predictive Back runs the exact reverse. Technical details and Advanced anchor to the top and reveal rows downward without moving already-visible rows.
+- **Binding** — `AppMotion.defaultSpatial` / `defaultEffects` / `fastEffects` in `NavDisplay` (transition, pop and predictive-pop specs), `DisclosureCard`, `SettingsScreen`
 - **Tag** — `OBSERVED`
 
-### Settings category change (wide) and Technical details
-- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce, started immediately on tap. Technical details expands below its header only; press feedback is limited to the header.
+### Settings category change (wide)
+- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce, started immediately on tap. Open category name appears as the pane heading.
 - **Binding** — `AppMotion.defaultEffects` / `fastEffects` in `SettingsScreen`
 - **Tag** — `OBSERVED`
 
@@ -92,3 +92,8 @@ Every animated surface has a legible resting state; system animation scale zero 
 ## Not in this codebase
 - Animated wave visualizers or decorative loops on frequent controls.
 - Raw `tween(...)` / `spring(...)` literals at call sites.
+
+### Shared widget and tile state
+- **Intent** — Widget state changes are immediate and optimistic; taps show the target before the device confirms, cold taps show Reconnecting…, failures restore the confirmed value and show Unreachable with Retry. No decorative motion.
+- **Binding** — Glance `WidgetUpdater` state revision + `SurfaceActionCoordinator`; tiles use shared `QuickSurfaceProjector`
+- **Tag** — `OBSERVED`

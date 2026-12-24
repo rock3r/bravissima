@@ -46,7 +46,7 @@ object HardwareIllustrationTokens {
                 body = cs.primary,
                 sheen = cs.onPrimary,
                 grille = cs.onPrimary,
-                backdrop = cs.primaryContainer,
+                backdrop = cs.surfaceContainerHighest,
                 waveActive = cs.tertiary,
                 waveIdle = cs.outlineVariant,
                 ledActive = cs.tertiary,

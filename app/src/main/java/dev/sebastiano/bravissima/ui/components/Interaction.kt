@@ -3,6 +3,7 @@ package dev.sebastiano.bravissima.ui.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -96,14 +97,6 @@ data class LevelRange(val min: Int, val max: Int, val step: Int = 1) {
         else ((raw / step).roundToInt() * step).coerceIn(min, max)
     }
 
-    fun tapStep(current: Int, fraction: Float): Int {
-        val target = valueAtFraction(fraction)
-        return when {
-            target > current -> stepOnce(current, 1)
-            target < current -> stepOnce(current, -1)
-            else -> coerce(current)
-        }
-    }
 }
 
 /** True when the system animation scale is zero; motion falls back to a plain fade or snap. */
@@ -115,3 +108,6 @@ fun rememberReducedMotion(): Boolean {
     }
     return scale.floatValue == 0f
 }
+
+/** Extra scroll-content bottom padding for content that can scroll behind the bottom bar. */
+val LocalBottomContentInset = compositionLocalOf<Dp> { 0.dp }

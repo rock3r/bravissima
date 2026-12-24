@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
+import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.MuteToggle
 import dev.sebastiano.bravissima.ui.components.PowerActionButton
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
@@ -46,6 +48,7 @@ fun RemoteScreen(
     state: SoundbarState,
     deviceName: String,
     grpcState: GrpcUiState,
+    pendingInput: String?,
     onSendGrpcTransport: (String) -> Unit,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
@@ -58,6 +61,7 @@ fun RemoteScreen(
     val muted = state.toggle(SoundbarFeature.MUTE)
     val controlsEnabled = connected && powerOn != false
     val topBarScroll = rememberBravissimaTopBarScrollBehavior()
+    val bottomInset = LocalBottomContentInset.current
 
     val headerStatus = when {
         state.link != LinkPhase.CONNECTED -> "Reconnecting…"
@@ -85,19 +89,20 @@ fun RemoteScreen(
         },
     ) { padding ->
         Box(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
             contentAlignment = Alignment.TopCenter,
         ) {
-            BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val wide = maxWidth >= 720.dp
                 val shortWide = wide && maxHeight < 520.dp
                 val connectingEmpty = !connected && state.features.isEmpty()
                 val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
+                val contentBottom = bottomInset + padding.calculateBottomPadding() + 24.dp
                 if (connectingEmpty) {
                     Column(
                         modifier = Modifier.fillMaxSize().then(scrollModifier)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         ConnectingHeroCard(
@@ -113,7 +118,7 @@ fun RemoteScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(
-                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()),
+                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             AcousticStageCard(
@@ -123,16 +128,17 @@ fun RemoteScreen(
                                 controlsEnabled = controlsEnabled,
                                 connected = connected,
                                 showHero = false,
+                                expanded = false,
                                 onSetToggle = onSetToggle,
                                 onSetLevel = onSetLevel,
                             )
                             GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
                         }
-                        Column(Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState())) {
-                            InputCard(state, controlsEnabled, onSetChoice)
+                        Column(Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom)) {
+                            InputCard(state, connected, powerOn, pendingInput, onSetChoice)
                         }
                         Column(
-                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()),
+                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
                         ) {
                             QuickSettingsCard(state, controlsEnabled, compact = true, onSetToggle = onSetToggle)
                         }
@@ -143,8 +149,7 @@ fun RemoteScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(
-                            modifier = Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (!connected) ConnectingProgressLine()
@@ -155,6 +160,8 @@ fun RemoteScreen(
                                 controlsEnabled = controlsEnabled,
                                 connected = connected,
                                 showHero = true,
+                                expanded = true,
+                                modifier = Modifier.weight(1f),
                                 onSetToggle = onSetToggle,
                                 onSetLevel = onSetLevel,
                             )
@@ -163,17 +170,17 @@ fun RemoteScreen(
                         }
                         Column(
                             modifier = Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp),
+                                .padding(bottom = contentBottom),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            InputCard(state, controlsEnabled, onSetChoice)
+                            InputCard(state, connected, powerOn, pendingInput, onSetChoice)
                             QuickSettingsCard(state, controlsEnabled, compact = false, onSetToggle = onSetToggle)
                         }
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize().then(scrollModifier).verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (!connected) ConnectingProgressLine()
@@ -184,11 +191,12 @@ fun RemoteScreen(
                             controlsEnabled = controlsEnabled,
                             connected = connected,
                             showHero = true,
+                            expanded = false,
                             onSetToggle = onSetToggle,
                             onSetLevel = onSetLevel,
                         )
                         GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
-                        InputCard(state, controlsEnabled, onSetChoice)
+                        InputCard(state, connected, powerOn, pendingInput, onSetChoice)
                         QuickSettingsCard(state, controlsEnabled, compact = false, onSetToggle = onSetToggle)
                         OfflineHint(connected)
                     }
@@ -206,6 +214,8 @@ private fun AcousticStageCard(
     controlsEnabled: Boolean,
     connected: Boolean,
     showHero: Boolean,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
 ) {
@@ -213,11 +223,13 @@ private fun AcousticStageCard(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = cs.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+                .then(if (expanded) Modifier.fillMaxHeight() else Modifier)
+                .padding(if (expanded) 24.dp else 16.dp),
+            verticalArrangement = if (expanded) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (showHero) {
@@ -227,7 +239,7 @@ private fun AcousticStageCard(
                     muted = muted,
                     soundField = state.toggle(SoundbarFeature.SOUND_FIELD),
                     connecting = state.link == LinkPhase.CONNECTING,
-                    modifier = Modifier.widthIn(max = 140.dp).fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = if (expanded) 220.dp else 140.dp).fillMaxWidth(),
                 )
             }
             if (state.supports(SoundbarFeature.VOLUME)) {
@@ -236,6 +248,7 @@ private fun AcousticStageCard(
                     state = state,
                     enabled = controlsEnabled,
                     prominent = true,
+                    expanded = expanded,
                     muted = muted == true,
                     headerAction = if (state.supports(SoundbarFeature.MUTE) && muted != null) {
                         {
@@ -265,7 +278,9 @@ private fun AcousticStageCard(
 @Composable
 private fun InputCard(
     state: SoundbarState,
-    controlsEnabled: Boolean,
+    connected: Boolean,
+    powerOn: Boolean?,
+    pendingInput: String?,
     onSetChoice: (SoundbarFeature, String) -> Unit,
 ) {
     if (!state.supports(SoundbarFeature.INPUT)) return
@@ -285,8 +300,10 @@ private fun InputCard(
             FeatureChoiceRow(
                 feature = SoundbarFeature.INPUT,
                 state = state,
-                enabled = controlsEnabled,
+                enabled = connected,
                 showLabel = false,
+                pendingValue = pendingInput,
+                tonalSelection = powerOn == false,
                 onSelect = { onSetChoice(SoundbarFeature.INPUT, it) },
             )
         }
@@ -305,7 +322,14 @@ private fun QuickSettingsCard(
         SoundbarFeature.NIGHT_MODE,
         SoundbarFeature.SOUND_FIELD,
         SoundbarFeature.VOICE_ENHANCER,
-    ).filter { state.supports(it) }
+        SoundbarFeature.SOUND_FIELD,
+    ).distinct().filter { state.supports(it) }.let { supported ->
+        listOf(
+            SoundbarFeature.NIGHT_MODE,
+            SoundbarFeature.SOUND_FIELD,
+            SoundbarFeature.VOICE_ENHANCER,
+        ).filter { it in supported }
+    }
     if (features.isEmpty()) return
     Surface(
         shape = RoundedCornerShape(24.dp),

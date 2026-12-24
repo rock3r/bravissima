@@ -25,6 +25,7 @@ class SettingsState {
     var confirmForget by mutableStateOf(false)
     var turnOffExternalOnForget by mutableStateOf(true)
     var pairingTarget by mutableStateOf("other")
+    var networkStandbyConfirm by mutableStateOf(false)
     val detailScroll = mutableStateMapOf<String, Int>()
 
     fun beginRename(currentName: String) {
@@ -45,6 +46,7 @@ private val SettingsStateSaver: Saver<SettingsState, List<String>> = Saver(
             add(if (state.confirmForget) "1" else "0")
             add(if (state.turnOffExternalOnForget) "1" else "0")
             add(state.pairingTarget)
+            add(if (state.networkStandbyConfirm) "1" else "0")
             state.detailScroll.forEach { (key, value) ->
                 add(key)
                 add(value.toString())
@@ -63,7 +65,8 @@ private val SettingsStateSaver: Saver<SettingsState, List<String>> = Saver(
             confirmForget = list.getOrNull(6) == "1"
             turnOffExternalOnForget = list.getOrNull(7) != "0"
             pairingTarget = list.getOrNull(8) ?: "other"
-            var index = 9
+            networkStandbyConfirm = list.getOrNull(9) == "1"
+            var index = 10
             while (index + 1 < list.size) {
                 detailScroll[list[index]] = list[index + 1].toIntOrNull() ?: 0
                 index += 2

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -101,15 +100,11 @@ class QuickControlsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The sheet always sits over a dark scrim, so status/navigation icons must be light.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         val store = (application as BravissimaApplication).container.deviceStore
         setContent {
             val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
-            BravissimaTheme(dynamicColor = dynamicColor, lightStatusBarIconsOverride = false) {
+            BravissimaTheme(dynamicColor = dynamicColor) {
                 QuickControlsSheet(
                     vm = vm,
                     onDismiss = ::finish,
@@ -207,6 +202,7 @@ private fun QuickControlsContent(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
+    val pendingInput by vm.pendingInput.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
     val powerOn = state.powerOn
@@ -244,7 +240,7 @@ private fun QuickControlsContent(
         modifier = Modifier.fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 16.dp)
+            .padding(bottom = 24.dp)
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction("Dismiss quick controls") {
@@ -280,19 +276,15 @@ private fun QuickControlsContent(
                 )
             }
         }
+        if (unreachable) {
+            // Only the device name, Unreachable and Retry remain while unreachable.
+            return@Column
+        }
         if (!connected && state.features.isEmpty()) {
-            if (unreachable) {
-                Text(
-                    "Couldn't reach the soundbar. Tap Retry to try again.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
-            } else {
-                ConnectingHeroCard(
-                    title = "Reconnecting to $title",
-                    subtitle = "Setting up your local connection",
-                )
-            }
+            ConnectingHeroCard(
+                title = "Reconnecting to $title",
+                subtitle = "Setting up your local connection",
+            )
             return@Column
         }
         if (state.supports(SoundbarFeature.VOLUME)) {
@@ -332,8 +324,10 @@ private fun QuickControlsContent(
                     FeatureChoiceRow(
                         feature = SoundbarFeature.INPUT,
                         state = state,
-                        enabled = controlsEnabled,
+                        enabled = connected && pendingInput == null,
                         showLabel = false,
+                        pendingValue = pendingInput,
+                        tonalSelection = powerOn == false,
                         onSelect = { vm.setChoice(SoundbarFeature.INPUT, it) },
                     )
                 }

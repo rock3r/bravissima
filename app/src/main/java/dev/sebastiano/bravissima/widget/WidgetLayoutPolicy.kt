@@ -22,6 +22,4 @@ object WidgetLayoutPolicy {
         if (heightDp >= 172f) return WidgetVariant.LAUNCHER_2X2
         return WidgetVariant.COMPACT_150
     }
-
-    fun stripShowsMute(widthDp: Float, fontScale: Float): Boolean = widthDp >= 320f && fontScale < 1.5f
 }

@@ -395,6 +395,135 @@ class SoundbarController(
         }
     }
 
+    /**
+     * Selects a Voice zoom option as one combined change: null turns Voice zoom off;
+     * 0/1/2 turns it on and sets the device level. Both features update optimistically
+     * together and roll back together if either command is refused.
+     */
+    suspend fun setVoiceZoom(level: Int?): Boolean {
+        if (level == null) return set(SoundbarFeature.VOICE_ZOOM, FeatureValue.Toggle(false))
+        return setCombined(
+            listOf(
+                SoundbarFeature.VOICE_ZOOM to FeatureValue.Toggle(true),
+                SoundbarFeature.VOICE_ZOOM_LEVEL to FeatureValue.Level(level.coerceIn(0, 2)),
+            ),
+        )
+    }
+
+    private suspend fun setCombined(requests: List<Pair<SoundbarFeature, FeatureValue>>): Boolean {
+        if (requests.isEmpty()) return false
+        val encoded = requests.map { (feature, value) ->
+            if (!feature.writable) return false
+            val json = FeatureCodec.encodeJson(feature, value) ?: return false
+            val raw = FeatureCodec.encodeRaw(feature.spec, value) ?: return false
+            Triple(feature, value, json to raw)
+        }
+        val now = clock()
+        val seq: Long
+        val previous: Map<SoundbarFeature, FeatureSnapshot?>
+        synchronized(pendingLock) {
+            if (transport == null) return false
+            nextSeq += 1
+            seq = nextSeq
+            previous = encoded.associate { (feature, _, _) -> feature to _state.value.features[feature] }
+            encoded.forEach { (feature, value, pair) ->
+                pendingSeq[feature] = seq
+                pendingRaw[feature] = pair.second
+                _state.update { st ->
+                    st.copy(
+                        features = st.features + (feature to FeatureSnapshot(pair.second, value, FeatureAvailability.AVAILABLE, now)),
+                        pendingWrites = pendingSeq.keys.toSet(),
+                        lastError = null,
+                        updatedAtMillis = now,
+                    )
+                }
+            }
+        }
+        return writeMutex.withLock {
+            val latest = synchronized(pendingLock) { encoded.any { (feature, _, _) -> pendingSeq[feature] == seq } }
+            if (!latest) return@withLock true
+            val t = transport ?: run {
+                failCombined(encoded.map { it.first }, previous, seq, "Not connected to the soundbar")
+                return@withLock false
+            }
+            try {
+                for ((feature, _, pair) in encoded) {
+                    val reply = t.set(feature.wireKey, pair.first)
+                    if (!reply.equals("ACK", ignoreCase = true)) {
+                        // If the first command turned Voice zoom on, best-effort turn it back off.
+                        val wasOff = previous[SoundbarFeature.VOICE_ZOOM]?.value?.toggleOnOrNull != true
+                        if (wasOff && encoded.any { it.first == SoundbarFeature.VOICE_ZOOM }) {
+                            runCatching { t.set(SoundbarFeature.VOICE_ZOOM.wireKey, JsonPrimitive("off")) }
+                        }
+                        failCombined(encoded.map { it.first }, previous, seq, "The soundbar refused to change ${feature.wireKey} ($reply)")
+                        return@withLock false
+                    }
+                }
+                encoded.forEach { (feature, _, _) ->
+                    if (!feature.notifies) {
+                        runCatching { putSnapshot(feature, t.get(feature.wireKey)) }
+                    }
+                }
+                finishCombined(encoded.map { it.first }, seq)
+                true
+            } catch (e: CancellationException) {
+                failCombined(encoded.map { it.first }, previous, seq, "Change cancelled")
+                throw e
+            } catch (e: Exception) {
+                failCombined(encoded.map { it.first }, previous, seq, friendlyMessage(e))
+                false
+            }
+        }
+    }
+
+    private fun finishCombined(features: List<SoundbarFeature>, seq: Long) {
+        synchronized(pendingLock) {
+            var any = false
+            features.forEach { feature ->
+                if (pendingSeq[feature] == seq) {
+                    pendingSeq.remove(feature)
+                    pendingRaw.remove(feature)
+                    any = true
+                }
+            }
+            if (!any) return
+            val pending = pendingSeq.keys.toSet()
+            _state.update { it.copy(pendingWrites = pending, updatedAtMillis = clock()) }
+        }
+    }
+
+    private fun failCombined(
+        features: List<SoundbarFeature>,
+        previous: Map<SoundbarFeature, FeatureSnapshot?>,
+        seq: Long,
+        message: String,
+    ) {
+        synchronized(pendingLock) {
+            val matching = features.filter { pendingSeq[it] == seq }
+            if (matching.isEmpty()) return
+            matching.forEach { pendingSeq.remove(it); pendingRaw.remove(it) }
+            val pending = pendingSeq.keys.toSet()
+            _state.update { st ->
+                val restored = LinkedHashMap(st.features)
+                matching.forEach { feature ->
+                    val prev = previous[feature]
+                    if (prev == null) restored.remove(feature) else restored[feature] = prev
+                }
+                st.copy(
+                    features = restored,
+                    pendingWrites = pending,
+                    lastError = message,
+                    updatedAtMillis = clock(),
+                )
+            }
+        }
+    }
+
+    /** Records a user-visible error without changing the session state. */
+    fun reportError(message: String?) {
+        _state.update { it.copy(lastError = message) }
+    }
+
     suspend fun toggle(feature: SoundbarFeature): Boolean {
         if (feature.spec !is dev.sebastiano.bravissima.protocol.model.ValueSpec.Toggle) return false
         val current = _state.value.snapshot(feature).value?.toggleOnOrNull ?: return false

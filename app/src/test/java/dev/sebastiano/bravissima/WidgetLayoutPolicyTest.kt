@@ -3,8 +3,6 @@ package dev.sebastiano.bravissima
 import dev.sebastiano.bravissima.widget.WidgetLayoutPolicy
 import dev.sebastiano.bravissima.widget.WidgetVariant
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetLayoutPolicyTest {
@@ -35,12 +33,5 @@ class WidgetLayoutPolicyTest {
         assertEquals(WidgetVariant.SETUP, choose(150f, 150f, configured = false))
         assertEquals(WidgetVariant.SETUP, choose(250f, 180f, configured = false))
         assertEquals(WidgetVariant.UNREACHABLE, choose(250f, 180f, unreachable = true))
-    }
-
-    @Test
-    fun stripDropsMuteBeforeGettingNarrowOrLargeText() {
-        assertFalse(WidgetLayoutPolicy.stripShowsMute(250f, 1f))
-        assertTrue(WidgetLayoutPolicy.stripShowsMute(340f, 1f))
-        assertFalse(WidgetLayoutPolicy.stripShowsMute(340f, 2f))
     }
 }

@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,6 +87,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -105,6 +107,7 @@ import dev.sebastiano.bravissima.ui.components.OrbStyle
 import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
+import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
 import dev.sebastiano.bravissima.ui.components.rememberReducedMotion
 import dev.sebastiano.bravissima.ui.motion.AppMotion
@@ -117,7 +120,7 @@ import dev.sebastiano.bravissima.ui.screens.rememberSettingsState
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import android.os.SystemClock
-import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Serializable
 sealed interface AppRoute : NavKey
@@ -271,6 +274,7 @@ private fun MainShell(vm: BravissimaViewModel) {
     val managementInfo by vm.managementInfo.collectAsStateWithLifecycle()
     val managementError by vm.managementError.collectAsStateWithLifecycle()
     val managementLoading by vm.managementLoading.collectAsStateWithLifecycle()
+    val pendingInput by vm.pendingInput.collectAsStateWithLifecycle()
     val grpcState by vm.grpcState.collectAsStateWithLifecycle()
     val btPairingBusy by vm.btPairingBusy.collectAsStateWithLifecycle()
     val btPairingTcpActive by vm.btPairingTcpActive.collectAsStateWithLifecycle()
@@ -285,6 +289,7 @@ private fun MainShell(vm: BravissimaViewModel) {
     val navFastFloat = AppMotion.fastEffects<Float>()
     val navDefaultFloat = AppMotion.defaultEffects<Float>()
     val navDefaultOffset = AppMotion.defaultSpatial<IntOffset>()
+    val detailOffsetPx = with(LocalDensity.current) { 32.dp.roundToPx() }
     var wasWide by rememberSaveable { mutableStateOf(false) }
     val deviceName = state.text(SoundbarFeature.DEVICE_NAME)?.takeIf { it.isNotBlank() }
         ?: stored?.displayName
@@ -336,7 +341,6 @@ private fun MainShell(vm: BravissimaViewModel) {
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .statusBarsPadding()
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
     ) {
         val wide = maxWidth >= 600.dp
@@ -373,10 +377,10 @@ private fun MainShell(vm: BravissimaViewModel) {
                             reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
                                 fadeOut(animationSpec = navFastFloat)
                             enteringDetail -> (
-                                slideInHorizontally(animationSpec = navDefaultOffset) { it / 3 } +
-                                    fadeIn(animationSpec = navDefaultFloat)
+                                slideInHorizontally(animationSpec = navDefaultOffset) { detailOffsetPx } +
+                                    fadeIn(animationSpec = navFastFloat)
                                 ) togetherWith fadeOut(animationSpec = navFastFloat)
-                            else -> fadeIn(animationSpec = navDefaultFloat) togetherWith
+                            else -> fadeIn(animationSpec = navFastFloat) togetherWith
                                 fadeOut(animationSpec = navFastFloat)
                         }
                     },
@@ -387,11 +391,11 @@ private fun MainShell(vm: BravissimaViewModel) {
                             reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
                                 fadeOut(animationSpec = navFastFloat)
                             initialState.key is SettingsDetailRoute -> fadeIn(animationSpec = navFastFloat) togetherWith (
-                                slideOutHorizontally(animationSpec = navDefaultOffset) { it / 3 } +
-                                    fadeOut(animationSpec = navDefaultFloat)
+                                slideOutHorizontally(animationSpec = navDefaultOffset) { detailOffsetPx } +
+                                    fadeOut(animationSpec = navFastFloat)
                                 )
                             else -> fadeIn(animationSpec = navFastFloat) togetherWith
-                                fadeOut(animationSpec = navDefaultFloat)
+                                fadeOut(animationSpec = navFastFloat)
                         }
                     },
                     predictivePopTransitionSpec = { _ ->
@@ -401,11 +405,11 @@ private fun MainShell(vm: BravissimaViewModel) {
                             reducedMotion -> fadeIn(animationSpec = navFastFloat) togetherWith
                                 fadeOut(animationSpec = navFastFloat)
                             initialState.key is SettingsDetailRoute -> fadeIn(animationSpec = navFastFloat) togetherWith (
-                                slideOutHorizontally(animationSpec = navDefaultOffset) { it / 4 } +
-                                    fadeOut(animationSpec = navDefaultFloat)
+                                slideOutHorizontally(animationSpec = navDefaultOffset) { detailOffsetPx } +
+                                    fadeOut(animationSpec = navFastFloat)
                                 )
                             else -> fadeIn(animationSpec = navFastFloat) togetherWith
-                                fadeOut(animationSpec = navDefaultFloat)
+                                fadeOut(animationSpec = navFastFloat)
                         }
                     },
                     entryDecorators = listOf(
@@ -419,6 +423,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 state = state,
                                 deviceName = deviceName,
                                 grpcState = grpcState,
+                                pendingInput = pendingInput,
                                 onSendGrpcTransport = vm::sendGrpcTransport,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
@@ -436,6 +441,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
+                                onSetVoiceZoom = vm::setVoiceZoom,
                             )
                             }
                         }
@@ -530,63 +536,14 @@ private fun MainShell(vm: BravissimaViewModel) {
                 )
             }
 
-            Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
                 if (wide) {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        Column(
-                            Modifier.width(IntrinsicSize.Max).widthIn(min = 96.dp).fillMaxHeight()
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            TopLevelDestination.entries.forEach { destination ->
-                                val selected = when (destination) {
-                                    TopLevelDestination.Remote -> currentRoute == RemoteRoute
-                                    TopLevelDestination.Sound -> currentRoute == SoundRoute
-                                    TopLevelDestination.Settings -> currentRoute == SystemRoute || currentRoute is SettingsDetailRoute
-                                }
-                                BravissimaNavItem(
-                                    destination = destination,
-                                    selected = selected,
-                                    expanded = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { navigateTo(destination) },
-                                )
-                            }
-                        }
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            navDisplay()
-                            NoticeOverlay(
-                                vm = vm,
-                                state = state,
-                                addressNotice = addressNotice,
-                                delayedOfflineError = delayedOfflineError,
-                                offlineSinceElapsed = offlineSinceElapsed,
-                                onDelayedOfflineError = { delayedOfflineError = it },
-                                onOfflineSinceElapsed = { offlineSinceElapsed = it },
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        }
-                    }
-                } else {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        navDisplay()
-                        NoticeOverlay(
-                            vm = vm,
-                            state = state,
-                            addressNotice = addressNotice,
-                            delayedOfflineError = delayedOfflineError,
-                            offlineSinceElapsed = offlineSinceElapsed,
-                            onDelayedOfflineError = { delayedOfflineError = it },
-                            onOfflineSinceElapsed = { offlineSinceElapsed = it },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        Modifier.width(IntrinsicSize.Max).widthIn(min = 96.dp).fillMaxHeight()
+                            .statusBarsPadding().navigationBarsPadding()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         TopLevelDestination.entries.forEach { destination ->
                             val selected = when (destination) {
@@ -597,10 +554,53 @@ private fun MainShell(vm: BravissimaViewModel) {
                             BravissimaNavItem(
                                 destination = destination,
                                 selected = selected,
-                                expanded = false,
-                                modifier = Modifier.weight(1f),
+                                expanded = true,
+                                modifier = Modifier.fillMaxWidth(),
                                 onClick = { navigateTo(destination) },
                             )
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxSize()) {
+                    CompositionLocalProvider(LocalBottomContentInset provides if (wide) 0.dp else 68.dp) {
+                        navDisplay()
+                        NoticeOverlay(
+                            vm = vm,
+                            state = state,
+                            addressNotice = addressNotice,
+                            delayedOfflineError = delayedOfflineError,
+                            offlineSinceElapsed = offlineSinceElapsed,
+                            onDelayedOfflineError = { delayedOfflineError = it },
+                            onOfflineSinceElapsed = { offlineSinceElapsed = it },
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .then(
+                                    if (wide) Modifier.navigationBarsPadding()
+                                    else Modifier.padding(bottom = 68.dp).navigationBarsPadding(),
+                                ),
+                        )
+                        if (!wide) {
+                            Row(
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TopLevelDestination.entries.forEach { destination ->
+                                    val selected = when (destination) {
+                                        TopLevelDestination.Remote -> currentRoute == RemoteRoute
+                                        TopLevelDestination.Sound -> currentRoute == SoundRoute
+                                        TopLevelDestination.Settings -> currentRoute == SystemRoute || currentRoute is SettingsDetailRoute
+                                    }
+                                    BravissimaNavItem(
+                                        destination = destination,
+                                        selected = selected,
+                                        expanded = false,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { navigateTo(destination) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -676,23 +676,13 @@ private fun BravissimaNavItem(
 ) {
     val cs = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
-    val fg = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant
-    val content: @Composable () -> Unit = {
-        Icon(destination.icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(if (expanded) 4.dp else 2.dp))
-        Text(
-            destination.label,
-            style = MaterialTheme.typography.labelMedium,
-            color = fg,
-            textAlign = TextAlign.Center,
-        )
-    }
+    val iconTint = if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant
+    val labelColor = if (selected) cs.onSurface else cs.onSurfaceVariant
     Column(
         modifier = modifier
             .heightIn(min = if (expanded) 64.dp else 56.dp)
             .bravissimaFocusRing(source, 18.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) cs.secondaryContainer else Color.Transparent)
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -700,12 +690,27 @@ private fun BravissimaNavItem(
                 indication = LocalIndication.current,
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp)
-            .semantics { contentDescription = destination.label },
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        content()
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .width(64.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) cs.secondaryContainer else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(destination.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(if (expanded) 4.dp else 2.dp))
+        Text(
+            destination.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = labelColor,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

@@ -33,6 +33,6 @@ class SoundbarPresentationFormatterTest {
     fun formatsChoicesWithoutLeakingTokens() {
         assertEquals("eARC", SoundbarPresentationFormatter.formattedValue(SoundbarFeature.HDMI_ARC, FeatureValue.Choice("earc")))
         assertEquals("Sound quality", SoundbarPresentationFormatter.formattedValue(SoundbarFeature.BT_CONNECTION_QUALITY, FeatureValue.Choice("prioritysound")))
-        assertEquals("Main + Sub", SoundbarPresentationFormatter.formattedValue(SoundbarFeature.DUAL_MONO, FeatureValue.Choice("main_sub")))
+        assertEquals("Both", SoundbarPresentationFormatter.formattedValue(SoundbarFeature.DUAL_MONO, FeatureValue.Choice("main_sub")))
     }
 }

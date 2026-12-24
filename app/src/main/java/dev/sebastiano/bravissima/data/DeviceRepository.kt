@@ -225,6 +225,27 @@ class DeviceRepository(
 
     suspend fun toggle(feature: SoundbarFeature): Boolean = controller.toggle(feature)
 
+    suspend fun setVoiceZoom(level: Int?): Boolean = controller.setVoiceZoom(level)
+
+    /**
+     * In standby, selecting an input wakes the soundbar first and then applies the input.
+     * If either command fails, the session returns to standby and keeps the error notice.
+     */
+    suspend fun selectInputFromStandby(input: String): Boolean {
+        val snapshot = controller.state.value
+        if (snapshot.link != LinkPhase.CONNECTED) return false
+        if (snapshot.powerOn != false) return set(SoundbarFeature.INPUT, FeatureValue.Choice(input))
+        val previousInput = snapshot.choice(SoundbarFeature.INPUT)
+        if (!controller.set(SoundbarFeature.POWER, FeatureValue.Toggle(true))) return false
+        val inputOk = controller.set(SoundbarFeature.INPUT, FeatureValue.Choice(input))
+        if (inputOk) return true
+        val error = controller.state.value.lastError ?: "Could not change input"
+        controller.set(SoundbarFeature.POWER, FeatureValue.Toggle(false))
+        if (previousInput != null) controller.set(SoundbarFeature.INPUT, FeatureValue.Choice(previousInput))
+        controller.reportError(error)
+        return false
+    }
+
     suspend fun rename(name: String): Boolean {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return false

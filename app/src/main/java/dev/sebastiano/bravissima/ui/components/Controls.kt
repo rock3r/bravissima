@@ -1,10 +1,17 @@
 package dev.sebastiano.bravissima.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,9 +34,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -63,14 +72,14 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -78,10 +87,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import des.c5inco.torph.compose.TextMorph
 import des.c5inco.torph.plugins.odometer
-import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.protocol.model.ValueSpec
@@ -128,6 +137,75 @@ fun ElevatedCardSurface(
     )
 }
 
+/** Shared top-anchored disclosure card used by Technical details and Advanced. */
+@Composable
+fun DisclosureCard(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val fast = AppMotion.fastEffects<Float>()
+    val fastSize = AppMotion.fastEffects<IntSize>()
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .bravissimaFocusRing(source, 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(
+                        interactionSource = source,
+                        indication = LocalIndication.current,
+                        role = Role.Button,
+                        onClick = onToggle,
+                    )
+                    .padding(vertical = 4.dp)
+                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = cs.onSurface,
+                        modifier = Modifier.headingSemantics(),
+                    )
+                    if (!summary.isNullOrBlank()) {
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    if (expanded) "Hide" else "Show",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.primary,
+                )
+            }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(expandFrom = Alignment.Top, animationSpec = fastSize) +
+                    fadeIn(animationSpec = fast),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = fastSize) +
+                    fadeOut(animationSpec = fast),
+            ) {
+                Column(Modifier.padding(top = 8.dp)) { content() }
+            }
+        }
+    }
+}
+
 @Composable
 fun FeatureToggleRow(
     feature: SoundbarFeature,
@@ -155,11 +233,7 @@ fun FeatureToggleRow(
                 interactionSource = source,
                 onValueChange = onToggle,
             )
-            .padding(vertical = 6.dp)
-            .semantics {
-                contentDescription = FeatureLabels.label(feature)
-                stateDescription = if (checked) "On" else "Off"
-            },
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -181,7 +255,7 @@ fun FeatureToggleRow(
     }
 }
 
-/** Constant-label mute toggle shared by Remote, Sound and the Quick Controls sheet. */
+/** Constant-label mute button; speaker waves when audible, crossed speaker when muted. */
 @Composable
 fun MuteToggle(
     muted: Boolean,
@@ -206,20 +280,24 @@ fun MuteToggle(
             .heightIn(min = 48.dp)
             .bravissimaFocusRing(source, 24.dp)
             .clip(RoundedCornerShape(50))
-            .background(bg)
+            .drawBehind { drawRect(bg) }
             .toggleable(
                 value = muted,
                 enabled = enabled,
-                role = Role.Switch,
+                role = Role.Button,
                 interactionSource = source,
                 onValueChange = onToggle,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .semantics { contentDescription = "Mute" },
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+        Icon(
+            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(20.dp),
+        )
         Spacer(Modifier.width(6.dp))
         Text("Mute", style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
     }
@@ -280,6 +358,7 @@ fun FeatureSlider(
     modifier: Modifier = Modifier,
     unit: String = "",
     prominent: Boolean = false,
+    expanded: Boolean = false,
     showLabel: Boolean = true,
     muted: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
@@ -317,9 +396,15 @@ fun FeatureSlider(
         muted -> cs.onSurfaceVariant
         else -> cs.onSurface
     }
-    val valueStyle = (if (prominent) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleMedium)
-        .copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val valueStyle = (when {
+        expanded -> MaterialTheme.typography.displayMedium
+        prominent -> MaterialTheme.typography.displaySmall
+        else -> MaterialTheme.typography.titleMedium
+    }).copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
     val reserveText = if (feature == SoundbarFeature.VOLUME) "100$unit" else "${range.max}$unit"
+    val spokenUnit = if (feature == SoundbarFeature.AV_SYNC) " milliseconds" else unit
+    val stepSize: Dp = if (expanded) 56.dp else 48.dp
+    val trackHeight: Dp = if (expanded) 56.dp else 48.dp
 
     @Composable
     fun ValueReadout() {
@@ -351,8 +436,8 @@ fun FeatureSlider(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = if (expanded) 8.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 8.dp),
     ) {
         if (stackedHeader) {
             Row(
@@ -382,7 +467,7 @@ fun FeatureSlider(
                 if (showLabel) {
                     Text(
                         text = label,
-                        style = if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                        style = if (expanded) MaterialTheme.typography.titleLarge else if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                         color = cs.onSurface,
                         modifier = Modifier.weight(1f),
                     )
@@ -411,6 +496,7 @@ fun FeatureSlider(
                 direction = -1,
                 label = "Decrease $label",
                 enabled = enabled && value > range.min,
+                size = stepSize,
                 onStep = { step(-1) },
                 onHoldStart = { holding = true; direct = true },
                 onHoldEnd = { holding = false; direct = false },
@@ -423,7 +509,8 @@ fun FeatureSlider(
                 enabled = enabled,
                 muted = muted,
                 label = label,
-                unit = unit,
+                spokenUnit = spokenUnit,
+                expanded = expanded,
                 onPreview = { next, wasDirect ->
                     value = next
                     direct = wasDirect
@@ -433,17 +520,23 @@ fun FeatureSlider(
                     direct = wasDirect
                     commit(next, roll = !wasDirect)
                 },
+                onCancel = {
+                    dragging = false
+                    direct = false
+                    value = current
+                },
                 onDragChange = { isDragging ->
                     dragging = isDragging
                     if (isDragging) direct = true
                 },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.weight(1f).height(trackHeight),
             )
             Spacer(Modifier.width(8.dp))
             LevelStepButton(
                 direction = 1,
                 label = "Increase $label",
                 enabled = enabled && value < range.max,
+                size = stepSize,
                 onStep = { step(1) },
                 onHoldStart = { holding = true; direct = true },
                 onHoldEnd = { holding = false; direct = false },
@@ -458,6 +551,7 @@ private fun LevelStepButton(
     direction: Int,
     label: String,
     enabled: Boolean,
+    size: Dp,
     onStep: () -> Unit,
     onHoldStart: () -> Unit,
     onHoldEnd: () -> Unit,
@@ -489,8 +583,8 @@ private fun LevelStepButton(
     }
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .bravissimaFocusRing(focused, 24.dp)
+            .size(size)
+            .bravissimaFocusRing(focused, size / 2)
             .clip(CircleShape)
             .drawBehind { drawRect(bg) }
             .pointerInput(enabled) {
@@ -554,7 +648,7 @@ private fun LevelStepButton(
             imageVector = if (direction > 0) Icons.Rounded.Add else Icons.Rounded.Remove,
             contentDescription = null,
             tint = fg,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(if (size >= 56.dp) 26.dp else 22.dp),
         )
     }
 }
@@ -566,9 +660,11 @@ private fun LevelSliderTrack(
     enabled: Boolean,
     muted: Boolean,
     label: String,
-    unit: String,
+    spokenUnit: String,
+    expanded: Boolean,
     onPreview: (Int, Boolean) -> Unit,
     onCommit: (Int, Boolean) -> Unit,
+    onCancel: () -> Unit,
     onDragChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -579,16 +675,17 @@ private fun LevelSliderTrack(
     val rangeNow by rememberUpdatedState(range)
     val previewNow by rememberUpdatedState(onPreview)
     val commitNow by rememberUpdatedState(onCommit)
+    val cancelNow by rememberUpdatedState(onCancel)
     val dragNow by rememberUpdatedState(onDragChange)
     val fraction = ((value - range.min).toFloat() / (range.max - range.min).toFloat()).coerceIn(0f, 1f)
     val activeColor = when {
-        !enabled -> cs.outline.copy(alpha = 0.38f)
-        muted -> cs.outline
+        !enabled -> cs.outline.copy(alpha = 0.25f)
+        muted -> cs.outline.copy(alpha = 0.75f)
         else -> cs.primary
     }
-    val inactiveColor = if (enabled) cs.outline else cs.outline.copy(alpha = 0.38f)
+    val inactiveColor = if (enabled) cs.outline.copy(alpha = 0.35f) else cs.outline.copy(alpha = 0.20f)
     val handleColor = when {
-        !enabled -> cs.outline.copy(alpha = 0.38f)
+        !enabled -> cs.outline.copy(alpha = 0.35f)
         muted -> cs.outline
         else -> cs.primary
     }
@@ -602,29 +699,42 @@ private fun LevelSliderTrack(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val startValue = currentValue
                     val startX = down.position.x
+                    val startY = down.position.y
                     var dragging = false
                     var last = startValue
                     val pointerId = down.id
+                    var cancelled = false
+                    var ended = false
                     while (true) {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: run { cancelled = true; break }
+                        if (change.isConsumed) {
+                            cancelled = true
+                            break
+                        }
                         if (!change.pressed) {
-                            if (dragging) {
-                                dragNow(false)
-                                commitNow(last, true)
-                            } else {
-                                val fractionAtTap = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                val next = rangeNow.tapStep(startValue, fractionAtTap)
-                                if (next != startValue) commitNow(next, false)
-                            }
+                            ended = true
                             break
                         }
                         val dx = change.position.x - startX
-                        if (!dragging && abs(dx) > viewConfiguration.touchSlop) {
-                            dragging = true
-                            dragNow(true)
-                        }
-                        if (dragging) {
+                        val dy = change.position.y - startY
+                        if (!dragging) {
+                            if (abs(dy) > viewConfiguration.touchSlop && abs(dy) >= abs(dx)) {
+                                // Parent scroll wins; send nothing and leave the value untouched.
+                                cancelled = true
+                                break
+                            }
+                            if (abs(dx) > viewConfiguration.touchSlop && abs(dx) > abs(dy)) {
+                                dragging = true
+                                dragNow(true)
+                                change.consume()
+                                val next = rangeNow.dragValue(startValue, dx / size.width.toFloat())
+                                if (next != last) {
+                                    last = next
+                                    previewNow(next, true)
+                                }
+                            }
+                        } else {
                             val next = rangeNow.dragValue(startValue, dx / size.width.toFloat())
                             if (next != last) {
                                 last = next
@@ -632,6 +742,15 @@ private fun LevelSliderTrack(
                             }
                             change.consume()
                         }
+                    }
+                    if (cancelled) {
+                        if (dragging) {
+                            dragNow(false)
+                            cancelNow()
+                        }
+                    } else if (ended && dragging) {
+                        dragNow(false)
+                        commitNow(last, true)
                     }
                 }
             }
@@ -662,7 +781,7 @@ private fun LevelSliderTrack(
             }
             .semantics {
                 contentDescription = label
-                stateDescription = "$value$unit"
+                stateDescription = "$value$spokenUnit"
                 progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.min.toFloat()..range.max.toFloat(), steps)
                 if (!enabled) disabled()
                 setProgress { target ->
@@ -692,9 +811,9 @@ private fun LevelSliderTrack(
             },
     ) {
         val gap = 6.dp.toPx()
-        val trackHeight = 14.dp.toPx()
+        val trackHeight = (if (expanded) 16.dp else 14.dp).toPx()
         val handleWidth = 4.dp.toPx()
-        val handleHeight = (size.height - 8.dp.toPx()).coerceAtMost(34.dp.toPx())
+        val handleHeight = (size.height - 8.dp.toPx()).coerceAtMost((if (expanded) 42.dp else 34.dp).toPx())
         val inset = handleWidth / 2f + 2.dp.toPx()
         val trackStart = inset
         val trackEnd = size.width - inset
@@ -703,11 +822,10 @@ private fun LevelSliderTrack(
         val x = trackStart + fraction * trackWidth
         val corner = CornerRadius(trackHeight / 2f)
 
-        // Left and right segments with an expressive gap around the handle.
         val leftEnd = (x - gap).coerceIn(trackStart, trackEnd)
         if (leftEnd > trackStart) {
             drawRoundRect(
-                color = if (fraction == 0f) inactiveColor else inactiveColor,
+                color = inactiveColor,
                 topLeft = Offset(trackStart, y - trackHeight / 2f),
                 size = Size(leftEnd - trackStart, trackHeight),
                 cornerRadius = corner,
@@ -722,7 +840,6 @@ private fun LevelSliderTrack(
                 cornerRadius = corner,
             )
         }
-        // Active fill toward the handle; bipolar tracks fill from the centre.
         if (range.min < 0 && range.max > 0) {
             val centerX = trackStart + trackWidth / 2f
             if (x > centerX) {
@@ -746,7 +863,6 @@ private fun LevelSliderTrack(
                     )
                 }
             }
-            // Centre tick.
             drawLine(
                 color = inactiveColor,
                 start = Offset(centerX, y - trackHeight * 0.9f),
@@ -761,7 +877,6 @@ private fun LevelSliderTrack(
                 cornerRadius = corner,
             )
         }
-        // Material 3 Expressive vertical handle.
         drawRoundRect(
             color = handleColor,
             topLeft = Offset(x - handleWidth / 2f, y - handleHeight / 2f),
@@ -769,7 +884,6 @@ private fun LevelSliderTrack(
             cornerRadius = CornerRadius(handleWidth / 2f),
         )
         if (focused) {
-            // 3 dp ring drawn 2 dp outside the handle (stroke is centred on the path).
             val stroke = 3.dp.toPx()
             val ringInset = 2.dp.toPx() + stroke / 2f
             val ringWidth = handleWidth + ringInset * 2f
@@ -793,7 +907,6 @@ fun InfoRow(
 ) {
     val fontScale = LocalDensity.current.fontScale
     if (fontScale >= 1.5f) {
-        // Large fonts: stack label/value so long values are never squeezed or truncated.
         Column(
             modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
         ) {
@@ -811,22 +924,22 @@ fun InfoRow(
         return
     }
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.width(132.dp),
         )
-        Spacer(Modifier.width(12.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -8,6 +8,8 @@ import androidx.glance.GlanceId
 import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Glance only recomposes observed state. Cache contents live in SharedPreferences so a cold
@@ -16,8 +18,9 @@ import androidx.glance.appwidget.updateAll
  */
 object WidgetUpdater {
     internal val RevisionKey = intPreferencesKey("surface_revision")
+    private val mutex = Mutex()
 
-    suspend fun refreshOne(context: Context, glanceId: GlanceId) {
+    suspend fun refreshOne(context: Context, glanceId: GlanceId) = mutex.withLock {
         runCatching {
             updateAppWidgetState(context, glanceId) { prefs ->
                 prefs[RevisionKey] = (prefs[RevisionKey] ?: 0) + 1
@@ -26,7 +29,7 @@ object WidgetUpdater {
         runCatching { SoundbarWidget().update(context, glanceId) }
     }
 
-    suspend fun refreshAll(context: Context) {
+    suspend fun refreshAll(context: Context) = mutex.withLock {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, SoundbarWidgetReceiver::class.java))
         ids.forEach { id ->

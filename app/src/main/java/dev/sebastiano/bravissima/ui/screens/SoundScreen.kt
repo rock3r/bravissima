@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +19,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -29,16 +33,18 @@ import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
-import dev.sebastiano.bravissima.ui.components.BravissimaSwitch
+import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
 import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
+import dev.sebastiano.bravissima.ui.components.DisclosureCard
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
+import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.PowerActionButton
 import dev.sebastiano.bravissima.ui.components.headingSemantics
 import dev.sebastiano.bravissima.ui.components.rememberBravissimaTopBarScrollBehavior
@@ -52,6 +58,7 @@ fun SoundScreen(
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
+    onSetVoiceZoom: (Int?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val connected = state.link == LinkPhase.CONNECTED
@@ -59,6 +66,8 @@ fun SoundScreen(
     val muted = state.toggle(SoundbarFeature.MUTE)
     val enabled = connected && powerOn != false
     val topBarScroll = rememberBravissimaTopBarScrollBehavior()
+    val bottomInset = LocalBottomContentInset.current
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
 
     val overriddenTcp: Set<SoundbarFeature> = if (grpcState.connected) buildSet {
         if (grpcState.values.containsKey("sound_setting.sound_effect")) {
@@ -86,18 +95,31 @@ fun SoundScreen(
         SoundbarFeature.DRC,
         SoundbarFeature.DUAL_MONO,
     ).filter { state.supports(it) && it !in overriddenTcp && it.writable }
-    val toggles = listOf(
-        SoundbarFeature.SOUND_FIELD,
-        SoundbarFeature.VIRTUALIZER,
-        SoundbarFeature.NIGHT_MODE,
-        SoundbarFeature.VOICE_ENHANCER,
-        SoundbarFeature.AUTO_VOLUME,
-    ).filter { state.supports(it) && it !in overriddenTcp && it.writable }
-    val voiceZoomVisible = state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL) &&
-        SoundbarFeature.VOICE_ZOOM_LEVEL !in overriddenTcp
-    val voiceZoomToggleVisible = state.supports(SoundbarFeature.VOICE_ZOOM) &&
-        SoundbarFeature.VOICE_ZOOM !in overriddenTcp && SoundbarFeature.VOICE_ZOOM.writable
-    val processingVisible = toggles.isNotEmpty() || voiceZoomVisible
+    val voiceZoomVisible = state.supports(SoundbarFeature.VOICE_ZOOM) &&
+        state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL) &&
+        SoundbarFeature.VOICE_ZOOM_LEVEL !in overriddenTcp &&
+        SoundbarFeature.VOICE_ZOOM !in overriddenTcp
+    val processingToggles = buildList {
+        add(SoundbarFeature.SOUND_FIELD)
+        add(SoundbarFeature.VIRTUALIZER)
+        add(SoundbarFeature.VOICE_ENHANCER)
+        if (!voiceZoomVisible) add(SoundbarFeature.VOICE_ZOOM)
+        add(SoundbarFeature.NIGHT_MODE)
+        add(SoundbarFeature.AUTO_VOLUME)
+    }.filter { state.supports(it) && it !in overriddenTcp && it.writable }
+    val processingVisible = processingToggles.isNotEmpty() || voiceZoomVisible
+
+    val summary = buildList {
+        state.choice(SoundbarFeature.IMAX_ENHANCED)
+            ?.takeIf { it != "auto" }
+            ?.let { add("${FeatureLabels.label(SoundbarFeature.IMAX_ENHANCED)}: ${FeatureLabels.choice(SoundbarFeature.IMAX_ENHANCED, it)}") }
+        state.choice(SoundbarFeature.DRC)
+            ?.takeIf { it != "auto" }
+            ?.let { add("${FeatureLabels.label(SoundbarFeature.DRC)}: ${FeatureLabels.choice(SoundbarFeature.DRC, it)}") }
+        state.choice(SoundbarFeature.DUAL_MONO)
+            ?.takeIf { it != "main" }
+            ?.let { add("${FeatureLabels.label(SoundbarFeature.DUAL_MONO)}: ${FeatureLabels.choice(SoundbarFeature.DUAL_MONO, it)}") }
+    }.joinToString(" · ")
 
     val subtitle = when {
         state.link != LinkPhase.CONNECTED -> "$deviceName · Reconnecting…"
@@ -108,26 +130,16 @@ fun SoundScreen(
 
     @Composable
     fun ProcessingContent() {
-        toggles.forEach { feature ->
+        var voiceZoomDone = false
+        processingToggles.forEach { feature ->
             FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
             if (feature == SoundbarFeature.VOICE_ENHANCER && voiceZoomVisible) {
-                VoiceZoomControl(
-                    state = state,
-                    enabled = enabled,
-                    toggleVisible = voiceZoomToggleVisible,
-                    onToggle = { on -> onSetToggle(SoundbarFeature.VOICE_ZOOM, on) },
-                    onSet = { onSetLevel(SoundbarFeature.VOICE_ZOOM_LEVEL, it) },
-                )
+                voiceZoomDone = true
+                VoiceZoomControl(state, enabled, onSetVoiceZoom)
             }
         }
-        if (voiceZoomVisible && SoundbarFeature.VOICE_ENHANCER !in toggles) {
-            VoiceZoomControl(
-                state = state,
-                enabled = enabled,
-                toggleVisible = voiceZoomToggleVisible,
-                onToggle = { on -> onSetToggle(SoundbarFeature.VOICE_ZOOM, on) },
-                onSet = { onSetLevel(SoundbarFeature.VOICE_ZOOM_LEVEL, it) },
-            )
+        if (voiceZoomVisible && !voiceZoomDone) {
+            VoiceZoomControl(state, enabled, onSetVoiceZoom)
         }
     }
 
@@ -145,9 +157,11 @@ fun SoundScreen(
     }
 
     @Composable
-    fun ModesContent() {
-        choices.forEach { feature ->
-            FeatureChoiceRow(feature, state, enabled) { onSetChoice(feature, it) }
+    fun AdvancedContent() {
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            choices.forEach { feature ->
+                FeatureChoiceRow(feature, state, enabled) { onSetChoice(feature, it) }
+            }
         }
     }
 
@@ -189,82 +203,91 @@ fun SoundScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                BoxWithConstraints(Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
-                    val connectingEmpty = state.link != LinkPhase.CONNECTED && state.features.isEmpty()
-                    val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
-                    if (connectingEmpty) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val connectingEmpty = state.link != LinkPhase.CONNECTED && state.features.isEmpty()
+                val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
+                val contentBottom = bottomInset + padding.calculateBottomPadding() + 24.dp
+                if (connectingEmpty) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().then(scrollModifier)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ConnectingHeroCard(
+                            title = "Reconnecting to $deviceName",
+                            subtitle = "Loading sound controls",
+                        )
+                        ConnectingSkeletonCard("Levels", rows = 2)
+                        ConnectingSkeletonCard("Sound processing", rows = 3)
+                    }
+                } else if (maxWidth >= 720.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                         Column(
-                            modifier = Modifier.fillMaxSize().then(scrollModifier)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ConnectingHeroCard(
-                                title = "Reconnecting to $deviceName",
-                                subtitle = "Loading sound controls",
-                            )
-                            ConnectingSkeletonCard("Sound processing", rows = 3)
-                            ConnectingSkeletonCard("Levels", rows = 2)
-                        }
-                    } else if (maxWidth >= 720.dp) {
-                        Row(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).then(scrollModifier)
-                                    .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                                if (processingVisible) {
-                                    GroupCard("Sound processing") { ProcessingContent() }
-                                }
-                                if (choices.isNotEmpty()) {
-                                    GroupCard("Modes") { ModesContent() }
-                                }
-                                AuthenticatedContent()
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f).then(scrollModifier)
-                                    .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                if (sliders.isNotEmpty()) {
-                                    GroupCard("Levels") { LevelsContent() }
-                                }
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxSize().then(scrollModifier)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp),
+                            modifier = Modifier.weight(1f).then(scrollModifier)
+                                .verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                            if (processingVisible) {
-                                GroupCard("Sound processing") { ProcessingContent() }
-                            }
                             if (sliders.isNotEmpty()) {
                                 GroupCard("Levels") { LevelsContent() }
                             }
                             if (choices.isNotEmpty()) {
-                                GroupCard("Modes") { ModesContent() }
+                                DisclosureCard(
+                                    title = "Advanced",
+                                    expanded = advancedOpen,
+                                    summary = summary.takeIf { it.isNotBlank() },
+                                    onToggle = { advancedOpen = !advancedOpen },
+                                ) { AdvancedContent() }
                             }
                             AuthenticatedContent()
-                            if (!processingVisible && sliders.isEmpty() && choices.isEmpty() && !grpcState.connected) {
-                                Text(
-                                    "Sound settings are not available right now. Check the connection to the soundbar.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = cs.onSurfaceVariant,
-                                )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f).then(scrollModifier)
+                                .verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            if (processingVisible) {
+                                GroupCard("Sound processing") { ProcessingContent() }
                             }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize().then(scrollModifier)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
+                        if (sliders.isNotEmpty()) {
+                            GroupCard("Levels") { LevelsContent() }
+                        }
+                        if (processingVisible) {
+                            GroupCard("Sound processing") { ProcessingContent() }
+                        }
+                        if (choices.isNotEmpty()) {
+                            DisclosureCard(
+                                title = "Advanced",
+                                expanded = advancedOpen,
+                                summary = summary.takeIf { it.isNotBlank() },
+                                onToggle = { advancedOpen = !advancedOpen },
+                            ) { AdvancedContent() }
+                        }
+                        AuthenticatedContent()
+                        if (!processingVisible && sliders.isEmpty() && choices.isEmpty() && !grpcState.connected) {
+                            Text(
+                                "Sound settings are not available right now. Check the connection to the soundbar.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -277,39 +300,26 @@ fun SoundScreen(
 private fun VoiceZoomControl(
     state: SoundbarState,
     enabled: Boolean,
-    toggleVisible: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onSet: (Int) -> Unit,
+    onSet: (Int?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val current = state.level(SoundbarFeature.VOICE_ZOOM_LEVEL) ?: 0
-    val toggleOn = state.toggle(SoundbarFeature.VOICE_ZOOM) ?: false
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Voice zoom",
-                style = MaterialTheme.typography.bodyLarge,
-                color = cs.onSurface.copy(alpha = if (enabled) 1f else 0.55f),
-                modifier = Modifier.weight(1f),
-            )
-            if (toggleVisible) {
-                BravissimaSwitch(
-                    checked = toggleOn,
-                    enabled = enabled,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-        }
+    val on = state.toggle(SoundbarFeature.VOICE_ZOOM) == true
+    val level = (state.level(SoundbarFeature.VOICE_ZOOM_LEVEL) ?: 0).coerceIn(0, 2)
+    val selectedIndex = if (on) 1 + level else 0
+    val options = listOf<Int?>(null, 0, 1, 2)
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(
+            "Voice zoom",
+            style = MaterialTheme.typography.bodyLarge,
+            color = cs.onSurface.copy(alpha = if (enabled) 1f else 0.55f),
+        )
+        Spacer(Modifier.height(8.dp))
         ConnectedChoiceGrid(
-            labels = listOf("0", "1", "2"),
-            selectedIndex = current.coerceIn(0, 2),
+            labels = listOf("Off", "Low", "Medium", "High"),
+            selectedIndex = selectedIndex,
             enabled = enabled,
             groupLabel = "Voice zoom",
-            onSelectIndex = onSet,
+            onSelectIndex = { index -> onSet(options.getOrNull(index)) },
         )
     }
 }
@@ -325,13 +335,13 @@ internal fun GroupCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.padding(16.dp)) {
             if (title.isNotBlank()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp).headingSemantics(),
+                    modifier = Modifier.padding(bottom = 8.dp).headingSemantics(),
                 )
             }
             content()
