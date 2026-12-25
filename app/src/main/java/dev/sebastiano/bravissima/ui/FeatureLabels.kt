@@ -103,7 +103,7 @@ object FeatureLabels {
         SoundbarFeature.AV_SYNC -> "Delays audio to match the picture"
         SoundbarFeature.DRC -> "Compresses loud peaks on Dolby content"
         SoundbarFeature.AUTO_VOLUME -> "Keeps volume consistent between sources"
-        SoundbarFeature.HDMI_CEC -> "Control the soundbar with your TV remote"
+        SoundbarFeature.HDMI_CEC -> "Lets the TV control the soundbar; off can send TV audio back to its speakers"
         SoundbarFeature.HDMI_PASSTHROUGH -> "Sends video and audio to the TV while the soundbar is in standby"
         SoundbarFeature.HDMI_STANDBY_LINK -> "Turns the soundbar on and off with the TV"
         SoundbarFeature.HDMI_ARC -> "Uses the HDMI connection to send TV audio to the soundbar"

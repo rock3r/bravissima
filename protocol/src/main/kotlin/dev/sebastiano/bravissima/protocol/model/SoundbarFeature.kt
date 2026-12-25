@@ -65,7 +65,9 @@ enum class SoundbarFeature(
     REAR_VOLUME("main.rearvolumestep", ValueSpec.Level(-10, 10), FeatureGroup.SOUND, writable = true),
     SOUND_FIELD("audio.soundfield", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
     SPATIAL_360("audio.360ssm", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = false),
-    VIRTUALIZER("audio.virtualizer", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = true),
+    // Observed read-only on Bar 9 001.441: the Virtualizer is a status (gRPC playback_control.virtualizer),
+    // not a separate writable toggle. Sound Mode On / Vertical Surround Engine is selected by Sound effect.
+    VIRTUALIZER("audio.virtualizer", ValueSpec.Toggle(), FeatureGroup.SOUND, writable = false),
     VOICE_ENHANCER(
         "audio.voiceenhancer",
         ValueSpec.Toggle(on = "upon", off = "upoff"),

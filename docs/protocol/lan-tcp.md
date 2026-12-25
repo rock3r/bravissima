@@ -131,7 +131,7 @@ protocol docs verified on this family and device responses; treat anything marke
 | `main.rearvolumestep` | RW level | `-10…10` | disabled without rear speakers |
 | `audio.soundfield` | RW toggle | `on` / `off` | sound field on/off, distinct from sound-effect mode |
 | `audio.360ssm` | RO toggle (observed; `set` returns ERR on 001.441) | `on` / `off` | 360 Spatial Sound Mapping (use gRPC sound effect mode to change when signed in) |
-| `audio.virtualizer` | RW toggle? | observed `off`; vocabulary unverified | discovered on the Bar 9; likely virtualizer on/off |
+| `audio.virtualizer` | R toggle (treat read-only) | observed `off`; writes not accepted on 001.441 | active virtualizer is reported by gRPC `playback_control.virtualizer`; not a separate toggle |
 | `audio.voiceenhancer` | RW toggle | `upon` / `upoff` | Voice Enhancer |
 | `audio.nightmode` | RW toggle | `on` / `off` | notifies (verified) |
 | `audio.voicezoom3` | RW toggle | `on` / `off` | Voice Zoom on/off |

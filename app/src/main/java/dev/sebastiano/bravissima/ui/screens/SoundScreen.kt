@@ -104,7 +104,6 @@ fun SoundScreen(
         if (grpcState.values.containsKey("sound_setting.sound_effect")) {
             add(SoundbarFeature.SOUND_FIELD)
             add(SoundbarFeature.SPATIAL_360)
-            add(SoundbarFeature.VIRTUALIZER)
         }
         if (grpcState.values.keys.any { it.startsWith("sound_setting.av_sync.") }) {
             add(SoundbarFeature.AV_SYNC)
@@ -119,7 +118,7 @@ fun SoundScreen(
         if (available(SoundbarFeature.VOICE_ENHANCER)) add(SoundbarFeature.VOICE_ENHANCER)
     }
     val lateToggles = listOf(SoundbarFeature.NIGHT_MODE, SoundbarFeature.AUTO_VOLUME).filter { available(it) }
-    val surroundToggles = listOf(SoundbarFeature.SOUND_FIELD, SoundbarFeature.VIRTUALIZER).filter { available(it) }
+    val surroundToggles = listOf(SoundbarFeature.SOUND_FIELD).filter { available(it) }
     val drcVisible = available(SoundbarFeature.DRC)
     val imaxVisible = available(SoundbarFeature.IMAX_ENHANCED)
     val dualMonoVisible = available(SoundbarFeature.DUAL_MONO)
