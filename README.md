@@ -40,10 +40,10 @@ surfaces.
 4. **Feature parity** with the official app, to the maximum extent the device exposes
    without Sony cloud credentials (see the parity matrix in `docs/scoping.md` for the
    exact gaps).
-5. **Design:** Material 3 Expressive, adaptive (phone, foldable, tablet), smooth motion
-   and original illustrations, implemented with `rock3r/android-ux-skills`
-   (`design-android-ui`, `animate-compose`, `improve-android-adaptive`). See
-   [`docs/ux/`](docs/ux/).
+5. **Design:** **Signal Console** — a brand-first warm aluminium/graphite instrument hybrid:
+   Teenage-Engineering-like hard-key discipline, monospaced counter and vertical fader, with
+   Material 3 Expressive springs, adaptive rail/two-pane layouts and accessibility beneath.
+   Original technical linework/glyphs only. See `DESIGN.md`, `MOTION.md` and [`docs/ux/`](docs/ux/).
 
 ## What we learned (verified on a BRAVIA Theatre Bar 9)
 

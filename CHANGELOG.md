@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — bold redesign (branch `bold-redesign`, not yet released)
+
+- **New visual world — Signal Console:** warm anodised aluminium + burnt signal orange (light),
+  warm graphite + amber lamp (dark); brand palette is now the default and wallpaper colours
+  are opt-in. State is atmosphere: mute desaturates, night warms the room, standby drops the
+  whole interface to near-black with a single warm power key.
+- **Foundation rewritten:** `SignalKit` (flat hairline plates, console keys with 6→18 dp
+  shape morph, hold-to-power 650 ms, vertical fader with direct relative drag and ±1 keys,
+  console step keys, section labels, original volume-driven field artwork), Mono instrument
+  typography, 3–12 dp console shapes, custom rocker switches, custom console bottom bank/rail
+  (`LISTEN / TUNE / SYSTEM`).
+- **Every surface:** Remote rebuilt around the volume instrument and thumb-zone key matrix;
+  Sound restyled with console trims and labels; Settings landing/details/list-detail flattened
+  and de-iconised; onboarding hero/field/console cards; Quick Controls sheet rebuilt with
+  console keys; notices/loading/permission/connecting screens restyled; generated app icon
+  and widget preview colours brought into the new palette.
+- **Safety & accessibility:** hold-to-power prevents accidental power changes; fader keeps
+  relative drag after touch slop, no track-tap jump, haptics and accessibility setProgress /
+  custom actions; 200% text and reduced motion pass; new contrast/state token tests.
+- Docs rewritten: `DESIGN.md`, `MOTION.md`, `PRODUCT.md`; README design section updated.
+
 ## 1.5.4 — 2026-12-25
 
 - **Lock-screen widget redesign:** warm-dark "listening stage" card with sound-field artwork and apricot glow, device name + status line, instrument volume readout with 5-segment meter, and stateful controls: active shows Mute/Power header + −5/+5 footer; standby shows a full-width Turn on button. Fixes the clipped compact layout.

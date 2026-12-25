@@ -1,99 +1,104 @@
 # Motion language — Bravissima
 
-## Design system
-Material 3 Expressive (`MotionScheme.expressive()`): fast effects for frequent controls and
-state feedback, default effects for larger state changes, spatial motion only when it clarifies state.
+## Character
+The console feels **mechanical and precise, then softly alive**. Material 3 Expressive supplies
+springs and shape transitions underneath; values and direct manipulation stay instant. One
+authored motion moment may land on a screen (e.g. volume rings), never a pile of identical
+fades. No endless decorative loops.
 
-## Fallback
-Where this file is silent, use `MaterialTheme.motionScheme` defaults via `AppMotion`; never hard-code tween/spring literals.
+## Binding tokens
+Use `AppMotion` (wraps `MaterialTheme.motionScheme`): `fastSpatial`, `fastEffects`,
+`defaultSpatial`, `defaultEffects`. Call sites never write raw `tween()`/`spring()` literals.
+`AppMotion.textMorphDuration` (200 ms) is reserved for non-drag number readouts.
 
 ## Specs
 
-### Hero sound-field waves and power glow
-- **Intent** — Immediate state feedback: waves and halo breathe with live volume, contract in mute/standby, and never bounce on repeated taps.
-- **Binding** — `AppMotion.defaultEffects` in `SoundbarHero`
-- **Tag** — `OBSERVED`
+### Console keys — shape morph
+- **Intent:** a hard key visibly yields under touch or when live: 6 dp rest corners morph to
+  18 dp, fill moves to live accent, label/sub stays anchored.
+- **Binding:** `ConsoleKey` / `ConsoleStepKey` / `BravissimaNavItem` use
+  `animateDpAsState(..., AppMotion.fastSpatial())`; press via `collectIsPressedAsState`.
+- **Tag:** `OBSERVED`
 
-### Connection and error status
-- **Intent** — Calm state-change clarity: status cross-fades in place and floating error/notice cards fade in without shifting the layout.
-- **Binding** — `AppMotion.fastEffects` in `BravissimaTopBar` and `BravissimaRoot`
-- **Tag** — `OBSERVED`
+### Volume fader and trims
+- **Intent:** direct 1:1 control. The Remote vertical fader tracks the finger with no easing on
+  the thumb; starts only after touch slop, no jump on track tap; haptic tick every 5 steps and
+  firmer at limits. Sound/Quick trims keep the relative drag after slop, packetless track tap
+  does nothing, and hold-to-repeat ± keys commit the final value.
+- **Binding:** `SignalVolumeFader` / `FeatureSlider` (`detectVerticalDragGestures`,
+  `awaitEachGesture`, `HapticFeedbackType.TextHandleMove`), optimistic repository writes; no
+  bounce on readouts.
+- **Tag:** `OBSERVED`
 
-### Volume slider track and steppers
-- **Intent** — Confirm a step immediately without deflecting the thumb: relative horizontal drags start only after touch slop beats vertical movement, track fill eases while the thumb stays direct (including centre-zero bipolar tracks), track taps do nothing, and hold-to-repeat updates live then commits the final value.
-- **Binding** — `AppMotion.fastEffects` in `FeatureSlider` (track fill; focus ring is static)
-- **Tag** — `OBSERVED`
+### Numerals
+- **Intent:** counts are immediate and exact. Volume digits change instantly during drag and
+  externally; Torph odometer is allowed only on non-drag trims (Bass/Rear/A-V) via
+  `FeatureSlider` with `AppMotion.textMorphDuration`.
+- **Binding:** `SignalText` mono/numeric (no morph), `TextMorph` in `FeatureSlider`.
+- **Tag:** `OBSERVED`
 
-### Numeric level readouts (Torph text morphing)
-- **Intent** — A step is legible immediately: digits roll/slide by place value on ±/external changes, stay direct while dragging, and snap under Remove Animations.
-- **Binding** — `TextMorph` with `AppMotion.textMorphDuration` (fast tier; `odometer()` for Volume, `numbers/groups/fade` for other levels)
-- **Tag** — `OBSERVED`
+### Listening-field artwork (onboarding / connecting only)
+- **Intent:** onboarding and connecting plates carry the original horizon/arcs artwork; Remote
+  has no illustration — the fader, ticks, number and mute key carry live response. Standby
+  leaves one horizon ember in connecting/empty plates.
+- **Binding:** `SignalFieldArt` Canvas, `animateFloatAsState(..., AppMotion.defaultEffects())`;
+  no loops, no artwork behind the Remote fader.
+- **Tag:** `OBSERVED`
 
-### Connected choice groups
-- **Intent** — Immediate confirmation without spatial travel: selected option becomes a fully rounded primary pill, unselected options use tonal neutral shapes, labels stay centred, and 2 dp gaps keep the group connected; no check glyph or reserved slot can reflow neighbours.
-- **Binding** — `AppMotion.fastEffects` in `ConnectedChoiceGrid` / `ChoiceButton`
-- **Tag** — `OBSERVED`
+### Hold-to-power
+- **Intent:** power is deliberate. Holding fills a visible charge for 650 ms with linear
+  progress, then fires a long-press haptic; releasing early cancels with no state change.
+- **Binding:** `HoldPowerKey` using `withFrameNanos` progress + `detectTapGestures(onPress)`.
+- **Tag:** `OBSERVED`
 
-### Keyboard / D-pad focus ring
-- **Intent** — Keyboard and D-pad focus is unmistakable without motion; a static 3 dp ring sits 2 dp outside the control shape. Touch presses never show it.
-- **Binding** — `Modifier.bravissimaFocusRing` (`Interaction.kt`), no animation
-- **Tag** — `OBSERVED`
+### Screen and state transitions
+- **Intent:** peer tabs (`LISTEN/TUNE/SYSTEM`) cross-fade only in the same frame as the
+  highlight; pushing a Settings detail slides ~32 dp from the end edge with the default spatial
+  spring while the list fades; Back/predictive Back reverses exactly. Disclosures anchor the top
+  and reveal downward without shifting visible rows.
+- **Binding:** `BravissimaRoot` `NavDisplay` transition/pop/predictive-pop specs; `DisclosureCard`
+  `expandVertically/shrinkVertically`; keyboard input uses instant transitions.
+- **Tag:** `OBSERVED`
 
-### Top-level destination change, compact Settings details and disclosures (Navigation 3)
-- **Intent** — Peer tabs use the fast effects fade started in the same frame as the highlight; a compact Settings detail slides ~32 dp from the end edge with the default spatial spring while the list fades out fast, and Back/predictive Back runs the exact reverse. Technical details and Advanced anchor to the top and reveal rows downward without moving already-visible rows.
-- **Binding** — `AppMotion.defaultSpatial` / `defaultEffects` / `fastEffects` in `NavDisplay` (transition, pop and predictive-pop specs), `DisclosureCard`, `SettingsScreen`
-- **Tag** — `OBSERVED`
+### State atmosphere
+- **Intent:** on→standby/muted/night recolours the whole surface around the live accent; colour
+  transitions are fast tonal changes (no animated colour loop), status text cross-fades in
+  place.
+- **Binding:** `signalColors(state)` tokens; `BravissimaRoot` status `Crossfade` with
+  `AppMotion.fastEffects()`.
+- **Tag:** `OBSERVED`
 
-### Settings category change (wide)
-- **Intent** — In-place sibling change on wide screens: gentle fade, no slide or bounce, started immediately on tap. Open category name appears as the pane heading.
-- **Binding** — `AppMotion.defaultEffects` / `fastEffects` in `SettingsScreen`
-- **Tag** — `OBSERVED`
+### Quick controls sheet
+- **Intent:** everyday sheet follows drag, scrim, Back, Escape and TalkBack dismiss; opens fully
+  expanded; no close button competing with Power.
+- **Binding:** Material 3 `ModalBottomSheet` + `sheetState.hide()`, `QuickControlsActivity`.
+- **Tag:** `OBSERVED`
 
-### Quick Controls sheet
-- **Intent** — Everyday sheet follows swipe, scrim, Back and TalkBack dismiss; no Close target sits beside Power. Escape hides before the activity finishes.
-- **Binding** — M3 `ModalBottomSheet` + `sheetState.hide()` in `QuickControlsSheet`; dismiss custom accessibility action
-- **Tag** — `OBSERVED`
-
-### Onboarding hero entrance
-- **Intent** — Rare first-run moment gets one expressive settle onto a legible resting hero.
-- **Binding** — `AppMotion.defaultEffects` + `AppMotion.defaultSpatial` in `OnboardingScreen`
-- **Tag** — `OBSERVED`
-
-### Connecting / reconnecting surfaces
-- **Intent** — Make waiting feel intentional: branded hero, wavy Material 3 progress and
-  static tonal skeleton rows keep layout stable; cached controls stay visible on warm
-  reconnect with a slim progress line.
-- **Binding** — Material `LinearWavyProgressIndicator` in `ConnectingHeroCard` /
-  `ConnectingProgressLine`; static `ConnectingSkeletonCard`; no decorative loops.
-- **Tag** — `OBSERVED`
-
-### Switches and Material controls
-- **Intent** — Frequent controls use Material 3 expressive component defaults; optimistic writes confirm in place and roll back on refusal.
-- **Binding** — Material 3 component motion via `MotionScheme.expressive()`
-- **Tag** — `OBSERVED`
-
-## Exceptions
-- `SoundbarHero` — waves and glow snap to the resting level when `MotionDurationScale` is zero.
-- `SoundFieldOrb` — deliberately static artwork; no loop, safe under Remove Animations.
-- `FeatureSlider` — dragging is relative to the thumb and direct; single steps/hold repeats commit optimistically and roll digits only for single steps. Focus ring is drawn statically around the handle.
-- `SettingsScreen` — compact detail slide driven by NavDisplay back progress; wide category fade starts on tap; keyboard changes use no transition; reduced motion uses a plain fade.
-
-## Frequency map
-- **Never animate** — decorative loops, chart/list data rows.
-- **Standard** — status cross-fade, text-digit morph, tile/choice colour and check, track fill, sheet, category fade.
-- **Delight allowed** — onboarding hero entrance; hero wave response to volume.
-
-## Gestures and haptics
-Sheet drag uses Material 3 defaults; slider drag is direct, with track easing only after a step; steppers commit optimistically; no custom haptics in v1.
+### Onboarding and connecting
+- **Intent:** first-run/connecting is calm, not flashy: static field artwork plus a single
+  indeterminate progress line; no looping ornament.
+- **Binding:** `RemoteConnecting` / onboarding `LinearProgressIndicator`; launch hero content
+  no bounce.
+- **Tag:** `OBSERVED`
 
 ## Reduced motion
-Every animated surface has a legible resting state; system animation scale zero snaps Compose transitions, Canvas art and Torph text; no in-app toggle.
+System animator scale 0 snaps shape morphs, tactile progress, Torph, field-arc easing and all
+screen transitions to their resting state; every state stays legible without motion. No in-app
+motion toggle.
+
+## Frequency map
+- **Never animate:** value digits, list rows, app bar status, decorative loops, fake meters.
+- **Fast spatial/effects:** key press/active shape morph, tab cross-fade, status crossfade,
+  sheet open/close, quick trim numerals, palette atmosphere cross-fade.
+- **Default spatial/effects:** Settings detail slide, onboarding/connecting field artwork,
+  disclosure reveal.
+- **Deliberate/rare:** hold-power 650 ms charge, onboarding/search connect transition.
 
 ## Not in this codebase
-- Animated wave visualizers or decorative loops on frequent controls.
-- Raw `tween(...)` / `spring(...)` literals at call sites.
+- Animated equalisers/looping waves, bounce on numeric values, neon glow loops, shared-element
+  morphs between unrelated surfaces, raw easing/spring curves in screen code.
 
-### Shared widget and tile state
-- **Intent** — Widget state changes are immediate and optimistic; taps show the target before the device confirms, cold taps show Reconnecting…, failures restore the confirmed value and show Unreachable with Retry. No decorative motion.
-- **Binding** — Glance `WidgetUpdater` state revision + `SurfaceActionCoordinator`; tiles use shared `QuickSurfaceProjector`
-- **Tag** — `OBSERVED`
+## Haptics
+- One light tick per volume step (every 5 units) while dragging and per repeated trim step;
+  firm long-press haptic on completing Hold-to-power and at fader limits where supported.
+  Haptics never replace visual/accessible state feedback.

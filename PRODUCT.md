@@ -28,9 +28,10 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 - Accountless local control via TCP 33336 (requires External Control; the app auto-enables it
   on first connect with a one-time explainer), HTTP 54545 management reads, mDNS discovery
   with manual/stored IP fallback.
-- Features that exist only on the Sony Seeds-authenticated gRPC plane are unavailable without
-  a Sony account in v1; the app hides unsupported controls rather than faking them. **gRPC
-  transport (optional, user-supplied seeds keys) is phase 2.**
+- Features that exist only on the Sony Seeds-authenticated gRPC plane are optional: a user can
+  sign in with a Sony account in-app (or import keys as an advanced fallback) for now-playing,
+  transport and extended sound/speaker controls; background refresh keeps keys alive. Without
+  an account those controls are hidden rather than faked.
 - Architected for multiple devices; **only the HT-A9000 / BRAVIA Theatre Bar 9 is supported
   for now**.
 - BLE is not a control path on the Bar 9 (no Tandem service); BLE-only models are out of v1
@@ -44,9 +45,18 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 
 ## Brand Commitments
 - Name: **Bravissima**.
-- Built with `rock3r/android-ux-skills`: Material 3 **Expressive** design, adaptive across
-  devices, smooth purposeful motion, original illustrations (no Sony assets).
+- Visual world: **Signal Console** — a warm aluminium/graphite listening instrument with burnt
+  signal orange (light) / amber lamp (dark), monospaced numerals and silkscreen labels, flat
+  hairline plates, square-at-rest keys that round when live, and a dominant volume fader.
+  Material 3 **Expressive** supplies adaptive layout, springs and accessibility behaviour, not
+  the stock card/pill/switch look. Brand palette is the default; dynamic wallpaper colour is
+  opt-in. See `DESIGN.md` and `MOTION.md`.
+- Original technical linework and glyphs only (no Sony assets, fonts, artwork or imitation of
+  Sony's app). Adaptive across devices, purposeful motion, reduced-motion parity.
 - Same functionality as the official app to the maximum extent possible accountless.
+- Convenience is designed for the sofa in a dark living room: one-handed first-screen access
+  to power, volume, mute, input and night mode; power is hold-to-activate; volume is precise
+  and haptic.
 
 ## Evidence on Hand
 - Protocol specifications and device fixtures: `docs/protocol/`.

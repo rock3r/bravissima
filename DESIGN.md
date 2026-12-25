@@ -1,58 +1,123 @@
 # DESIGN.md — Bravissima
 
-- **Foundation** — Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`)
-- **Color Direction** — Apricot Glaze (Hue 44°, Chroma 64%, Scheme: expressive, Dark: neutral)
-- **Dynamic Color** — `Allowed on Android 12+ with custom brand fallback`
-- **Light Tokens** — Primary `#9F3D00`, PrimaryContainer `#FFCFBB`, Secondary `#7A5A48`, SecondaryContainer `#F3DDD2`, OnSecondaryContainer `#3A1F14`, Tertiary `#006457`, Surface `#FFF7F4`
-- **Dark Tokens** — Primary `#FF9E74`, PrimaryContainer `#5C1F00`, Secondary `#D8B8A4`, SecondaryContainer `#3A2B24`, OnSecondaryContainer `#F3DDD2`, Tertiary `#00DCC1`, Surface `#110E0C`
-- **Headline & Display Font** — `Schibsted Grotesk` (Google Fonts via `GoogleFont.Provider`)
-- **Supporting Body & UI Font** — `Schibsted Grotesk` (single-family system matching headline)
-- **Accent Silhouette** — `MaterialShapes.Cookie12Sided` (1–2 hero badges & status callouts; standard cards use rounded tonal containers)
-- **Adaptive Posture** — Compact phone (`< 600dp`) + unfolded/tablet two-pane rail & Navigation 3 scenes (`>= 600dp`)
-- **Tabular Figures** — Enabled (`fontFeatureSettings = "tnum"`) on all live counters, metrics, and currency values
+## The world: Signal Console
 
-## Visual Direction & Domain Exemplars
-- **Archetype** — Material 3 Expressive Tactile Craft
-- **Brief Summary** — Replace Sony | BRAVIA Connect for discovering, configuring and controlling the soundbar with a native, accountless app: power, volume, inputs, sound settings…
+Bravissima is not a stock Material app. It is a **warm signal console for a living room**:
+the clear, numbered confidence of broadcast/radio hardware, softened by Material 3 Expressive
+behaviour and a dark-room temperament. The phone behaves like one well-made instrument:
+a dominant volume readout and fader, terse silkscreen labels, hard keys that soften when live.
 
-## Color & Atmospheric Polarity
-- **Polarity** — Dual Light & Dark (Neutral charcoal dark (`#161616` surface))
-- **Primary Seed** — `#B64700`
-- **State colour rule** — `primary` means on/selected in switches, every choice group and slider fills; `secondaryContainer` is reserved for quiet actions and the navigation indicator; unselected choices use `surfaceContainerHighest` without borders; cards use `surfaceContainerLow`.
-- **Light Scheme** — `primary=#9F3D00`, `primaryContainer=#FFCFBB`, `secondary=#7A5A48`, `secondaryContainer=#F3DDD2`, `tertiary=#006457`, `surface=#FFF7F4`, `surfaceContainer=#F6E6DF`, `onSurface=#17100C`
-- **Dark Scheme** — `primary=#FF9E74`, `primaryContainer=#5C1F00`, `secondary=#D8B8A4`, `secondaryContainer=#3A2B24`, `tertiary=#00DCC1`, `surface=#110E0C`, `surfaceContainer=#211C1A`, `onSurface=#EAE7E6`
+**Rule of roles:** the console decides how Bravissima looks; Material 3 Expressive decides how
+it responds (springs, shape morph, adaptive layout, accessibility). Never let M3 defaults paint
+the surface; never make the console look like a toy or a developer dashboard.
 
-## Typography & Scannable Hierarchy
-- **Display & Headline** — `Schibsted Grotesk` (`DisplayFontFamily`)
-- **Body & Labels** — `Schibsted Grotesk` (`BodyFontFamily`)
-- **Numeric Discipline** — `fontFeatureSettings = "tnum"` on all live metrics, timestamps, and counters
+**Brand first:** the brand palette is the default. Dynamic wallpaper colour is an opt-in in
+Settings → App colours & widgets and must never replace the default identity.
 
-## Layout, Spatial Architecture & Focal Point
-- **Adaptive Breakpoints** — `NavigationSuiteScaffold` compact bar (`< 600dp`) transitioning to navigation rail + Jetpack Navigation 3 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy` two-pane scenes (`>= 600dp`)
-- **Responsive Collections & State** — `GridCells.Adaptive` for cards/grids, `rememberSaveable` across fold/resize, and unlocked `AndroidManifest.xml` orientation/resizability
-- **Edge-to-Edge Discipline** — `enableEdgeToEdge()` with explicit `Scaffold` content insets; max 3 distinct data points per card
+## Palette (Signal Aluminium)
 
-## Elevation, Shapes & Component States
-- **Hero Silhouette** — `MaterialShapes.Cookie12Sided` restricted to 1–2 focal callouts per viewport
-- **Surface Hierarchy** — Tonal container layering (`surface` -> `surfaceContainerLow` -> `surfaceContainer` -> `surfaceContainerHigh`) instead of heavy borders
+Dark is the reference room; light is warm anodised aluminium, not an inversion.
 
-## Motion & Interaction Signature
-- **Motion Scheme** — `MotionScheme.expressive()` spatial and effects springs; `MOTION.md` governs shared-element and gesture choreography
+| Role | Light | Dark |
+|---|---|---|
+| Background / surface | `#ECEAE3` warm aluminium | `#12110F` warm graphite |
+| Surface low / high | `#E4E1D8` / `#D5D0C4` | `#1C1A16` / `#2D2923` |
+| Ink / muted ink | `#171510` / `#4A453D` | `#F4EEE2` / `#BDB4A5` |
+| Line | `#C4BEB1` | `#3D3830` |
+| Burnt signal orange (M3 primary/actions/focus) | `#B93F10` on `#FFF7EE` | `#F2A64B` on `#211407` |
+| Live key accent | `#E35514` on `#1A110B` | `#F2A64B` on `#1F1407` |
+| Power / signal hot | `#B93F10` | `#E35514` |
+| Tertiary (rare) | `#386B61` | `#80BCAA` |
+| Error | `#A8241B` | `#F2B8B5` |
 
-## Android Platform Structure
-- **Design System Boundary** — Custom or imported design systems override visual tokens and component surfaces only, never Android navigation, window insets, sheets/dialogs, or back behaviour
-- **Adaptive Navigation** — Use `NavigationSuiteScaffold` (`NavigationBar` `< 600dp`, `NavigationRail` `>= 600dp`); never combine a drawer/hamburger with bottom tabs, and never use web top link bars, breadcrumbs, or footers
-- **Navigation 3 & Multi-Pane Scenes** — Prefer Jetpack Navigation 3 (`androidx.navigation3`) with adaptive scene strategies (`ListDetailSceneStrategy`, `SupportingPaneSceneStrategy`) so list-detail and companion panes expand automatically on foldables and tablets (`>= 600dp`)
-- **Adaptive Continuity** — Use `GridCells.Adaptive` for collections, preserve UI/scroll/selection state across fold and window resize via `rememberSaveable` + `ViewModel`, and never lock orientation or resizability in `AndroidManifest.xml`
-- **Top App Bars & Up** — Use native `TopAppBar` headers with an Up navigation button on detail routes; never use text breadcrumbs
-- **Edge-to-Edge & Insets** — Enforce `enableEdgeToEdge()` with explicit `WindowInsets` (`safeDrawing` / `navigationBars` / `ime`) padding via `Scaffold` `innerPadding`
-- **Sheets & Dialogs** — Use `ModalBottomSheet` or native Material `AlertDialog`; never use centered web-style overlay modals or hover tooltips
-- **System & Predictive Back** — Rely on system/predictive back instead of in-content "Back" links or web wizard footers; always gate `BackHandler(enabled = hasTransientState)` (or prefer `NavigationBackHandler` on SDK 36+) and never mount `BackHandler(enabled = true)` unconditionally
-- **Targets & Scaling** — Keep interactive targets `>= 48.dp`, avoid fixed clipping heights, and scale cleanly with `sp` at `fontScale` up to `2.0`
-- **Touch-First Interaction** — No hover-only or pointer-only affordances; all primary actions must be directly tappable or swipeable
-- **Brownfield Fidelity** — Refined apps preserve existing Android screen hierarchy and navigation structure without introducing non-native patterns
+- **Accent pairs:** light night fill `#9A4710` uses cream ink; standard signal fill `#E35514`
+  uses dark ink; dark amber uses dark ink. Small status labels use normal ink/sub ink with the
+  square marker carrying the accent. No faded captions on filled keys.
+- **Accent means live or action.** Signal orange/amber appears on the active level, selected
+  key, primary action and power — never as decoration or headings. Target < 10% of a screen.
+- **Atmosphere carries state.** Standby drops the whole listening surface to near-black
+  `#0B0A09` with dim ink and a single warm power key. Muted desaturates the live accent to
+  warm grey while keeping shape/label state. Night mode warms and lowers the room (light:
+  stone `#E5E0D5`; dark: `#0E0E0C`) and shifts the accent to brass/ochre.
+- **Red is for errors only.** No purple/blue gradients, glass blur for decoration, neon glow,
+  floating blobs, giant rounded cards, or fake EQ bars. Any meter/art must reflect real state.
 
-## Anti-Patterns & Banned Defaults
-- Never use stock Android Studio template colors (`Purple40`, `Purple80`, `PurpleGrey40`, `Pink40`)
-- Never hardcode `Color(0xFF...)` or `Color.White` / `Color.Black` inside screen composables outside `ui/theme/`
-- Never stack simultaneous `CircularProgressIndicator` spinners or ship screens without empty/error states
+## Typography
+
+- **Voice:** Schibsted Grotesk (Google Fonts, OFL) for language — sentence case, medium/regular
+  body at 15–16 sp, bold titles. Quiet, never all-caps prose.
+- **Instrument:** system monospace (`MonoFontFamily`) for numerals, short silkscreen labels
+  (11–12 sp, bold, tracked), unit marks and keys. No bundled third-party mono font.
+- **Scale contrast is intentional:** volume readout is 96 sp on phone (136–208 sp on wide),
+  capped to 52–64 sp at 200% font scale; body is 15–16 sp; labels are 11–12 sp minimum.
+- **Silkscreen rule:** uppercase tracked mono is only for 1–2 word labels/key legends. Never
+  set sentences, helpers or errors in mono caps. No functional text below 11 sp.
+- Tabular figures (`fontFeatureSettings = "tnum"`) on live values. Numerals change instantly
+  and never bounce.
+
+## Shape, surfaces and components
+
+- **One closed kit** in `ui/components/SignalKit.kt`: `SignalText`, `ConsolePanel` (flat 5 dp
+  hairline plate), `ConsoleKey`, `HoldPowerKey`, `SignalVolumeFader`, `ConsoleStepKey`,
+  `SignalSectionLabel`, `ConsoleArrow`, `SignalFieldArt`. Settings/Sound use the same kit
+  through the restyled design-kit primitives.
+- **Keys:** flat 6 dp corners at rest; **active or pressed morph to 18 dp** and fill with the
+  live accent. State is carried by shape, weight, inverse fill and an ON/OFF/SELECTED legend,
+  never colour alone. Minimum target 52 × 48 dp.
+- **Surfaces:** flat hairline panels (`1 dp` line) or bare background sections; no shadowed
+  tonal layers, pastel cards, pill buttons, FABs or cookie shapes. `MaterialShape`/cookie
+  sugar is banned.
+- **Switches:** custom console rocker in `DesignKit.kt` (square rest, rounded live, centre
+  notch), not `androidx.compose.material3.Switch`.
+- **M3 Expressive components** (dialogs, text fields, sheets, dialogs, progress) may be used
+  for platform behaviour and a11y, but carry `AppShapes` (3/5/7/9/12 dp) and brand colours;
+  default pastel/pill styling is not allowed on a primary surface.
+- **Power safety:** `HoldPowerKey` requires a ~650 ms hold with a visible charge fill and
+  long-press haptic; TalkBack activation maps to the semantic action. Never a bare one-tap
+  power control near volume.
+- **Volume:** vertical fader on Remote is the signature control: direct 1:1 relative drag
+  after touch slop, no track-tap jump, per-step haptic ticks, 48 dp −1/+1 keys, and
+  accessibility `setProgress` + custom actions. Precision before decoration. On Sound/Quick,
+  trims use the tick-bar with 48–56 dp square ± keys. Torph digit morph is reserved for
+  non-drag numeric readouts.
+- **Copy:** labels and controls use the product's words; delete explanatory prose from main
+  controls. No protocol names, ports or implementation notes outside diagnostics/advanced.
+  Helpers are limited to a short consequence line where a setting is ambiguous.
+
+## Illustration, icons and surfaces
+
+- **Original linework only.** `SignalFieldArt`: horizon rule, concentric arcs and a low warm
+  sun/half-orb for onboarding/connecting and empty states only. Remote carries no illustration:
+  the number, fader and mute key are the hero. Tick scales always mirror real values. No Sony
+  artwork/fonts/icons; no stickers in cards.
+- **Icons:** authored simple geometry — console chevrons, power ring, level ticks, soundbar
+  glyph. No emoji, no stock Material icons as primary affordance where a console glyph fits.
+- **Navigation:** bottom console bank (`LISTEN 01 / TUNE 02 / SYSTEM 03`) in mobile with
+  selected ink key; left console rail on ≥600 dp. Not a Material NavigationBar/Rail with
+  floating pill indicators. Labels are terse, state is also announced via semantics.
+- **Adaptive layout:** phone (<600 dp) stacks with scroll; wide (≥600 dp) uses a left rail and
+  true two-pane/pane compositions (Remote centres an instrument stage with a bottom control
+  deck; Settings is list-detail; Sound is two columns). Never stretch phone cards across a
+  tablet or tile identical cards.
+- **Insets/edge-to-edge:** status-bar inset handled once by the shell/screen header; content
+  scrolls behind the bottom bank with `LocalBottomContentInset` (68 dp, 88 dp at ≥150% font).
+  Predictive back, fold/resize continuity and saved scroll remain intact.
+
+## Accessibility & interaction floor
+
+- 48 dp targets everywhere; 200% text reflows and scrolls, never clips controls; key legends
+  may grow to two lines. WCAG AA (4.5:1 body, 3:1 large/UI) verified by `ThemeContrastTest`
+  and surface-state tests. Focus ring: 3 dp primary ring 2 dp outside control; keyboard/D-pad
+  operable with visible focus. State announced by wording and shapes, not colour alone.
+- Reduced motion: animator scale zero snaps shape/animation and leaves legible states.
+
+## Forbidden
+
+- Stock Material 3 look: `ElevatedCard`/`Card`/pill buttons/FAB/tonal pastel stacks, Material
+  `Switch`, floating pill navigation indicators, cookie shapes, default dynamic-colour
+  wallpaper as the brand, wavy progress decoration.
+- Returning to the old Apricot Glaze palette or calling the brand "Apricot Glaze".
+- Raw `Color(0x…)` literals in screens outside `ui/theme/` and `SignalKit` state-atmosphere
+  palette; raw tween/spring literals at call sites (use `AppMotion`/`MaterialTheme.motionScheme`).
+- Decorative loops, fake equaliser bars/meters not tied to real state, tiny grey microcopy
+  (<11 sp), explanatory interface prose on primary controls.
