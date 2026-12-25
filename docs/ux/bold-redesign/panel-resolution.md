@@ -38,6 +38,11 @@ layout; all seven must-fix issues were real and fixed, except where noted below.
   ConsoleKey, ConsoleStepKey, HoldPowerKey, SignalVolumeFader, switches, rows, nav items and
   Back; fader also supports keyboard Up/Down/Page keys. Verified Tab shows complete rings on
   Power and fader.
+- **Follow-up after panel (standby theme):** near-black standby was removed after user
+  feedback; standby now keeps the normal light/dark theme, dims non-power controls, keeps
+  inputs available and renders Power as a high-contrast filled WAKE key. System-bar polarity
+  follows the actual light/dark theme; connecting now always shows the normal theme with a
+  skeleton/loading state rather than stale standby colours.
 - **e258ad-07 (system bars & palette):** MainShell selects status/navigation icon polarity from
   the actual target palette (standby near-black → light icons) and switches near the midpoint
   of the 250–300 ms animated palette cross-fade using `animatedSignalColors`; reduced motion

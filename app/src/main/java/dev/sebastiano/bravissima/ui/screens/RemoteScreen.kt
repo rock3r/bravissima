@@ -44,6 +44,8 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
+import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.ConsoleStepKey
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
 import dev.sebastiano.bravissima.ui.components.HoldPowerKey
@@ -88,7 +90,6 @@ fun RemoteScreen(
         state.link != LinkPhase.CONNECTED -> if (connecting) "TUNING IN…" else "RECONNECTING…"
         powerOn == false -> "STANDBY / SAVED LEVEL"
         muted == true -> "MUTED · ${inputLabel.uppercase()}"
-        state.lastError != null -> state.lastError ?: "CHECK SOUNDBAR"
         else -> "ON · ${inputLabel.uppercase()}"
     }
     fun applyVolume(next: Int) {
@@ -102,7 +103,6 @@ fun RemoteScreen(
         state.link != LinkPhase.CONNECTED -> if (connecting) "TUNING IN…" else "RECONNECTING…"
         powerOn == false -> "STANDBY"
         muted == true -> "MUTED"
-        state.lastError != null -> state.lastError ?: "CHECK SOUNDBAR"
         else -> "ON · ${inputLabel.uppercase()}"
     }
     val bottomInset = LocalBottomContentInset.current
@@ -133,7 +133,7 @@ fun RemoteScreen(
                     onTriggerPower = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
                 )
                 Spacer(Modifier.height(12.dp))
-                if (!connected && state.features.isEmpty()) {
+                if (!connected) {
                     RemoteConnecting(deviceName, connecting, pal)
                 } else {
                     Row(
@@ -195,7 +195,7 @@ fun RemoteScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(top = 12.dp, bottom = bottomInset + 18.dp),
                 ) {
-                    if (!connected && state.features.isEmpty()) {
+                    if (!connected) {
                         RemoteConnecting(deviceName, connecting, pal)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
@@ -434,27 +434,16 @@ private fun ShortcutsBlock(
 @Composable
 private fun RemoteConnecting(deviceName: String, connecting: Boolean, pal: SignalColors) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SignalText("TUNING IN…", pal.accent, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.8.sp)
-        Spacer(Modifier.height(10.dp))
-        SignalText(
-            if (connecting) "Reaching $deviceName on your local network." else "Looking for $deviceName on your local network.",
-            pal.ink,
-            16.sp,
-            FontWeight.Medium,
-            maxLines = 3,
-            textAlign = TextAlign.Center,
+        ConnectingHeroCard(
+            title = if (connecting) "Connecting to $deviceName" else "Reconnecting to $deviceName",
+            subtitle = "Reaching your soundbar on the local network.",
         )
-        Spacer(Modifier.height(18.dp))
-        LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().height(3.dp),
-            color = pal.accent,
-            trackColor = pal.line,
-        )
-        Spacer(Modifier.height(20.dp))
-        SignalFieldArt(volume = 24, colors = pal, modifier = Modifier.fillMaxWidth().height(180.dp))
+        ConnectingSkeletonCard("Volume", rows = 1)
+        ConnectingSkeletonCard("Input", rows = 2)
+        ConnectingSkeletonCard("Sound shortcuts", rows = 2)
     }
 }
 

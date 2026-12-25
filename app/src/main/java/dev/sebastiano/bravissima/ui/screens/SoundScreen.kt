@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,7 +67,6 @@ import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
 import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
-import dev.sebastiano.bravissima.ui.components.DisclosureCard
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
@@ -101,7 +99,6 @@ fun SoundScreen(
     val enabled = connected && powerOn != false
     val topBarScroll = rememberBravissimaTopBarScrollBehavior()
     val bottomInset = LocalBottomContentInset.current
-    var advancedOpen by rememberSaveable { mutableStateOf(false) }
 
     val overriddenTcp: Set<SoundbarFeature> = if (grpcState.connected) buildSet {
         if (grpcState.values.containsKey("sound_setting.sound_effect")) {
@@ -137,11 +134,7 @@ fun SoundScreen(
     val dualMonoVisible = available(SoundbarFeature.DUAL_MONO)
     val dialogueVisible = dialogueToggles.isNotEmpty() || voiceZoomVisible
     val lateVisible = lateToggles.isNotEmpty() || drcVisible
-    val surroundVisible = surroundToggles.isNotEmpty() || imaxVisible
-    val advancedVisible = dualMonoVisible
-    val summary = state.choice(SoundbarFeature.DUAL_MONO)
-        ?.takeIf { it != "main" }
-        ?.let { "Dual mono: ${FeatureLabels.choice(SoundbarFeature.DUAL_MONO, it)}" }
+    val surroundVisible = surroundToggles.isNotEmpty() || imaxVisible || dualMonoVisible
 
     @Composable
     fun DialogueContent() {
@@ -169,6 +162,9 @@ fun SoundScreen(
         if (imaxVisible) {
             SoundChoiceRow(SoundbarFeature.IMAX_ENHANCED, state, enabled) { onSetChoice(SoundbarFeature.IMAX_ENHANCED, it) }
         }
+        if (dualMonoVisible) {
+            SoundChoiceRow(SoundbarFeature.DUAL_MONO, state, enabled) { onSetChoice(SoundbarFeature.DUAL_MONO, it) }
+        }
     }
 
     @Composable
@@ -181,13 +177,6 @@ fun SoundScreen(
                 unit = dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter.unitFor(feature),
                 onSet = { onSetLevel(feature, it) },
             )
-        }
-    }
-
-    @Composable
-    fun AdvancedContent() {
-        if (dualMonoVisible) {
-            SoundChoiceRow(SoundbarFeature.DUAL_MONO, state, enabled) { onSetChoice(SoundbarFeature.DUAL_MONO, it) }
         }
     }
 
@@ -238,7 +227,7 @@ fun SoundScreen(
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val twoPane = maxWidth >= 720.dp
-                val connectingEmpty = state.link != LinkPhase.CONNECTED && state.features.isEmpty()
+                val connectingEmpty = state.link != LinkPhase.CONNECTED
                 val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
                 val contentBottom = bottomInset + padding.calculateBottomPadding() + 24.dp
                 if (connectingEmpty) {
@@ -268,14 +257,6 @@ fun SoundScreen(
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
                             if (dialogueVisible) GroupCard("Dialogue") { DialogueContent() }
                             if (lateVisible) GroupCard("Late listening") { LateContent() }
-                            if (advancedVisible) {
-                                DisclosureCard(
-                                    title = "Advanced",
-                                    expanded = advancedOpen,
-                                    summary = summary,
-                                    onToggle = { advancedOpen = !advancedOpen },
-                                ) { AdvancedContent() }
-                            }
                             AuthenticatedContent()
                         }
                         Column(
@@ -299,16 +280,8 @@ fun SoundScreen(
                         if (lateVisible) GroupCard("Late listening") { LateContent() }
                         if (surroundVisible) GroupCard("Surround") { SurroundContent() }
                         if (sliders.isNotEmpty()) GroupCard("Levels") { LevelsContent() }
-                        if (advancedVisible) {
-                            DisclosureCard(
-                                title = "Advanced",
-                                expanded = advancedOpen,
-                                summary = summary,
-                                onToggle = { advancedOpen = !advancedOpen },
-                            ) { AdvancedContent() }
-                        }
                         AuthenticatedContent()
-                        if (!dialogueVisible && !lateVisible && !surroundVisible && sliders.isEmpty() && !advancedVisible && !grpcState.connected) {
+                        if (!dialogueVisible && !lateVisible && !surroundVisible && sliders.isEmpty() && !grpcState.connected) {
                             Text(
                                 "Sound settings are not available right now. Check the connection to the soundbar.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -339,7 +312,8 @@ private fun SoundChoiceRow(
     val currentLabel = current?.let { FeatureLabels.choice(feature, it) } ?: "—"
     val pal = signalColors(state)
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    var expanded by rememberSaveable(feature) { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var expanded by rememberSaveable(feature) { androidx.compose.runtime.mutableStateOf(false) }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(expanded) {
         if (expanded) {
@@ -356,7 +330,10 @@ private fun SoundChoiceRow(
                     enabled = enabled,
                     role = Role.Button,
                     interactionSource = source,
-                    onClick = { expanded = !expanded },
+                    onClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        expanded = !expanded
+                    },
                 )
                 .clearAndSetSemantics {
                     role = Role.Button

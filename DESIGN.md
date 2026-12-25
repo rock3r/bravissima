@@ -35,9 +35,11 @@ Dark is the reference room; light is warm anodised aluminium, not an inversion.
   square marker carrying the accent. No faded captions on filled keys.
 - **Accent means live or action.** Signal orange/amber appears on the active level, selected
   key, primary action and power — never as decoration or headings. Target < 10% of a screen.
-- **Atmosphere carries state.** Standby drops the whole listening surface to near-black
-  `#0B0A09` with dim ink and a single warm power key. Muted desaturates the live accent to
-  warm grey while keeping shape/label state. Night mode warms and lowers the room (light:
+- **Atmosphere carries state without hijacking the theme.** Standby keeps the normal light or
+  dark theme (no near-black takeover): non-power controls dim/disable, the saved level stays
+  visible, inputs remain available (last-used outlined in accent) and Power becomes a filled
+  hot-accent WAKE key with contrasting ink. Muted desaturates the live accent to warm grey
+  while keeping shape/label state. Night mode warms and lowers the room slightly (light:
   stone `#E5E0D5`; dark: `#0E0E0C`) and shifts the accent to brass/ochre.
 - **Red is for errors only.** No purple/blue gradients, glass blur for decoration, neon glow,
   floating blobs, giant rounded cards, or fake EQ bars. Any meter/art must reflect real state.

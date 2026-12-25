@@ -232,12 +232,7 @@ fun BravissimaTopBar(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(Modifier.size(20.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        drawLine(pal.ink, Offset(w * .7f, h * .15f), Offset(w * .3f, h * .5f), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Square)
-                        drawLine(pal.ink, Offset(w * .3f, h * .5f), Offset(w * .7f, h * .85f), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Square)
-                    }
+                    ConsoleArrow(pal.ink, Modifier.size(20.dp), back = true)
                 }
             }
             Column(Modifier.weight(1f)) {

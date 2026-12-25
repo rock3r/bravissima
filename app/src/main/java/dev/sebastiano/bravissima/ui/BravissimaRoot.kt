@@ -9,11 +9,15 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -80,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -702,11 +708,21 @@ private fun NoticeOverlay(
                 vm.dismissAddressNotice()
             }
         }
-        addressNotice?.let { notice ->
-            FloatingNotice(text = notice)
+        var lastAddress by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(addressNotice) { if (addressNotice != null) lastAddress = addressNotice }
+        AnimatedVisibility(
+            visible = addressNotice != null,
+            enter = fadeIn(animationSpec = AppMotion.defaultEffects()) +
+                slideInVertically(animationSpec = AppMotion.defaultSpatial()) { it / 3 },
+            exit = fadeOut(animationSpec = AppMotion.fastEffects()) +
+                slideOutVertically(animationSpec = AppMotion.fastSpatial()) { it / 3 },
+        ) {
+            (addressNotice ?: lastAddress)?.let { notice -> FloatingNotice(text = notice) }
         }
         val shownError = delayedOfflineError
+        var lastErrorNotice by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(shownError) {
+            if (!shownError.isNullOrBlank()) lastErrorNotice = shownError
             if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
                 delay(5_000)
                 vm.dismissError()
@@ -714,12 +730,21 @@ private fun NoticeOverlay(
                 onOfflineSinceElapsed(null)
             }
         }
-        if (!shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING) {
-            FloatingNotice(
-                text = shownError,
-                actionLabel = "Retry",
-                onAction = vm::retry,
-            )
+        val errorVisible = !shownError.isNullOrBlank() && state.link != LinkPhase.CONNECTING
+        AnimatedVisibility(
+            visible = errorVisible,
+            enter = fadeIn(animationSpec = AppMotion.defaultEffects()) +
+                slideInVertically(animationSpec = AppMotion.defaultSpatial()) { it / 3 },
+            exit = fadeOut(animationSpec = AppMotion.fastEffects()) +
+                slideOutVertically(animationSpec = AppMotion.fastSpatial()) { it / 3 },
+        ) {
+            (shownError ?: lastErrorNotice)?.let { errorText ->
+                FloatingNotice(
+                    text = errorText,
+                    actionLabel = "Retry",
+                    onAction = vm::retry,
+                )
+            }
         }
     }
 }
@@ -786,27 +811,30 @@ private fun FloatingNotice(
     onAction: (() -> Unit)? = null,
 ) {
     val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    val shape = RoundedCornerShape(8.dp)
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(5.dp))
-            .background(pal.panelHigh)
-            .border(1.dp, pal.accent, RoundedCornerShape(5.dp))
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 440.dp)
+            .shadow(8.dp, shape)
+            .clip(shape)
+            .background(pal.ink)
             .padding(start = 14.dp, end = if (actionLabel != null) 6.dp else 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(8.dp).background(pal.accent))
-        SignalText(text, pal.ink, 14.sp, FontWeight.Medium, maxLines = 3, modifier = Modifier.weight(1f))
+        Box(Modifier.size(9.dp).background(pal.accent))
+        SignalText(text, pal.bg, 14.sp, FontWeight.Medium, maxLines = 3, lineHeight = 18.sp, modifier = Modifier.weight(1f))
         if (actionLabel != null && onAction != null) {
             Box(
                 modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 72.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(pal.accent)
                     .clickable(onClick = onAction)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                SignalText(actionLabel.uppercase(), pal.onAccent, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.1.sp)
+                SignalText(actionLabel, pal.onAccent, 14.sp, FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

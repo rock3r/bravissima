@@ -88,6 +88,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import kotlinx.coroutines.coroutineScope
@@ -115,27 +116,14 @@ data class SignalColors(
 fun signalColors(state: SoundbarState): SignalColors {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.surface.luminance() < 0.35f
-    val standby = state.powerOn == false
-    val night = state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.NIGHT_MODE) == true
-    val muted = state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.MUTE) == true && !standby
-    return if (standby) {
-        SignalColors(
-            bg = Color(0xFF0B0A09),
-            panel = Color(0xFF151310),
-            panelHigh = Color(0xFF1E1B17),
-            ink = Color(0xFF928A7C),
-            sub = Color(0xFF6F685D),
-            line = Color(0xFF302B25),
-            accent = Color(0xFFD3944E),
-            onAccent = Color(0xFF17110B),
-            hot = Color(0xFFE35514),
-            onHot = Color(0xFF1A110B),
-            dark = true,
-            standby = true,
-        )
-    } else if (dark) {
+    val connected = state.link == LinkPhase.CONNECTED
+    val standby = connected && state.powerOn == false
+    val night = connected && !standby && state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.NIGHT_MODE) == true
+    val muted = connected && !standby && state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.MUTE) == true
+    return if (dark) {
         val accent = if (night) Color(0xFFD8AC68) else scheme.primary
-        val onAccent = if (muted) Color(0xFF2A241C) else Color(0xFF1F1407)
+        val activeAccent = if (muted) Color(0xFFC6B9A9) else accent
+        val onAccent = if (muted) Color(0xFF2F251B) else Color(0xFF1F1407)
         SignalColors(
             bg = if (night) Color(0xFF0E0E0C) else scheme.surface,
             panel = if (night) Color(0xFF181613) else scheme.surfaceContainerLow,
@@ -143,15 +131,14 @@ fun signalColors(state: SoundbarState): SignalColors {
             ink = scheme.onSurface,
             sub = scheme.onSurfaceVariant,
             line = scheme.outlineVariant,
-            accent = if (muted) Color(0xFF6C6152) else accent,
+            accent = activeAccent,
             onAccent = onAccent,
             hot = Color(0xFFF2A64B),
             onHot = Color(0xFF1F1407),
             dark = true,
-            standby = false,
+            standby = standby,
         )
     } else {
-        val nightAccent = night
         val accent = when {
             muted -> Color(0xFF6A6458)
             night -> Color(0xFF9A4710)
@@ -165,11 +152,11 @@ fun signalColors(state: SoundbarState): SignalColors {
             sub = scheme.onSurfaceVariant,
             line = scheme.outlineVariant,
             accent = accent,
-            onAccent = if (muted || nightAccent) Color(0xFFFFF7EE) else Color(0xFF1A110B),
+            onAccent = if (muted || night) Color(0xFFFFF7EE) else Color(0xFF1A110B),
             hot = Color(0xFFB93F10),
             onHot = Color(0xFFFFF7EE),
             dark = false,
-            standby = false,
+            standby = standby,
         )
     }
 }
@@ -327,6 +314,7 @@ fun ConsoleKey(
     val borderWidth = if (standbySelected) 2.dp else 1.dp
     val shape = RoundedCornerShape(corner)
     val latestOnClick by rememberUpdatedState(onClick)
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .heightIn(min = 52.dp)
@@ -339,7 +327,10 @@ fun ConsoleKey(
                 role = role,
                 interactionSource = interaction,
                 indication = LocalIndication.current,
-                onClick = onClick,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
             )
             .clearAndSetSemantics {
                 this.role = role
@@ -401,6 +392,7 @@ fun ConsoleActionKey(
     val pressed by interaction.collectIsPressedAsState()
     val corner by animateDpAsState(if (pressed) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "action-corner")
     val latestOnClick by rememberUpdatedState(onClick)
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .heightIn(min = 52.dp)
@@ -408,7 +400,10 @@ fun ConsoleActionKey(
             .graphicsLayer { shape = RoundedCornerShape(corner); clip = true }
             .background(if (pressed) colors.panelHigh else colors.panel)
             .border(1.dp, if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line, RoundedCornerShape(corner))
-            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            })
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = label
@@ -439,7 +434,25 @@ fun HoldPowerKey(
     val latestTrigger by rememberUpdatedState(onTrigger)
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(if (progress > 0f) 18.dp else 6.dp)
-    val bg = if (progress > 0f) colors.accent.copy(alpha = 0.35f + progress * 0.55f) else colors.panel
+    val powerFilled = standby && enabled
+    val charging = progress > 0f
+    val bg = when {
+        charging -> colors.accent
+        powerFilled -> colors.hot
+        else -> colors.panel
+    }
+    val fg = when {
+        !enabled -> colors.sub.copy(alpha = 0.45f)
+        charging -> colors.onAccent
+        powerFilled -> colors.onHot
+        else -> colors.ink
+    }
+    val subFg = when {
+        !enabled -> colors.sub.copy(alpha = 0.45f)
+        charging -> colors.onAccent
+        powerFilled -> colors.onHot
+        else -> colors.sub
+    }
     val latestDescription by rememberUpdatedState(description)
     val latestLabel by rememberUpdatedState(label)
     Box(
@@ -448,7 +461,7 @@ fun HoldPowerKey(
             .bravissimaFocusRing(interaction, 6.dp)
             .graphicsLayer { this.shape = shape; clip = true }
             .background(bg)
-            .border(1.dp, if (standby) colors.accent else colors.line, shape)
+            .border(1.dp, if (powerFilled || charging) Color.Transparent else colors.line, shape)
             .focusable(enabled = enabled, interactionSource = interaction)
             .onKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -499,9 +512,9 @@ fun HoldPowerKey(
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SignalText("POWER", if (enabled) colors.ink else colors.sub.copy(alpha = 0.5f), 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, lineHeight = 14.sp)
+            SignalText("POWER", fg, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, lineHeight = 14.sp)
             Spacer(Modifier.height(2.dp))
-            SignalText(latestLabel, if (standby) colors.ink else colors.sub, 11.sp, FontWeight.Medium, mono = true, letterSpacing = 0.6.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+            SignalText(latestLabel, subFg, 11.sp, FontWeight.Medium, mono = true, letterSpacing = 0.6.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
         }
     }
 }
@@ -759,8 +772,9 @@ fun ConsoleArrow(
         val h = size.height
         val stroke = 2.dp.toPx()
         if (back) {
-            drawLine(color, Offset(w * .68f, h * .18f), Offset(w * .32f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
-            drawLine(color, Offset(w * .32f, h * .5f), Offset(w * .68f, h * .82f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .84f, h * .5f), Offset(w * .18f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .46f, h * .22f), Offset(w * .18f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .18f, h * .5f), Offset(w * .46f, h * .78f), strokeWidth = stroke, cap = StrokeCap.Square)
         } else {
             drawLine(color, Offset(w * .18f, h * .5f), Offset(w * .78f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
             drawLine(color, Offset(w * .54f, h * .22f), Offset(w * .82f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)

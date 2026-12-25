@@ -359,7 +359,7 @@ class SoundbarController(
                     finishWrite(feature, seq)
                     true
                 } else {
-                    failLatestWrite(feature, seq, previous, "The soundbar refused to change ${feature.wireKey} ($reply)")
+                    failLatestWrite(feature, seq, previous, "The soundbar refused that change")
                     false
                 }
             } catch (e: CancellationException) {
@@ -455,7 +455,7 @@ class SoundbarController(
                         if (wasOff && encoded.any { it.first == SoundbarFeature.VOICE_ZOOM }) {
                             runCatching { t.set(SoundbarFeature.VOICE_ZOOM.wireKey, JsonPrimitive("off")) }
                         }
-                        failCombined(encoded.map { it.first }, previous, seq, "The soundbar refused to change ${feature.wireKey} ($reply)")
+                        failCombined(encoded.map { it.first }, previous, seq, "The soundbar refused that change")
                         return@withLock false
                     }
                 }

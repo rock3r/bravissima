@@ -20,6 +20,7 @@
   relative drag after touch slop, no track-tap jump, haptics and accessibility setProgress /
   custom actions; 200% text and reduced motion pass; new contrast/state token tests.
 - Docs rewritten: `DESIGN.md`, `MOTION.md`, `PRODUCT.md`; README design section updated.
+- Refinements after first real-device feedback: connecting always uses the normal light/dark theme with a skeleton/loading state (no stale standby colouring); standby follows the normal theme instead of near-black with a filled high-contrast Power/WAKE key; sound toggles respond to touch again; all console keys/level controls give haptic feedback; Sound gains a Dialogue/Late/Levels flow without a single-item Advanced disclosure; gRPC Voice zoom pairs enable + level; error notices are compact inverted floating bars with animated enter/exit; added Settings › About › Open source licenses; Glance widget layouts and previews rebuilt in the Signal Console language (light/dark, mono numbers, console keys, normal-theme standby).
 
 ## 1.5.4 — 2026-12-25
 

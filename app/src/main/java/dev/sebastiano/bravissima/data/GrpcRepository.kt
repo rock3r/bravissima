@@ -426,6 +426,10 @@ class GrpcRepository(
     fun setValue(path: String, value: GrpcValue) {
         val setting = GrpcCatalog.setting(path) ?: return
         if (setting.kind == GrpcCatalog.Kind.READONLY) return
+        if (path == GrpcCatalog.VOICE_ZOOM_LEVEL_PATH && value is GrpcValue.Integer) {
+            setVoiceZoomLevel(value.value)
+            return
+        }
         val previous = _state.value.values[path]
         _state.update { it.copy(values = it.values + (path to value), error = null) }
         scope.launch(Dispatchers.IO) {
@@ -449,6 +453,44 @@ class GrpcRepository(
                 runCatching { refreshInternal(c) }
                 _state.update { it.copy(error = null) }
             }
+        }
+    }
+
+    /** Level changes also enable Voice zoom in order; rollback both when the bar refuses. */
+    private fun setVoiceZoomLevel(level: Int) {
+        val levelPath = GrpcCatalog.VOICE_ZOOM_LEVEL_PATH
+        val onPath = GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH
+        val previousLevel = _state.value.values[levelPath]
+        val previousOn = _state.value.values[onPath]
+        _state.update {
+            it.copy(
+                values = it.values + (levelPath to GrpcValue.Integer(level)) + (onPath to GrpcValue.Bool(true)),
+                error = null,
+            )
+        }
+        scope.launch(Dispatchers.IO) {
+            val c = client
+            if (c == null) {
+                rollbackVoiceZoom(previousLevel, previousOn, "Not connected")
+                return@launch
+            }
+            val okLevel = runCatching { c.execCommand(levelPath, GrpcValue.Integer(level)) }.getOrDefault(false)
+            val okOn = okLevel && runCatching { c.execCommand(onPath, GrpcValue.Bool(true)) }.getOrDefault(false)
+            if (!okLevel || !okOn) {
+                rollbackVoiceZoom(previousLevel, previousOn, "Couldn't change Voice zoom. The soundbar refused that setting.")
+            } else {
+                runCatching { refreshInternal(c) }
+                _state.update { it.copy(error = null) }
+            }
+        }
+    }
+
+    private fun rollbackVoiceZoom(previousLevel: GrpcValue?, previousOn: GrpcValue?, error: String) {
+        _state.update { state ->
+            val values = state.values.toMutableMap()
+            if (previousLevel == null) values.remove(GrpcCatalog.VOICE_ZOOM_LEVEL_PATH) else values[GrpcCatalog.VOICE_ZOOM_LEVEL_PATH] = previousLevel
+            if (previousOn == null) values.remove(GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH) else values[GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH] = previousOn
+            state.copy(values = values, error = error)
         }
     }
 

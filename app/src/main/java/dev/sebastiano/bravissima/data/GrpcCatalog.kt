@@ -14,6 +14,8 @@ object GrpcCatalog {
         STATUS("Wireless speakers"),
     }
 
+    const val VOICE_ZOOM_LEVEL_PATH = "sound_setting.voice_zoom"
+    const val VOICE_ZOOM_ON_OFF_PATH = "sound_setting.voice_zoom.on_off"
     const val BLUETOOTH_PAIRING_MODE_PATH = "bluetooth_setting.pairing_mode"
     const val BLUETOOTH_PAIRING_STATUS_PATH = "bluetooth_setting.pairing_a2dp_0.status"
     const val BLUETOOTH_PAIRING_RESULT_PATH = "bluetooth_setting.pairing_a2dp_0.result"
@@ -71,7 +73,8 @@ object GrpcCatalog {
             ),
         ),
         Setting("sound_setting.volume.subwoofer", "Subwoofer level", null, Kind.LEVEL, Group.SOUND, min = -10, max = 10),
-        Setting("sound_setting.voice_zoom", "Voice Zoom level", null, Kind.LEVEL, Group.SOUND, min = -15, max = 15),
+        Setting(VOICE_ZOOM_ON_OFF_PATH, "Voice zoom", "Boost dialogue clarity", Kind.TOGGLE, Group.SOUND),
+        Setting(VOICE_ZOOM_LEVEL_PATH, "Voice zoom level", null, Kind.LEVEL, Group.SOUND, min = -15, max = 15),
         Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", null, Kind.LEVEL, Group.SOUND, min = 0, max = 6),
         Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
         Setting("sound_setting.av_sync.hdmi_0", "A/V sync (HDMI)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),

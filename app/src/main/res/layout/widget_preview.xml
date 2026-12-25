@@ -19,7 +19,7 @@
             android:fontFamily="sans-serif"
             android:text="Demo Soundbar"
             android:textColor="@color/widget_preview_ink"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <FrameLayout
@@ -40,12 +40,12 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fontFamily="sans-serif"
+        android:fontFamily="monospace"
         android:fontFeatureSettings="tnum"
         android:gravity="center"
-        android:text="34"
+        android:text="27"
         android:textColor="@color/widget_preview_ink"
-        android:textSize="42sp"
+        android:textSize="40sp"
         android:textStyle="bold" />
 
     <LinearLayout

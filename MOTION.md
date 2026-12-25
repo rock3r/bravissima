@@ -61,9 +61,10 @@ Use `AppMotion` (wraps `MaterialTheme.motionScheme`): `fastSpatial`, `fastEffect
 - **Tag:** `OBSERVED`
 
 ### State atmosphere
-- **Intent:** on→standby/muted/night recolours the whole surface around the live accent; colour
-  transitions are fast tonal changes (no animated colour loop), status text cross-fades in
-  place.
+- **Intent:** muted/night make small tonal palette shifts and status text cross-fades in place;
+  standby keeps the normal light/dark theme and dims non-power controls while Power becomes
+  the filled hot-accent WAKE key (no near-black takeover). Palette transitions cross-fade for
+  night/mute/connection and never block controls.
 - **Binding:** `signalColors(state)` tokens; `BravissimaRoot` status `Crossfade` with
   `AppMotion.fastEffects()`.
 - **Tag:** `OBSERVED`

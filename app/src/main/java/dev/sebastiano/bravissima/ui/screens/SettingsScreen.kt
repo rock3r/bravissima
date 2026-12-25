@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
@@ -174,6 +175,7 @@ private val destinations = listOf(
     SettingsDestination("app", "App colors & widgets", Icons.Outlined.Palette),
     SettingsDestination("diagnostics", "Connection & diagnostics", Icons.Outlined.Wifi),
     SettingsDestination("about", "About Bravissima", Icons.Outlined.Info),
+    SettingsDestination("licenses", "Open source licenses", Icons.Outlined.Description),
 )
 
 private val hdmiFeatures = listOf(
@@ -388,6 +390,7 @@ fun SettingsScreen(
                 onSetGrpcValue = onSetGrpcValue,
             )
             "about" -> AboutSettings()
+            "licenses" -> LicensesSettings()
         }
     }
 
@@ -481,7 +484,7 @@ fun SettingsScreen(
                                 contentBottom = contentBottom,
                             ) {
                                 if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                                if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && idKey !in setOf("account", "app", "about", "spotify")) {
+                                if (state.link != LinkPhase.CONNECTED && idKey !in setOf("account", "app", "about", "spotify")) {
                                     ConnectingHeroCard(
                                         title = "Reconnecting to $deviceName",
                                         subtitle = "Loading soundbar details",
@@ -522,7 +525,7 @@ fun SettingsScreen(
                             contentBottom = contentBottom,
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                            if (state.link != LinkPhase.CONNECTED && state.features.isEmpty() && activeId !in setOf("account", "app", "about", "spotify")) {
+                            if (state.link != LinkPhase.CONNECTED && activeId !in setOf("account", "app", "about", "spotify")) {
                                 ConnectingHeroCard(
                                     title = "Reconnecting to $deviceName",
                                     subtitle = "Loading soundbar details",
@@ -641,6 +644,7 @@ private fun SettingsHome(
     }
     SettingsGroup("About") {
         SettingsRow("About Bravissima", onClick = { onOpen("about") })
+        SettingsRow("Open source licenses", onClick = { onOpen("licenses") })
     }
 }
 
@@ -1418,6 +1422,73 @@ private fun DiagnosticsSettings(
             grpcState.values,
             onSetGrpcValue,
         )
+    }
+}
+
+@Composable
+private fun LicensesSettings() {
+    val context = LocalContext.current
+    val pal = signalColors(SoundbarState())
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val apacheText = remember {
+        runCatching { context.resources.openRawResource(R.raw.apache_license_2).bufferedReader().use { it.readText() } }
+            .getOrDefault("Apache License 2.0")
+    }
+    val torphText = remember {
+        runCatching { context.resources.openRawResource(R.raw.torph_compose_license).bufferedReader().use { it.readText() } }
+            .getOrDefault("MIT License")
+    }
+    var apacheOpen by remember { mutableStateOf(false) }
+    var torphOpen by remember { mutableStateOf(false) }
+
+    @Composable
+    fun LicenseRow(name: String, detail: String) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            SignalText(name, pal.ink, 16.sp, FontWeight.Medium, maxLines = 2)
+            Spacer(Modifier.height(2.dp))
+            SignalText(detail, pal.sub, 13.sp, FontWeight.Normal, maxLines = 3)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SettingsGroup("Bravissima") {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                LicenseRow("Bravissima", "Apache License 2.0 · Copyright 2026 Sebastiano Poggi")
+            }
+        }
+        SettingsGroup("Libraries & frameworks") {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                LicenseRow("AndroidX / Jetpack Compose / Material 3 / Navigation 3 / Glance / WorkManager / DataStore / Lifecycle", "Apache License 2.0 · Copyright The Android Open Source Project")
+                LicenseRow("Kotlin, kotlinx.coroutines, kotlinx.serialization", "Apache License 2.0 · Copyright JetBrains s.r.o.")
+                LicenseRow("OkHttp", "Apache License 2.0 · Copyright Square, Inc.")
+                LicenseRow("Torph for Jetpack Compose", "MIT License · Copyright (c) 2026 Chris Sinco")
+            }
+        }
+        SettingsGroup("Fonts") {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                LicenseRow("Schibsted Grotesk", "SIL Open Font License 1.1 · delivered by Google Fonts (not bundled in the APK)")
+                Row(
+                    modifier = Modifier.heightIn(min = 48.dp).clickable { uriHandler.openUri("https://scripts.sil.org/OFL") }.padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SignalText("Read the SIL Open Font License", pal.accent, 14.sp, FontWeight.Medium)
+                }
+            }
+        }
+        DisclosureCard(
+            title = "Apache License 2.0",
+            expanded = apacheOpen,
+            onToggle = { apacheOpen = !apacheOpen },
+        ) {
+            Text(apacheText, style = MaterialTheme.typography.bodySmall, color = pal.ink)
+        }
+        DisclosureCard(
+            title = "Torph MIT License",
+            expanded = torphOpen,
+            onToggle = { torphOpen = !torphOpen },
+        ) {
+            Text(torphText, style = MaterialTheme.typography.bodySmall, color = pal.ink)
+        }
     }
 }
 

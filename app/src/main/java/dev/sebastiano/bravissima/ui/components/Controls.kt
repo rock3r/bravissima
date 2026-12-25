@@ -78,6 +78,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -225,6 +227,7 @@ fun FeatureToggleRow(
     val pal = signalColors(state)
     val dimension = MaterialTheme.colorScheme.onSurface
     val latestToggle by rememberUpdatedState(onToggle)
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -236,7 +239,10 @@ fun FeatureToggleRow(
                 enabled = enabled,
                 role = Role.Switch,
                 interactionSource = source,
-                onValueChange = {},
+                onValueChange = { next ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    latestToggle(next)
+                },
             )
             .clearAndSetSemantics {
                 role = Role.Switch
@@ -341,6 +347,7 @@ fun FeatureSlider(
     var dragging by remember(feature) { mutableStateOf(false) }
     var holding by remember(feature) { mutableStateOf(false) }
     var direct by remember(feature) { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     LaunchedEffect(current, dragging, holding, pendingWrite, feature) {
         if (!dragging && !holding && !pendingWrite) value = current
     }
@@ -352,7 +359,12 @@ fun FeatureSlider(
     }
     fun step(direction: Int) {
         val next = range.stepOnce(value, direction)
-        if (next != value) commit(next, roll = true)
+        if (next != value) {
+            haptic.performHapticFeedback(
+                if (next == range.min || next == range.max) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
+            )
+            commit(next, roll = true)
+        }
     }
     val label = FeatureLabels.label(feature)
     val cs = MaterialTheme.colorScheme
@@ -484,6 +496,11 @@ fun FeatureSlider(
                 spokenUnit = spokenUnit,
                 expanded = expanded,
                 onPreview = { next, wasDirect ->
+                    if (next != value) {
+                        haptic.performHapticFeedback(
+                            if (next == range.min || next == range.max) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
+                        )
+                    }
                     value = next
                     direct = wasDirect
                 },
