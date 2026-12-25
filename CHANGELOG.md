@@ -20,6 +20,7 @@
   relative drag after touch slop, no track-tap jump, haptics and accessibility setProgress /
   custom actions; 200% text and reduced motion pass; new contrast/state token tests.
 - Docs rewritten: `DESIGN.md`, `MOTION.md`, `PRODUCT.md`; README design section updated.
+- Loading/reconnecting states now mirror the connected Signal Console layout instead of generic hero cards: Remote keeps the volume stage/fader, key row, input grid, sound shortcuts and Now playing card; Sound keeps the same Dialogue/Late listening/Surround/Levels panels with ghost toggles, choices and sliders; Settings keeps the real home list and per-destination groups; Quick Controls keeps its volume/input/shortcuts stack. Labels stay real, controls are non-interactive, and a thin accent progress rule marks activity.
 - Removed the standalone Vertical surround engine toggle: `audio.virtualizer` is a read-only status on Bar 9 fw 001.441 (gRPC `playback_control.virtualizer`), and Vertical Surround Engine is an effect of Sound Mode, not a separate user setting. Sound field remains the accountless surround control; Sound effect mode is the signed-in selector.
 - Removed Voice zoom: the Bar 9 rejects TCP writes (`audio.voicezoom3` → ERR) and the gRPC path still failed on device, so its controls and catalog entries are gone rather than left to error.
 - Signed-in-only settings and commands are now always visible when signed out, grayed out with a bold accent-coloured **Requires login** label: Additional sound, Speakers, Additional details (diagnostics), and Now playing transport on Remote.

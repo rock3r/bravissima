@@ -132,19 +132,25 @@ import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
 import dev.sebastiano.bravissima.ui.components.ConsoleArrow
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
-import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.SignalColors
 import dev.sebastiano.bravissima.ui.components.SignalText
 import dev.sebastiano.bravissima.ui.components.animatedSignalColors
 import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
-import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.DisclosureCard
 import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
+import dev.sebastiano.bravissima.ui.components.SkeletonBlock
+import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
+import dev.sebastiano.bravissima.ui.components.SkeletonFeatureRow
+import dev.sebastiano.bravissima.ui.components.SkeletonGrpcRows
+import dev.sebastiano.bravissima.ui.components.SkeletonInfoRow
+import dev.sebastiano.bravissima.ui.components.SkeletonKey
+import dev.sebastiano.bravissima.ui.components.SkeletonPanel
+import dev.sebastiano.bravissima.ui.components.SkeletonToggleRow
 import dev.sebastiano.bravissima.ui.components.LockedGrpcRows
 import dev.sebastiano.bravissima.ui.components.InfoRow
 import dev.sebastiano.bravissima.ui.components.SonyAccountSection
@@ -166,6 +172,8 @@ private data class SettingsDestination(
     val icon: ImageVector? = null,
     val iconRes: Int? = null,
 )
+
+private val staticSettingsIds = setOf("account", "app", "about", "licenses", "spotify")
 
 private val destinations = listOf(
     SettingsDestination("soundbar", "Soundbar", iconRes = R.drawable.ic_settings_soundbar),
@@ -485,12 +493,8 @@ fun SettingsScreen(
                                 contentBottom = contentBottom,
                             ) {
                                 if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                                if (state.link != LinkPhase.CONNECTED && idKey !in setOf("account", "app", "about", "spotify")) {
-                                    ConnectingHeroCard(
-                                        title = "Reconnecting to $deviceName",
-                                        subtitle = "Loading soundbar details",
-                                    )
-                                    ConnectingSkeletonCard("Details", rows = 3)
+                                if (state.link != LinkPhase.CONNECTED && idKey !in staticSettingsIds) {
+                                    SettingsConnectingDetail(idKey, pal, grpcState)
                                 } else {
                                     DestinationContent(idKey)
                                 }
@@ -503,12 +507,6 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                            if (state.link != LinkPhase.CONNECTED && state.features.isEmpty()) {
-                                ConnectingHeroCard(
-                                    title = "Reconnecting to $deviceName",
-                                    subtitle = "Setting up your local connection",
-                                )
-                            }
                             SettingsHome(
                                 state = state,
                                 deviceName = deviceName,
@@ -526,12 +524,8 @@ fun SettingsScreen(
                             contentBottom = contentBottom,
                         ) {
                             if (state.link != LinkPhase.CONNECTED) ConnectingProgressLine()
-                            if (state.link != LinkPhase.CONNECTED && activeId !in setOf("account", "app", "about", "spotify")) {
-                                ConnectingHeroCard(
-                                    title = "Reconnecting to $deviceName",
-                                    subtitle = "Loading soundbar details",
-                                )
-                                ConnectingSkeletonCard("Details", rows = 3)
+                            if (state.link != LinkPhase.CONNECTED && activeId !in staticSettingsIds) {
+                                SettingsConnectingDetail(activeId, pal, grpcState)
                             } else {
                                 DestinationContent(activeId)
                             }
@@ -1428,6 +1422,111 @@ private fun DiagnosticsSettings(
             Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 LockedGrpcRows(extraDetails)
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsConnectingDetail(
+    id: String,
+    pal: SignalColors,
+    grpcState: GrpcUiState,
+) {
+    when (id) {
+        "soundbar" -> {
+            SettingsGroup(title = "") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            SignalText("Soundbar name", pal.sub.copy(alpha = 0.7f), 16.sp, FontWeight.Medium)
+                            Spacer(Modifier.height(2.dp))
+                            SkeletonBlock(Modifier.width(110.dp).height(11.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        ConsoleArrow(pal.sub.copy(alpha = 0.38f))
+                    }
+                    SkeletonToggleRow(FeatureLabels.label(SoundbarFeature.AUTO_UPDATE), pal)
+                    Spacer(Modifier.height(8.dp))
+                    listOf(
+                        SoundbarFeature.MODEL,
+                        SoundbarFeature.FIRMWARE,
+                        SoundbarFeature.SERIAL,
+                        SoundbarFeature.DESTINATION,
+                        SoundbarFeature.LANGUAGE,
+                    ).forEach { feature -> SkeletonInfoRow(FeatureLabels.label(feature), pal) }
+                    SkeletonInfoRow("External Control", pal)
+                }
+            }
+            SettingsGroup(title = "") {
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    SkeletonBlock(
+                        Modifier.widthIn(max = 360.dp).fillMaxWidth().height(48.dp),
+                        pal.line.copy(alpha = 0.35f),
+                        RoundedCornerShape(5.dp),
+                    )
+                }
+            }
+        }
+        "hdmi" -> FeatureSettingsSkeleton(hdmiFeatures, pal)
+        "power" -> FeatureSettingsSkeleton(powerFeatures, pal)
+        "bluetooth" -> {
+            SettingsGroup(title = "") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    SkeletonChoiceRow(FeatureLabels.label(SoundbarFeature.BT_CONNECTION_QUALITY), pal)
+                    Spacer(Modifier.height(16.dp))
+                    SkeletonInfoRow(FeatureLabels.label(SoundbarFeature.BT_MODE), pal)
+                }
+            }
+            SettingsGroup("Pair a device") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.92f).height(11.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.74f).height(11.dp))
+                    SkeletonKey("Pair device", pal, Modifier.widthIn(max = 360.dp).fillMaxWidth())
+                }
+            }
+        }
+        "diagnostics" -> {
+            SettingsGroup("Connection") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    listOf("Connection type", "Wi-Fi name", "Wi-Fi signal", "IPv4 address").forEach {
+                        SkeletonInfoRow(it, pal)
+                    }
+                }
+            }
+            SkeletonPanel("Technical details") {
+                listOf("DHCP", "MAC address", "Control port").forEach { SkeletonInfoRow(it, pal) }
+            }
+            val extraDetails = GrpcCatalog.settings.filter {
+                it.group == GrpcCatalog.Group.SYSTEM || it.group == GrpcCatalog.Group.STATUS
+            }
+            val signedIn = grpcState.connected ||
+                (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
+            if (extraDetails.isNotEmpty()) {
+                SettingsGroup("Additional details") {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        if (signedIn) SkeletonGrpcRows(extraDetails, pal) else LockedGrpcRows(extraDetails)
+                    }
+                }
+            }
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun FeatureSettingsSkeleton(
+    features: List<SoundbarFeature>,
+    pal: SignalColors,
+) {
+    SettingsGroup(title = "") {
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            features.forEach { feature -> SkeletonFeatureRow(feature, pal) }
         }
     }
 }

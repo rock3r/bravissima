@@ -73,7 +73,10 @@ import dev.sebastiano.bravissima.MainActivity
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
-import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConnectingProgressRule
+import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
+import dev.sebastiano.bravissima.ui.components.SkeletonKey
+import dev.sebastiano.bravissima.ui.components.SkeletonSliderRow
 import dev.sebastiano.bravissima.ui.components.ConsoleArrow
 import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
@@ -308,10 +311,28 @@ private fun QuickControlsContent(
             return@Column
         }
         if (!connected && state.features.isEmpty()) {
-            ConnectingHeroCard(
-                title = "Reconnecting to $title",
-                subtitle = "Setting up your local connection",
-            )
+            ConnectingProgressRule()
+            SkeletonSliderRow("Volume", pal)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SignalSectionLabel("INPUT", pal)
+                SkeletonChoiceRow("Input", pal)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SignalSectionLabel("SOUND SHORTCUTS", pal)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("NIGHT", "SOUND FIELD", "VOICE").forEach { label ->
+                        SkeletonKey(label, pal, Modifier.weight(1f), sublabel = "—")
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalText("More sound settings", pal.sub.copy(alpha = 0.6f), 15.sp, FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                ConsoleArrow(pal.sub.copy(alpha = 0.5f))
+            }
             return@Column
         }
         if (state.supports(SoundbarFeature.VOLUME)) {

@@ -64,9 +64,13 @@ import dev.sebastiano.bravissima.protocol.model.choiceOrNull
 import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
-import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
-import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
+import dev.sebastiano.bravissima.ui.components.ConnectingProgressRule
+import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
+import dev.sebastiano.bravissima.ui.components.SkeletonGrpcRows
+import dev.sebastiano.bravissima.ui.components.SkeletonPanel
+import dev.sebastiano.bravissima.ui.components.SkeletonSliderRow
+import dev.sebastiano.bravissima.ui.components.SkeletonToggleRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
@@ -217,23 +221,17 @@ fun SoundScreen(
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val twoPane = maxWidth >= 720.dp
-                val connectingEmpty = state.link != LinkPhase.CONNECTED
+                val connectingEmpty = state.link != LinkPhase.CONNECTED && state.features.isEmpty()
                 val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
                 val contentBottom = bottomInset + padding.calculateBottomPadding() + 24.dp
                 if (connectingEmpty) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().then(scrollModifier)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ConnectingHeroCard(
-                            title = "Reconnecting to $deviceName",
-                            subtitle = "Loading sound controls",
-                        )
-                        ConnectingSkeletonCard("Levels", rows = 2)
-                        ConnectingSkeletonCard("Dialogue", rows = 2)
-                    }
+                    SoundConnectingSkeleton(
+                        twoPane = twoPane,
+                        pal = pal,
+                        grpcState = grpcState,
+                        scrollModifier = scrollModifier,
+                        contentBottom = contentBottom,
+                    )
                 } else if (twoPane) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -390,6 +388,107 @@ private fun ChevronGlyph(expanded: Boolean, color: Color) {
             }
         }
         drawPath(path, color, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Square))
+    }
+}
+
+
+@Composable
+private fun SoundConnectingSkeleton(
+    twoPane: Boolean,
+    pal: SignalColors,
+    grpcState: GrpcUiState,
+    scrollModifier: Modifier,
+    contentBottom: androidx.compose.ui.unit.Dp,
+) {
+    val soundSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SOUND }
+    val speakerSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SPEAKERS }
+    val signedIn = grpcState.connected ||
+        (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
+
+    @Composable
+    fun DialoguePanel() {
+        SkeletonPanel("Dialogue") { SkeletonToggleRow("Voice enhancer", pal, showHint = true) }
+    }
+
+    @Composable
+    fun LatePanel() {
+        SkeletonPanel("Late listening") {
+            SkeletonToggleRow("Night mode", pal, showHint = true)
+            SkeletonToggleRow("Auto volume", pal, showHint = true)
+            SkeletonChoiceRow("Dynamic range", pal)
+        }
+    }
+
+    @Composable
+    fun SurroundPanel() {
+        SkeletonPanel("Surround") {
+            SkeletonToggleRow("Sound field", pal, showHint = true)
+            SkeletonChoiceRow("IMAX Enhanced", pal)
+            SkeletonChoiceRow("Dual mono", pal)
+        }
+    }
+
+    @Composable
+    fun LevelsPanel() {
+        SkeletonPanel("Levels") {
+            SkeletonSliderRow("Bass level", pal)
+            SkeletonSliderRow("Rear speaker level", pal)
+            SkeletonSliderRow("A/V sync", pal)
+        }
+    }
+
+    @Composable
+    fun AdditionalPanels() {
+        if (soundSettings.isNotEmpty()) {
+            SkeletonPanel("Additional sound") {
+                if (signedIn) SkeletonGrpcRows(soundSettings, pal) else LockedGrpcRows(soundSettings)
+            }
+        }
+        if (speakerSettings.isNotEmpty()) {
+            SkeletonPanel("Speakers") {
+                if (signedIn) SkeletonGrpcRows(speakerSettings, pal) else LockedGrpcRows(speakerSettings)
+            }
+        }
+    }
+
+    if (twoPane) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).then(scrollModifier)
+                    .verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ConnectingProgressRule()
+                DialoguePanel()
+                LatePanel()
+                AdditionalPanels()
+            }
+            Column(
+                modifier = Modifier.weight(1f).then(scrollModifier)
+                    .verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SurroundPanel()
+                LevelsPanel()
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxSize().then(scrollModifier)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ConnectingProgressRule()
+            DialoguePanel()
+            LatePanel()
+            SurroundPanel()
+            LevelsPanel()
+            AdditionalPanels()
+        }
     }
 }
 

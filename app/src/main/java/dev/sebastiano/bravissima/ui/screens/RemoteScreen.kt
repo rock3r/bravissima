@@ -1,6 +1,9 @@
 package dev.sebastiano.bravissima.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,8 +47,9 @@ import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
-import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
-import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
+import dev.sebastiano.bravissima.ui.components.SkeletonBlock
+import dev.sebastiano.bravissima.ui.components.SkeletonKey
+import dev.sebastiano.bravissima.ui.components.SkeletonNowPlayingCard
 import dev.sebastiano.bravissima.ui.components.ConsoleStepKey
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
 import dev.sebastiano.bravissima.ui.components.HoldPowerKey
@@ -134,7 +138,13 @@ fun RemoteScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 if (!connected) {
-                    RemoteConnecting(deviceName, connecting, pal)
+                    RemoteWideConnecting(
+                        connecting = connecting,
+                        pal = pal,
+                        faderHeight = wideFaderHeight,
+                        paneWidth = widePaneMax,
+                        modifier = Modifier.weight(1f),
+                    )
                 } else {
                     Row(
                         modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
@@ -196,7 +206,17 @@ fun RemoteScreen(
                         .padding(top = 12.dp, bottom = bottomInset + 18.dp),
                 ) {
                     if (!connected) {
-                        RemoteConnecting(deviceName, connecting, pal)
+                        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
+                            RemoteConnectingProgress(pal)
+                            RemoteVolumeSkeleton(
+                                pal = pal,
+                                connecting = connecting,
+                                height = stageHeight,
+                            )
+                            RemoteInputSkeleton(pal)
+                            RemoteShortcutsSkeleton(pal)
+                            SkeletonNowPlayingCard(pal)
+                        }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
                             VolumeStage(
@@ -432,18 +452,143 @@ private fun ShortcutsBlock(
 }
 
 @Composable
-private fun RemoteConnecting(deviceName: String, connecting: Boolean, pal: SignalColors) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+private fun RemoteConnectingProgress(pal: SignalColors) {
+    LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth().height(3.dp),
+        color = pal.accent,
+        trackColor = pal.line,
+    )
+}
+
+/** Wide (tablet/foldable) loading layout mirrors the connected volume pane + controls pane. */
+@Composable
+private fun RemoteWideConnecting(
+    connecting: Boolean,
+    pal: SignalColors,
+    faderHeight: androidx.compose.ui.unit.Dp,
+    paneWidth: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ConnectingHeroCard(
-            title = if (connecting) "Connecting to $deviceName" else "Reconnecting to $deviceName",
-            subtitle = "Reaching your soundbar on the local network.",
-        )
-        ConnectingSkeletonCard("Volume", rows = 1)
-        ConnectingSkeletonCard("Input", rows = 2)
-        ConnectingSkeletonCard("Sound shortcuts", rows = 2)
+        Column(Modifier.width(paneWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RemoteConnectingProgress(pal)
+            RemoteVolumeSkeleton(pal, connecting, height = faderHeight)
+        }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            RemoteInputSkeleton(pal)
+            Spacer(Modifier.height(14.dp))
+            RemoteShortcutsSkeleton(pal)
+            Spacer(Modifier.height(14.dp))
+            SkeletonNowPlayingCard(pal)
+        }
+    }
+}
+
+/** Mirrors VolumeStage: number/status left, vertical fader right, Mute/−/+ row below. */
+@Composable
+private fun RemoteVolumeSkeleton(
+    pal: SignalColors,
+    connecting: Boolean,
+    height: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().height(height),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                SkeletonBlock(Modifier.width(164.dp).height(86.dp), pal.line.copy(alpha = 0.34f), RoundedCornerShape(6.dp))
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(pal.line.copy(alpha = 0.6f)))
+                    Spacer(Modifier.width(8.dp))
+                    SignalText(
+                        if (connecting) "TUNING IN…" else "RECONNECTING…",
+                        pal.sub,
+                        12.sp,
+                        FontWeight.Bold,
+                        mono = true,
+                        letterSpacing = 1.2.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.width(118.dp).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.width(4.dp).fillMaxHeight(0.86f)
+                            .background(pal.line.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+                    )
+                    Box(
+                        Modifier.align(Alignment.Center)
+                            .padding(top = 16.dp)
+                            .size(width = 58.dp, height = 26.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(pal.panel)
+                            .border(1.dp, pal.line, RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SkeletonBlock(Modifier.width(34.dp).height(4.dp))
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SkeletonKey("MUTE", pal, Modifier.weight(1f), sublabel = "—")
+            SkeletonKey("−", pal, Modifier.size(52.dp))
+            SkeletonKey("+", pal, Modifier.size(52.dp))
+        }
+    }
+}
+
+/** Mirrors the 2×2 input key grid. */
+@Composable
+private fun RemoteInputSkeleton(pal: SignalColors) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SignalSectionLabel("INPUT", pal)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            InputOptions.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (_, label) ->
+                        SkeletonKey(label.uppercase(), pal, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Mirrors the three sound shortcut keys. */
+@Composable
+private fun RemoteShortcutsSkeleton(pal: SignalColors) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SignalSectionLabel("SOUND SHORTCUTS", pal)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("NIGHT", "SOUND FIELD", "VOICE").forEach { label ->
+                SkeletonKey(label, pal, Modifier.weight(1f), sublabel = "—")
+            }
+        }
     }
 }
 
