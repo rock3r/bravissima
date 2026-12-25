@@ -365,6 +365,34 @@ class SoundbarController(
             } catch (e: CancellationException) {
                 failLatestWrite(feature, seq, previous, "Change cancelled")
                 throw e
+            } catch (e: SoundbarTimeoutException) {
+                // A reply may arrive after the timeout (or the bar may still have applied
+                // the write). Reconcile with one read before rolling back; if the bar
+                // already holds the requested value, the write succeeded.
+                val stillLatest = synchronized(pendingLock) { pendingSeq[feature] == seq }
+                if (!stillLatest) return@withLock true
+                val rawNow = try {
+                    t.get(feature.wireKey)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                }
+                if (rawNow == null) {
+                    failLatestWrite(feature, seq, previous, friendlyMessage(e))
+                    return@withLock false
+                }
+                val actual = snapshotFromRaw(feature, rawNow, clock())
+                if (actual.value == value) {
+                    finishWrite(feature, seq)
+                    _state.update { st ->
+                        st.copy(features = st.features + (feature to actual), updatedAtMillis = clock())
+                    }
+                    true
+                } else {
+                    failLatestWrite(feature, seq, actual, friendlyMessage(e))
+                    false
+                }
             } catch (e: Exception) {
                 failLatestWrite(feature, seq, previous, friendlyMessage(e))
                 false

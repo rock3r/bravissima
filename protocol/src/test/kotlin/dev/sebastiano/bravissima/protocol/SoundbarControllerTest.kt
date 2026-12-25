@@ -206,6 +206,25 @@ class SoundbarControllerTest {
     }
 
     @Test
+    fun writeTimeoutReconcilesWhenDeviceAppliedTheChange() = runTest {
+        val fake = fakeWith()
+        fake.setHandler = { feature, _ ->
+            if (feature == "audio.nightmode") {
+                fake.responses[feature] = "on"
+            }
+            throw SoundbarTimeoutException("timed out")
+        }
+        val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)
+        controller.connect(endpoint)
+        assertTrue(controller.set(SoundbarFeature.NIGHT_MODE, FeatureValue.Toggle(true)))
+        val state = controller.state.value
+        assertEquals(true, state.toggle(SoundbarFeature.NIGHT_MODE))
+        assertTrue(state.pendingWrites.isEmpty())
+        assertNull(state.lastError)
+        assertTrue(fake.getCalls.contains("audio.nightmode"))
+    }
+
+    @Test
     fun notificationsUpdateStateAndCompletePendingWrites() = runTest {
         val fake = fakeWith()
         val controller = SoundbarController(backgroundScope, { fake }, pollIntervalMs = 0)

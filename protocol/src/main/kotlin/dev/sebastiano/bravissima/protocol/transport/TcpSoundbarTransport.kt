@@ -44,7 +44,7 @@ class TcpSoundbarTransport(
     private val endpoint: DeviceEndpoint,
     private val scope: CoroutineScope,
     private val connectTimeoutMs: Int = 3_000,
-    private val requestTimeoutMs: Long = 2_500,
+    private val requestTimeoutMs: Long = 3_500,
     private val minRequestIntervalMs: Long = 15,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : SoundbarTransport {
