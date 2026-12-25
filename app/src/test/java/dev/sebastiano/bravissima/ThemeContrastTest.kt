@@ -38,7 +38,7 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun fixedApricotGlazePaletteMeetsWcagContrast() {
+    fun fixedSignalConsolePaletteMeetsWcagContrast() {
         checkScheme("light", LightColorScheme.withSurfaceLadder())
         checkScheme("dark", DarkColorScheme.withSurfaceLadder())
     }

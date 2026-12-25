@@ -1,6 +1,29 @@
 package dev.sebastiano.bravissima.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,6 +60,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +68,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +90,7 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import kotlin.math.max
 
-/** Shared M3 switch with explicit state colours, including a visible checked disabled track. */
+/** Console rocker switch: off is a hollow outlined track, on fills and shows the "I". */
 @Composable
 fun BravissimaSwitch(
     checked: Boolean,
@@ -70,41 +99,96 @@ fun BravissimaSwitch(
     onCheckedChange: ((Boolean) -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = cs.onPrimary,
-            checkedTrackColor = cs.primary,
-            checkedBorderColor = Color.Transparent,
-            checkedIconColor = cs.onPrimary,
-            uncheckedThumbColor = cs.outline,
-            uncheckedTrackColor = cs.surfaceContainerHighest,
-            uncheckedBorderColor = cs.outline,
-            uncheckedIconColor = cs.surface,
-            disabledCheckedThumbColor = cs.surface,
-            disabledCheckedTrackColor = cs.onSurface.copy(alpha = 0.48f),
-            disabledCheckedBorderColor = Color.Transparent,
-            disabledCheckedIconColor = cs.onSurface,
-            disabledUncheckedThumbColor = cs.outline.copy(alpha = 0.55f),
-            disabledUncheckedTrackColor = cs.surfaceContainerHighest,
-            disabledUncheckedBorderColor = cs.outline.copy(alpha = 0.38f),
-            disabledUncheckedIconColor = cs.surface,
-        ),
-        thumbContent = {
+    val pal = signalColors(SoundbarState())
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner = if (pressed || checked) 18.dp else 6.dp
+    val decorative = onCheckedChange == null
+    val latestOnChange by rememberUpdatedState(onCheckedChange)
+    var base = modifier
+    if (!decorative) {
+        base = base
+            .size(width = 64.dp, height = 48.dp)
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                stateDescription = if (checked) "On" else "Off"
+            }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = interaction,
+                onValueChange = { latestOnChange?.invoke(it) },
+            )
+            .bravissimaFocusRing(interaction, corner)
+            .padding(horizontal = 6.dp, vertical = 8.dp)
+    } else {
+        base = base.size(width = 64.dp, height = 48.dp).clearAndSetSemantics {}.padding(horizontal = 6.dp, vertical = 8.dp)
+    }
+    Box(modifier = base, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val trackW = size.width
+            val trackH = 28.dp.toPx()
+            val top = (size.height - trackH) / 2f
+            val r = 6.dp.toPx()
             if (checked) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                drawRoundRect(
+                    color = pal.accent,
+                    topLeft = Offset(0f, top),
+                    size = Size(trackW, trackH),
+                    cornerRadius = CornerRadius(r),
+                )
+                val knobW = 24.dp.toPx()
+                val knobH = 20.dp.toPx()
+                val knobX = trackW - knobW - 4.dp.toPx()
+                drawRoundRect(
+                    color = pal.onAccent,
+                    topLeft = Offset(knobX, top + (trackH - knobH) / 2f),
+                    size = Size(knobW, knobH),
+                    cornerRadius = CornerRadius(3.dp.toPx()),
+                )
+                val nx = knobX + knobW / 2f
+                val ny = top + trackH / 2f
+                drawLine(
+                    color = pal.accent,
+                    start = Offset(nx, ny - 4.dp.toPx()),
+                    end = Offset(nx, ny + 4.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
                 )
             } else {
-                Box(Modifier.size(16.dp))
+                val edge = if (enabled) pal.sub else cs.onSurfaceVariant.copy(alpha = 0.45f)
+                drawRoundRect(
+                    color = pal.panelHigh,
+                    topLeft = Offset(0f, top),
+                    size = Size(trackW, trackH),
+                    cornerRadius = CornerRadius(r),
+                )
+                drawRoundRect(
+                    color = edge,
+                    topLeft = Offset(0.75.dp.toPx(), top + 0.75.dp.toPx()),
+                    size = Size(trackW - 1.5.dp.toPx(), trackH - 1.5.dp.toPx()),
+                    cornerRadius = CornerRadius(r),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                val knobW = 24.dp.toPx()
+                val knobH = 20.dp.toPx()
+                drawRoundRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(4.dp.toPx(), top + (trackH - knobH) / 2f),
+                    size = Size(knobW, knobH),
+                    cornerRadius = CornerRadius(3.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = edge.copy(alpha = if (enabled) 0.65f else 0.35f),
+                    topLeft = Offset(4.dp.toPx() + 0.75.dp.toPx(), top + (trackH - knobH) / 2f + 0.75.dp.toPx()),
+                    size = Size(knobW - 1.5.dp.toPx(), knobH - 1.5.dp.toPx()),
+                    cornerRadius = CornerRadius(2.5.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,13 +196,8 @@ fun BravissimaSwitch(
 fun rememberBravissimaTopBarScrollBehavior(): TopAppBarScrollBehavior =
     TopAppBarDefaults.pinnedScrollBehavior()
 
-/**
- * One Material top app bar for every screen. When there is no subtitle the title,
- * navigation icon and actions share one centred line; with a subtitle the title block
- * stays vertically centred and the bar grows with large text. Header colour runs behind
- * the status bar.
- */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun BravissimaTopBar(
     title: String,
@@ -126,55 +205,53 @@ fun BravissimaTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    palette: SignalColors? = null,
     actions: @Composable () -> Unit = {},
 ) {
-    val cs = MaterialTheme.colorScheme
-    val backSource = remember { MutableInteractionSource() }
-    TopAppBar(
-        modifier = modifier,
-        scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = cs.surface,
-            scrolledContainerColor = cs.surfaceContainer,
-        ),
-        navigationIcon = {
+    val pal = palette ?: signalColors(SoundbarState())
+    Column(
+        modifier = modifier.fillMaxWidth().background(pal.bg).statusBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (onBack != null) {
-                IconButton(
-                    onClick = onBack,
-                    interactionSource = backSource,
-                    modifier = Modifier.bravissimaFocusRing(backSource, 24.dp),
+                val source = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .bravissimaFocusRing(source, 6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button, interactionSource = source, indication = LocalIndication.current, onClick = onBack)
+                        .clearAndSetSemantics {
+                            role = Role.Button
+                            contentDescription = "Back"
+                            onClick(label = "Back") { onBack(); true }
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            }
-        },
-        title = {
-            Column(verticalArrangement = Arrangement.Center) {
-                Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                if (!subtitle.isNullOrBlank()) {
-                    Crossfade(
-                        targetState = subtitle,
-                        animationSpec = AppMotion.fastEffects(),
-                        label = "topbar-status",
-                    ) { text ->
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+                    Canvas(Modifier.size(20.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        drawLine(pal.ink, Offset(w * .7f, h * .15f), Offset(w * .3f, h * .5f), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Square)
+                        drawLine(pal.ink, Offset(w * .3f, h * .5f), Offset(w * .7f, h * .85f), strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Square)
                     }
                 }
             }
-        },
-        actions = {
-            Row(
-                modifier = Modifier.padding(end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { actions() }
-        },
-    )
+            Column(Modifier.weight(1f)) {
+                SignalText(title, pal.ink, 21.sp, FontWeight.Bold, maxLines = 2, modifier = Modifier.semantics { heading() })
+                if (!subtitle.isNullOrBlank()) {
+                    Crossfade(targetState = subtitle, animationSpec = AppMotion.fastEffects(), label = "topbar-status") { text ->
+                        SignalText(text, pal.sub, 13.sp, FontWeight.Medium, maxLines = 2)
+                    }
+                }
+            }
+            actions()
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+    }
 }
 
 /** Persistent device/volume context row for secondary tabs and wide panes. */
@@ -219,48 +296,15 @@ fun QuickToggleTile(
     val snapshot = state.snapshot(feature)
     if (!snapshot.isAvailable) return
     val on = snapshot.value?.toggleOnOrNull ?: return
-    val cs = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val container by animateColorAsState(
-        targetValue = if (on) cs.primaryContainer else cs.surfaceContainerHighest,
-        animationSpec = AppMotion.fastEffects(),
-        label = "tile-container",
-    )
-    val content by animateColorAsState(
-        targetValue = if (on) cs.onPrimaryContainer else cs.onSurface,
-        animationSpec = AppMotion.fastEffects(),
-        label = "tile-content",
-    )
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = container,
-        contentColor = content,
-        modifier = modifier
-            .heightIn(min = if (compact) 56.dp else 68.dp)
-            .bravissimaFocusRing(source, 20.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .toggleable(
-                value = on,
-                enabled = enabled,
-                role = Role.Switch,
-                interactionSource = source,
-                onValueChange = onToggle,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = FeatureLabels.shortLabel(feature),
-                style = MaterialTheme.typography.labelLarge,
-                color = content.copy(alpha = if (enabled) 1f else 0.45f),
-                modifier = Modifier.weight(1f),
-            )
-            BravissimaSwitch(checked = on, enabled = enabled)
-        }
-    }
+    ConsoleKey(
+        label = FeatureLabels.shortLabel(feature),
+        sublabel = if (on) "ON" else "OFF",
+        active = on,
+        enabled = enabled,
+        colors = signalColors(state),
+        modifier = modifier.heightIn(min = if (compact) 52.dp else 60.dp),
+        semanticLabel = FeatureLabels.label(feature),
+    ) { onToggle(!on) }
 }
 
 @Composable
@@ -325,10 +369,12 @@ fun FeatureChoiceRow(
     val shown = pendingValue ?: current
     Column(modifier.fillMaxWidth()) {
         if (showLabel) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+            SignalText(
+                FeatureLabels.label(feature),
+                MaterialTheme.colorScheme.onSurface,
+                16.sp,
+                FontWeight.Medium,
+                maxLines = 2,
             )
             FeatureLabels.hint(feature)?.let { hint ->
                 Spacer(Modifier.height(4.dp))
@@ -434,54 +480,15 @@ private fun ChoiceButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val shape = if (selected) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
-    val bg by animateColorAsState(
-        targetValue = when {
-            !enabled -> cs.surfaceContainerHighest
-            selected && tonalSelection -> cs.primaryContainer
-            selected -> cs.primary
-            else -> cs.surfaceContainerHighest
-        },
-        animationSpec = AppMotion.fastEffects(),
-        label = "choice-fill",
+    val pal = signalColors(SoundbarState())
+    ConsoleKey(
+        label = label,
+        active = selected,
+        enabled = enabled,
+        colors = pal,
+        modifier = modifier,
+        semanticLabel = label,
+        role = Role.RadioButton,
+        onClick = onClick,
     )
-    val fg by animateColorAsState(
-        targetValue = when {
-            !enabled -> cs.onSurfaceVariant.copy(alpha = 0.62f)
-            selected && tonalSelection -> cs.onPrimaryContainer
-            selected -> cs.onPrimary
-            else -> cs.onSurface
-        },
-        animationSpec = AppMotion.fastEffects(),
-        label = "choice-ink",
-    )
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .bravissimaFocusRing(source, if (selected) 28.dp else 14.dp)
-            .clip(shape)
-            .drawBehind { drawRect(bg) }
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                interactionSource = source,
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 12.dp)
-            .then(
-                if (pending) Modifier.semantics { stateDescription = "Pending" } else Modifier,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = fg,
-            textAlign = TextAlign.Center,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        )
-    }
 }

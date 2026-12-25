@@ -9,8 +9,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -30,6 +36,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,8 +90,10 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -111,14 +120,12 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val pal = signalColors(SoundbarState())
     ElevatedCardSurface(modifier = modifier) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp).headingSemantics(),
-            )
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            if (title.isNotBlank()) {
+                SignalSectionLabel(title, pal, modifier = Modifier.padding(bottom = 10.dp).headingSemantics())
+            }
             content()
         }
     }
@@ -129,12 +136,13 @@ fun ElevatedCardSurface(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        content = content,
-    )
+    val pal = signalColors(SoundbarState())
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(pal.panel)
+            .border(1.dp, pal.line, RoundedCornerShape(5.dp)),
+    ) { content() }
 }
 
 /** Shared top-anchored disclosure card used by Technical details and Advanced. */
@@ -147,51 +155,45 @@ fun DisclosureCard(
     summary: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
+    val pal = signalColors(SoundbarState())
     val source = remember { MutableInteractionSource() }
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            delay(80)
+            runCatching { bring.bringIntoView() }
+        }
+    }
     val fast = AppMotion.fastEffects<Float>()
     val fastSize = AppMotion.fastEffects<IntSize>()
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
+    Box(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp))
+            .background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(5.dp)),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .bravissimaFocusRing(source, 14.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .bravissimaFocusRing(source, 5.dp)
+                    .clip(RoundedCornerShape(5.dp))
                     .clickable(
                         interactionSource = source,
                         indication = LocalIndication.current,
                         role = Role.Button,
                         onClick = onToggle,
                     )
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = 6.dp)
                     .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.onSurface,
-                        modifier = Modifier.headingSemantics(),
-                    )
+                    SignalText(title, pal.ink, 16.sp, FontWeight.Medium, maxLines = 2, modifier = Modifier.headingSemantics())
                     if (!summary.isNullOrBlank()) {
-                        Text(
-                            summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
+                        Spacer(Modifier.height(2.dp))
+                        SignalText(summary, pal.sub, 13.sp, FontWeight.Normal, maxLines = 2)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    if (expanded) "Hide" else "Show",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.primary,
-                )
+                SignalText(if (expanded) "Close" else "Open", pal.ink, 13.sp, FontWeight.Medium, maxLines = 1)
             }
             AnimatedVisibility(
                 visible = expanded,
@@ -200,7 +202,7 @@ fun DisclosureCard(
                 exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = fastSize) +
                     fadeOut(animationSpec = fast),
             ) {
-                Column(Modifier.padding(top = 8.dp)) { content() }
+                Column(Modifier.padding(top = 10.dp).bringIntoViewRequester(bring)) { content() }
             }
         }
     }
@@ -220,33 +222,51 @@ fun FeatureToggleRow(
     val checked = snapshot.value?.toggleOnOrNull ?: return
     val hint = FeatureLabels.hint(feature)?.takeIf { showHint }
     val source = remember { MutableInteractionSource() }
+    val pal = signalColors(state)
+    val dimension = MaterialTheme.colorScheme.onSurface
+    val latestToggle by rememberUpdatedState(onToggle)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .bravissimaFocusRing(source, 18.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .bravissimaFocusRing(source, 6.dp)
+            .clip(RoundedCornerShape(6.dp))
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 interactionSource = source,
-                onValueChange = onToggle,
+                onValueChange = {},
             )
+            .clearAndSetSemantics {
+                role = Role.Switch
+                contentDescription = FeatureLabels.label(feature)
+                stateDescription = if (checked) "On" else "Off"
+                if (!enabled) disabled()
+                onClick(label = FeatureLabels.label(feature)) {
+                    if (enabled) latestToggle(!checked)
+                    enabled
+                }
+            }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                text = FeatureLabels.label(feature),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.55f),
+            SignalText(
+                FeatureLabels.label(feature),
+                if (enabled) dimension else dimension.copy(alpha = 0.5f),
+                16.sp,
+                FontWeight.Medium,
+                maxLines = 2,
             )
             if (hint != null) {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.55f),
+                Spacer(Modifier.height(2.dp))
+                SignalText(
+                    hint,
+                    pal.sub.copy(alpha = if (enabled) 1f else 0.5f),
+                    13.sp,
+                    FontWeight.Normal,
+                    maxLines = 2,
                 )
             }
         }
@@ -255,7 +275,7 @@ fun FeatureToggleRow(
     }
 }
 
-/** Constant-label mute button; speaker waves when audible, crossed speaker when muted. */
+/** Constant-label mute key, matching the console key family. */
 @Composable
 fun MuteToggle(
     muted: Boolean,
@@ -263,91 +283,38 @@ fun MuteToggle(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val bg = when {
-        !enabled -> cs.surfaceContainerHighest
-        muted -> cs.primary
-        else -> cs.secondaryContainer
-    }
-    val fg = when {
-        !enabled -> cs.onSurfaceVariant.copy(alpha = 0.55f)
-        muted -> cs.onPrimary
-        else -> cs.onSecondaryContainer
-    }
-    Row(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .bravissimaFocusRing(source, 24.dp)
-            .clip(RoundedCornerShape(50))
-            .drawBehind { drawRect(bg) }
-            .toggleable(
-                value = muted,
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = source,
-                onValueChange = onToggle,
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text("Mute", style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
-    }
+    val pal = signalColors(SoundbarState())
+    ConsoleKey(
+        label = "MUTE",
+        sublabel = if (muted) "ON" else "OFF",
+        active = muted,
+        enabled = enabled,
+        colors = pal,
+        modifier = modifier,
+        semanticLabel = "Mute soundbar",
+    ) { onToggle(!muted) }
 }
 
-/** One stable top-bar power action: tonal when on, filled primary when in standby. */
+/** Hold-safe power key used in headers and the quick sheet. */
 @Composable
 fun PowerActionButton(
     powerOn: Boolean?,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    colors: SignalColors? = null,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
+    val pal = colors ?: signalColors(SoundbarState())
     val standby = powerOn == false
-    val label = if (standby) "Turn on" else "Turn off"
-    val container = when {
-        !enabled -> cs.surfaceContainerHighest
-        standby -> cs.primary
-        else -> cs.secondaryContainer
-    }
-    val content = when {
-        !enabled -> cs.onSurfaceVariant
-        standby -> cs.onPrimary
-        else -> cs.onSecondaryContainer
-    }
-    Button(
-        onClick = onClick,
+    HoldPowerKey(
+        description = if (standby) "Turn soundbar on" else "Hold to turn soundbar off",
         enabled = enabled,
-        interactionSource = source,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = container,
-            contentColor = content,
-            disabledContainerColor = container,
-            disabledContentColor = content,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .bravissimaFocusRing(source, 24.dp),
-    ) {
-        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-        Box(contentAlignment = Alignment.Center) {
-            Text("Turn off", style = MaterialTheme.typography.labelLarge, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
+        standby = standby,
+        colors = pal,
+        onTrigger = onClick,
+        modifier = modifier.widthIn(min = 112.dp),
+        label = if (standby) "WAKE" else "HOLD",
+    )
 }
 
 @Composable
@@ -445,10 +412,12 @@ fun FeatureSlider(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showLabel) {
-                    Text(
+                    SignalText(
                         text = label,
-                        style = if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                         color = cs.onSurface,
+                        size = 16.sp,
+                        weight = FontWeight.Medium,
+                        maxLines = 2,
                         modifier = Modifier.weight(1f),
                     )
                 } else {
@@ -465,10 +434,12 @@ fun FeatureSlider(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showLabel) {
-                    Text(
+                    SignalText(
                         text = label,
-                        style = if (expanded) MaterialTheme.typography.titleLarge else if (prominent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                         color = cs.onSurface,
+                        size = if (prominent) 20.sp else 16.sp,
+                        weight = FontWeight.Medium,
+                        maxLines = 2,
                         modifier = Modifier.weight(1f),
                     )
                 } else {
@@ -486,6 +457,7 @@ fun FeatureSlider(
                 text = hint,
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
+                maxLines = 2,
             )
         }
         Row(
@@ -567,26 +539,27 @@ private fun LevelStepButton(
     val holdStartNow by rememberUpdatedState(onHoldStart)
     val holdEndNow by rememberUpdatedState(onHoldEnd)
     val finalNow by rememberUpdatedState(onFinal)
+    val pal = signalColors(SoundbarState())
     val bg by animateColorAsState(
         targetValue = when {
-            !enabled -> cs.surfaceContainerHighest
-            pressed -> cs.primaryContainer
-            else -> cs.secondaryContainer
+            pressed -> pal.accent
+            else -> pal.panel
         },
         animationSpec = AppMotion.fastEffects(),
         label = "step-button-bg",
     )
     val fg = when {
-        !enabled -> cs.onSurfaceVariant.copy(alpha = 0.55f)
-        pressed -> cs.onPrimaryContainer
-        else -> cs.onSecondaryContainer
+        !enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+        pressed -> pal.onAccent
+        else -> pal.ink
     }
     Box(
         modifier = Modifier
             .size(size)
-            .bravissimaFocusRing(focused, size / 2)
-            .clip(CircleShape)
-            .drawBehind { drawRect(bg) }
+            .bravissimaFocusRing(focused, 6.dp)
+            .clip(RoundedCornerShape(if (pressed) 18.dp else 6.dp))
+            .background(bg)
+            .border(1.dp, pal.line, RoundedCornerShape(if (pressed) 18.dp else 6.dp))
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
@@ -644,11 +617,13 @@ private fun LevelStepButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = if (direction > 0) Icons.Rounded.Add else Icons.Rounded.Remove,
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(if (size >= 56.dp) 26.dp else 22.dp),
+        SignalText(
+            if (direction > 0) "+" else "−",
+            fg,
+            if (size >= 56.dp) 26.sp else 22.sp,
+            FontWeight.Bold,
+            mono = true,
+            letterSpacing = 0.sp,
         )
     }
 }
@@ -678,10 +653,11 @@ private fun LevelSliderTrack(
     val cancelNow by rememberUpdatedState(onCancel)
     val dragNow by rememberUpdatedState(onDragChange)
     val fraction = ((value - range.min).toFloat() / (range.max - range.min).toFloat()).coerceIn(0f, 1f)
+    val pal = signalColors(SoundbarState())
     val activeColor = when {
-        !enabled -> cs.outline.copy(alpha = 0.25f)
-        muted -> cs.outline.copy(alpha = 0.75f)
-        else -> cs.primary
+        !enabled -> cs.outlineVariant
+        muted -> cs.outline
+        else -> pal.accent
     }
     val inactiveColor = if (enabled) cs.outline.copy(alpha = 0.35f) else cs.outline.copy(alpha = 0.20f)
     val handleColor = when {
@@ -811,8 +787,8 @@ private fun LevelSliderTrack(
             },
     ) {
         val gap = 6.dp.toPx()
-        val trackHeight = (if (expanded) 16.dp else 14.dp).toPx()
-        val handleWidth = 4.dp.toPx()
+        val trackHeight = 8.dp.toPx()
+        val handleWidth = 6.dp.toPx()
         val handleHeight = (size.height - 8.dp.toPx()).coerceAtMost((if (expanded) 42.dp else 34.dp).toPx())
         val inset = handleWidth / 2f + 2.dp.toPx()
         val trackStart = inset
@@ -820,7 +796,7 @@ private fun LevelSliderTrack(
         val trackWidth = (trackEnd - trackStart).coerceAtLeast(1f)
         val y = size.height / 2f
         val x = trackStart + fraction * trackWidth
-        val corner = CornerRadius(trackHeight / 2f)
+        val corner = CornerRadius(2.dp.toPx())
 
         val leftEnd = (x - gap).coerceIn(trackStart, trackEnd)
         if (leftEnd > trackStart) {
@@ -881,7 +857,7 @@ private fun LevelSliderTrack(
             color = handleColor,
             topLeft = Offset(x - handleWidth / 2f, y - handleHeight / 2f),
             size = Size(handleWidth, handleHeight),
-            cornerRadius = CornerRadius(handleWidth / 2f),
+            cornerRadius = CornerRadius(2.dp.toPx()),
         )
         if (focused) {
             val stroke = 3.dp.toPx()
@@ -910,11 +886,7 @@ fun InfoRow(
         Column(
             modifier = modifier.fillMaxWidth().padding(vertical = 6.dp),
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SignalText(label.uppercase(), MaterialTheme.colorScheme.onSurfaceVariant, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp, maxLines = 2)
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -928,18 +900,20 @@ fun InfoRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(
+        SignalText(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(132.dp),
+            size = 15.sp,
+            weight = FontWeight.Normal,
+            maxLines = 2,
+            modifier = Modifier.width(132.dp).alignByBaseline(),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Start,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
         )
     }
 }

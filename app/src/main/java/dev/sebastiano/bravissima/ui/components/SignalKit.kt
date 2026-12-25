@@ -1,0 +1,770 @@
+package dev.sebastiano.bravissima.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.ui.motion.AppMotion
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** The working palette of the signal-console surface, derived from MaterialTheme + state. */
+data class SignalColors(
+    val bg: Color,
+    val panel: Color,
+    val panelHigh: Color,
+    val ink: Color,
+    val sub: Color,
+    val line: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val hot: Color,
+    val onHot: Color,
+    val dark: Boolean,
+    val standby: Boolean,
+)
+
+@Composable
+fun signalColors(state: SoundbarState): SignalColors {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.35f
+    val standby = state.powerOn == false
+    val night = state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.NIGHT_MODE) == true
+    val muted = state.toggle(dev.sebastiano.bravissima.protocol.model.SoundbarFeature.MUTE) == true && !standby
+    return if (standby) {
+        SignalColors(
+            bg = Color(0xFF0B0A09),
+            panel = Color(0xFF151310),
+            panelHigh = Color(0xFF1E1B17),
+            ink = Color(0xFF928A7C),
+            sub = Color(0xFF6F685D),
+            line = Color(0xFF302B25),
+            accent = Color(0xFFD3944E),
+            onAccent = Color(0xFF17110B),
+            hot = Color(0xFFE35514),
+            onHot = Color(0xFF1A110B),
+            dark = true,
+            standby = true,
+        )
+    } else if (dark) {
+        val accent = if (night) Color(0xFFD8AC68) else scheme.primary
+        val onAccent = if (muted) Color(0xFF2A241C) else Color(0xFF1F1407)
+        SignalColors(
+            bg = if (night) Color(0xFF0E0E0C) else scheme.surface,
+            panel = if (night) Color(0xFF181613) else scheme.surfaceContainerLow,
+            panelHigh = scheme.surfaceContainerHigh,
+            ink = scheme.onSurface,
+            sub = scheme.onSurfaceVariant,
+            line = scheme.outlineVariant,
+            accent = if (muted) Color(0xFF6C6152) else accent,
+            onAccent = onAccent,
+            hot = Color(0xFFF2A64B),
+            onHot = Color(0xFF1F1407),
+            dark = true,
+            standby = false,
+        )
+    } else {
+        val nightAccent = night
+        val accent = when {
+            muted -> Color(0xFF6A6458)
+            night -> Color(0xFF9A4710)
+            else -> Color(0xFFE35514)
+        }
+        SignalColors(
+            bg = if (night) Color(0xFFE5E0D5) else scheme.surface,
+            panel = if (night) Color(0xFFDBD5C8) else scheme.surfaceContainerLow,
+            panelHigh = scheme.surfaceContainerHigh,
+            ink = scheme.onSurface,
+            sub = scheme.onSurfaceVariant,
+            line = scheme.outlineVariant,
+            accent = accent,
+            onAccent = if (muted || nightAccent) Color(0xFFFFF7EE) else Color(0xFF1A110B),
+            hot = Color(0xFFB93F10),
+            onHot = Color(0xFFFFF7EE),
+            dark = false,
+            standby = false,
+        )
+    }
+}
+
+/** Palette cross-fade for whole-screen atmosphere changes; reduced motion snaps. */
+@Composable
+fun animatedSignalColors(state: SoundbarState): SignalColors {
+    val target = signalColors(state)
+    val spec = AppMotion.defaultEffects<Color>()
+    val bg by animateColorAsState(target.bg, spec, label = "palette-bg")
+    val panel by animateColorAsState(target.panel, spec, label = "palette-panel")
+    val panelHigh by animateColorAsState(target.panelHigh, spec, label = "palette-panel-high")
+    val ink by animateColorAsState(target.ink, spec, label = "palette-ink")
+    val sub by animateColorAsState(target.sub, spec, label = "palette-sub")
+    val line by animateColorAsState(target.line, spec, label = "palette-line")
+    val accent by animateColorAsState(target.accent, spec, label = "palette-accent")
+    val onAccent by animateColorAsState(target.onAccent, spec, label = "palette-on-accent")
+    val hot by animateColorAsState(target.hot, spec, label = "palette-hot")
+    val onHot by animateColorAsState(target.onHot, spec, label = "palette-on-hot")
+    return target.copy(
+        bg = bg,
+        panel = panel,
+        panelHigh = panelHigh,
+        ink = ink,
+        sub = sub,
+        line = line,
+        accent = accent,
+        onAccent = onAccent,
+        hot = hot,
+        onHot = onHot,
+    )
+}
+
+@Composable
+fun SignalText(
+    text: String,
+    color: Color,
+    size: androidx.compose.ui.unit.TextUnit = 12.sp,
+    weight: FontWeight = FontWeight.Bold,
+    mono: Boolean = false,
+    letterSpacing: androidx.compose.ui.unit.TextUnit = if (mono) 1.2.sp else 0.sp,
+    lineHeight: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    maxLines: Int = 1,
+    textAlign: TextAlign = TextAlign.Start,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = size,
+        fontWeight = weight,
+        fontFamily = if (mono) dev.sebastiano.bravissima.ui.theme.MonoFontFamily else MaterialTheme.typography.bodyLarge.fontFamily,
+        letterSpacing = letterSpacing,
+        lineHeight = lineHeight,
+        maxLines = maxLines,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
+}
+
+/** Flat instrument plate: hairline border, small radius, no tonal cloud. */
+@Composable
+fun ConsolePanel(
+    modifier: Modifier = Modifier,
+    colors: SignalColors? = null,
+    padding: Dp = 14.dp,
+    content: @Composable () -> Unit,
+) {
+    val pal = colors ?: signalColors(
+        dev.sebastiano.bravissima.protocol.model.SoundbarState(),
+    )
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(pal.panel)
+            .border(1.dp, pal.line, RoundedCornerShape(5.dp))
+            .padding(padding),
+    ) { content() }
+}
+
+@Composable
+fun SignalSectionLabel(
+    text: String,
+    colors: SignalColors,
+    modifier: Modifier = Modifier,
+    trailing: String? = null,
+) {
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    if (stacked) {
+        Column(modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SignalText(text.uppercase(), colors.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.5.sp, maxLines = 2, lineHeight = 13.sp, modifier = Modifier.weight(1f))
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    SignalText(trailing, colors.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.1.sp, maxLines = 2, lineHeight = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+        }
+    } else {
+        Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SignalText(text.uppercase(), colors.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.5.sp)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f).height(1.dp).background(colors.line))
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                SignalText(trailing, colors.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.1.sp)
+            }
+        }
+    }
+}
+
+/**
+ * Hardware-like console key. One line by default; a second line is used only for stateful
+ * ON/OFF legends. Selected state is carried by fill + shape and announced once.
+ */
+@Composable
+fun ConsoleKey(
+    label: String,
+    sublabel: String? = null,
+    active: Boolean,
+    enabled: Boolean,
+    colors: SignalColors,
+    modifier: Modifier = Modifier,
+    semanticLabel: String = label,
+    role: Role = Role.Button,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (pressed || active) 18.dp else 6.dp,
+        animationSpec = AppMotion.fastSpatial(),
+        label = "console-key-corner",
+    )
+    val activeVisible = active && enabled && !colors.standby
+    val standbySelected = active && enabled && colors.standby
+    val bg = when {
+        activeVisible -> colors.accent
+        standbySelected -> colors.panel
+        else -> colors.panel
+    }
+    val fg = when {
+        !enabled -> colors.sub.copy(alpha = 0.45f)
+        activeVisible -> colors.onAccent
+        standbySelected -> colors.ink
+        else -> colors.ink
+    }
+    val borderColor = when {
+        activeVisible -> Color.Transparent
+        standbySelected -> colors.accent
+        else -> if (enabled) colors.line else colors.line.copy(alpha = 0.55f)
+    }
+    val borderWidth = if (standbySelected) 2.dp else 1.dp
+    val shape = RoundedCornerShape(corner)
+    val latestOnClick by rememberUpdatedState(onClick)
+    Box(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .bravissimaFocusRing(interaction, corner)
+            .graphicsLayer { this.shape = shape; clip = true }
+            .background(bg)
+            .border(borderWidth, borderColor, shape)
+            .clickable(
+                enabled = enabled,
+                role = role,
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            )
+            .clearAndSetSemantics {
+                this.role = role
+                contentDescription = semanticLabel
+                stateDescription = when {
+                    role == Role.RadioButton -> if (active) "Selected" else "Not selected"
+                    role == Role.Tab -> if (active) "Selected" else "Not selected"
+                    else -> if (active) "On" else "Off"
+                }
+                if (!enabled) disabled()
+                onClick(label = semanticLabel) {
+                    if (enabled) latestOnClick()
+                    enabled
+                }
+            }
+            .padding(horizontal = 10.dp, vertical = if (sublabel == null) 10.dp else 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            SignalText(
+                label.uppercase(),
+                fg,
+                12.sp,
+                FontWeight.Bold,
+                mono = true,
+                letterSpacing = if (label.length > 8) 0.6.sp else 1.1.sp,
+                lineHeight = 14.sp,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
+            if (sublabel != null) {
+                Spacer(Modifier.height(2.dp))
+                SignalText(
+                    sublabel.uppercase(),
+                    fg,
+                    11.sp,
+                    FontWeight.Medium,
+                    mono = true,
+                    letterSpacing = 0.8.sp,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/** Neutral outlined action key for one-shot commands (never looks like a selected option). */
+@Composable
+fun ConsoleActionKey(
+    label: String,
+    enabled: Boolean,
+    colors: SignalColors,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "action-corner")
+    val latestOnClick by rememberUpdatedState(onClick)
+    Box(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .bravissimaFocusRing(interaction, corner)
+            .graphicsLayer { shape = RoundedCornerShape(corner); clip = true }
+            .background(if (pressed) colors.panelHigh else colors.panel)
+            .border(1.dp, if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line, RoundedCornerShape(corner))
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = label
+                if (!enabled) disabled()
+                onClick(label = label) { if (enabled) latestOnClick(); enabled }
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        SignalText(label, if (enabled) colors.ink else colors.sub.copy(alpha = 0.45f), 15.sp, FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+    }
+}
+
+/** Power: one tap wakes in standby; turning off requires a 650 ms hold with charge fill. */
+@Composable
+fun HoldPowerKey(
+    description: String,
+    enabled: Boolean,
+    standby: Boolean,
+    colors: SignalColors,
+    onTrigger: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = if (standby) "WAKE" else "HOLD",
+) {
+    val holdRequired = !standby
+    var progress by remember { mutableFloatStateOf(0f) }
+    val haptic = LocalHapticFeedback.current
+    val latestTrigger by rememberUpdatedState(onTrigger)
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(if (progress > 0f) 18.dp else 6.dp)
+    val bg = if (progress > 0f) colors.accent.copy(alpha = 0.35f + progress * 0.55f) else colors.panel
+    val latestDescription by rememberUpdatedState(description)
+    val latestLabel by rememberUpdatedState(label)
+    Box(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .bravissimaFocusRing(interaction, 6.dp)
+            .graphicsLayer { this.shape = shape; clip = true }
+            .background(bg)
+            .border(1.dp, if (standby) colors.accent else colors.line, shape)
+            .focusable(enabled = enabled, interactionSource = interaction)
+            .onKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (event.key == Key.Enter || event.key == Key.Spacebar || event.key == Key.DirectionCenter) {
+                    latestTrigger(); true
+                } else false
+            }
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = latestDescription
+                if (!enabled) disabled()
+                onClick(label = latestDescription) {
+                    if (enabled) latestTrigger()
+                    enabled
+                }
+            }
+            .pointerInput(enabled, holdRequired) {
+                if (!enabled) return@pointerInput
+                if (!holdRequired) {
+                    detectTapGestures(onTap = { latestTrigger() })
+                } else {
+                    detectTapGestures(
+                        onPress = {
+                            coroutineScope {
+                                progress = 0f
+                                val start = System.nanoTime()
+                                val job = launch {
+                                    while (true) {
+                                        val p = ((System.nanoTime() - start) / 1_000_000f / 650f).coerceIn(0f, 1f)
+                                        progress = p
+                                        if (p >= 1f) {
+                                            latestTrigger()
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            break
+                                        }
+                                        withFrameNanos { }
+                                    }
+                                }
+                                tryAwaitRelease()
+                                job.cancel()
+                                progress = 0f
+                            }
+                        },
+                    )
+                }
+            }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            SignalText("POWER", if (enabled) colors.ink else colors.sub.copy(alpha = 0.5f), 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, lineHeight = 14.sp)
+            Spacer(Modifier.height(2.dp))
+            SignalText(latestLabel, if (standby) colors.ink else colors.sub, 11.sp, FontWeight.Medium, mono = true, letterSpacing = 0.6.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Vertical console fader: direct relative drag after touch slop, no track tap jump. */
+@Composable
+fun SignalVolumeFader(
+    value: Int,
+    enabled: Boolean,
+    colors: SignalColors,
+    onCommit: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onPreviewChange: (Int?) -> Unit = {},
+) {
+    var preview by remember { mutableStateOf<Int?>(null) }
+    var startValue by remember { mutableIntStateOf(value) }
+    var startY by remember { mutableFloatStateOf(0f) }
+    var lastStep by remember { mutableIntStateOf(value / 5) }
+    val haptic = LocalHapticFeedback.current
+    val display = preview ?: value
+    val latestValue by rememberUpdatedState(value)
+    val latestCommit by rememberUpdatedState(onCommit)
+    val latestPreview by rememberUpdatedState(onPreviewChange)
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .bravissimaFocusRing(interaction, 5.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(colors.panel)
+            .border(1.dp, colors.line, RoundedCornerShape(5.dp))
+            .focusable(enabled = enabled, interactionSource = interaction)
+            .onKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp, Key.DirectionRight -> { latestCommit((latestValue + 1).coerceIn(0, 100)); true }
+                    Key.DirectionDown, Key.DirectionLeft -> { latestCommit((latestValue - 1).coerceIn(0, 100)); true }
+                    Key.PageUp -> { latestCommit((latestValue + 5).coerceIn(0, 100)); true }
+                    Key.PageDown -> { latestCommit((latestValue - 5).coerceIn(0, 100)); true }
+                    else -> false
+                }
+            }
+            .semantics {
+                contentDescription = "Volume"
+                if (!enabled) disabled()
+                stateDescription = "$display of 100"
+                progressBarRangeInfo = ProgressBarRangeInfo(display.toFloat(), 0f..100f, 99)
+                setProgress { target ->
+                    if (!enabled) return@setProgress false
+                    onCommit(target.roundToInt().coerceIn(0, 100))
+                    true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction("Increase volume by 1") { if (enabled) latestCommit((latestValue + 1).coerceIn(0, 100)); enabled },
+                    CustomAccessibilityAction("Decrease volume by 1") { if (enabled) latestCommit((latestValue - 1).coerceIn(0, 100)); enabled },
+                )
+            }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragStart = { offset ->
+                        startValue = latestValue
+                        startY = offset.y
+                        preview = latestValue
+                        latestPreview(latestValue)
+                        lastStep = latestValue / 5
+                    },
+                    onVerticalDrag = { change, _ ->
+                        val h = size.height.toFloat().coerceAtLeast(1f)
+                        val delta = (startY - change.position.y) / h * 100f
+                        val next = (startValue + delta.roundToInt()).coerceIn(0, 100)
+                        if (preview != next) {
+                            preview = next
+                            latestPreview(next)
+                            val step = next / 5
+                            if (step != lastStep) {
+                                lastStep = step
+                                haptic.performHapticFeedback(
+                                    if (next == 0 || next == 100) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
+                                )
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        preview?.let { latestCommit(it) }
+                        preview = null
+                        latestPreview(null)
+                    },
+                    onDragCancel = {
+                        preview = null
+                        latestPreview(null)
+                    },
+                )
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 18.dp)) {
+            val w = size.width
+            val h = size.height
+            val railX = w * 0.62f
+            val top = 0f
+            val bottom = h
+            val yFor = { v: Int -> bottom - (v / 100f) * (bottom - top) }
+            val activeColor = if (!enabled) colors.sub.copy(alpha = 0.32f) else colors.accent
+            // Functional scale: one major tick per 10, minor per 5.
+            for (i in 0..20) {
+                val y = yFor(i * 5)
+                val major = i % 2 == 0
+                drawLine(
+                    color = if (i <= display / 5 && enabled) activeColor.copy(alpha = 0.9f) else colors.line,
+                    start = Offset(0f, y),
+                    end = Offset(railX - 15.dp.toPx(), y),
+                    strokeWidth = if (major) 1.6.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Square,
+                )
+            }
+            drawLine(colors.line, Offset(railX, top), Offset(railX, bottom), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Butt)
+            val knobY = yFor(display)
+            drawLine(activeColor, Offset(railX, bottom), Offset(railX, knobY), strokeWidth = 8.dp.toPx(), cap = StrokeCap.Butt)
+            val knobW = 58.dp.toPx()
+            val knobH = 22.dp.toPx()
+            drawRoundRect(
+                color = if (enabled) colors.ink else colors.sub.copy(alpha = 0.55f),
+                topLeft = Offset(railX - knobW / 2f, knobY - knobH / 2f),
+                size = Size(knobW, knobH),
+                cornerRadius = CornerRadius(if (preview != null) 11.dp.toPx() else 3.dp.toPx()),
+            )
+            if (enabled) {
+                drawLine(colors.bg, Offset(railX - 10.dp.toPx(), knobY - 4.dp.toPx()), Offset(railX + 10.dp.toPx(), knobY - 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+                drawLine(colors.bg, Offset(railX - 10.dp.toPx(), knobY + 4.dp.toPx()), Offset(railX + 10.dp.toPx(), knobY + 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            }
+        }
+    }
+}
+
+/** Compact ±1 key with press-step, hold-to-repeat, keyboard activation and clean semantics. */
+@Composable
+fun ConsoleStepKey(
+    label: String,
+    description: String,
+    enabled: Boolean,
+    colors: SignalColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    holdRepeatIntervalMs: Long = 125L,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scope = rememberCoroutineScope()
+    var pressing by remember { mutableStateOf(false) }
+    val latestStep by rememberUpdatedState(onClick)
+    val corner by animateDpAsState(if (pressed || pressing) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "step-corner")
+    val shape = RoundedCornerShape(corner)
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .bravissimaFocusRing(interaction, 6.dp)
+            .graphicsLayer { this.shape = shape; clip = true }
+            .background(if (pressing) colors.accent else colors.panel)
+            .border(1.dp, colors.line, shape)
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .focusable(enabled = enabled, interactionSource = interaction)
+            .onKeyEvent { event ->
+                if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                if (event.key == Key.Enter || event.key == Key.Spacebar || event.key == Key.DirectionCenter) {
+                    latestStep(); true
+                } else false
+            }
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = description
+                if (!enabled) disabled()
+                onClick(label = description) { if (enabled) latestStep(); enabled }
+            }
+            .then(
+                if (!enabled) Modifier else Modifier.pointerInput(enabled, holdRepeatIntervalMs) {
+                    detectTapGestures(
+                        onPress = {
+                            var repeated = false
+                            pressing = true
+                            val job = scope.launch {
+                                delay(400)
+                                repeated = true
+                                while (true) {
+                                    latestStep()
+                                    delay(holdRepeatIntervalMs)
+                                }
+                            }
+                            val released = tryAwaitRelease()
+                            pressing = false
+                            job.cancel()
+                            if (released && !repeated) latestStep()
+                        },
+                    )
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        SignalText(label, if (enabled) colors.ink else colors.sub.copy(alpha = 0.35f), 22.sp, FontWeight.Bold, mono = true, letterSpacing = 0.sp)
+    }
+}
+
+/** Original sound-field linework: functional volume rings from a low horizon. */
+@Composable
+fun SignalFieldArt(
+    volume: Int?,
+    colors: SignalColors,
+    modifier: Modifier = Modifier,
+) {
+    val target = (volume ?: 0).coerceIn(0, 100).toFloat()
+    val animated by animateFloatAsState(target, AppMotion.defaultEffects(), label = "signal-field")
+    Canvas(modifier) {
+        val horizon = size.height * 0.54f
+        drawLine(colors.line, Offset(0f, horizon), Offset(size.width, horizon), strokeWidth = 1.dp.toPx())
+        if (colors.standby) {
+            drawCircle(colors.accent, radius = 4.dp.toPx(), center = Offset(size.width * 0.74f, horizon))
+            return@Canvas
+        }
+        val cx = size.width * 0.74f
+        val r = (36.dp.toPx() + animated / 100f * 110.dp.toPx())
+        for (i in 1..3) {
+            val rr = r * (1f + i * 0.34f)
+            val alpha = (0.26f - i * 0.06f)
+            drawArc(
+                color = colors.accent.copy(alpha = alpha),
+                startAngle = 196f,
+                sweepAngle = 148f,
+                useCenter = false,
+                topLeft = Offset(cx - rr, horizon - rr),
+                size = Size(rr * 2f, rr * 2f),
+                style = Stroke(width = (1.4f - i * 0.2f).dp.toPx()),
+            )
+        }
+        drawArc(
+            color = colors.accent.copy(alpha = 0.09f),
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(cx - r, horizon - r),
+            size = Size(r * 2f, r * 2f),
+        )
+        drawLine(colors.accent, Offset(cx - r, horizon), Offset(cx + r, horizon), strokeWidth = 2.dp.toPx())
+        // small motes
+        drawCircle(colors.accent.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(size.width * 0.92f, size.height * 0.18f))
+        drawCircle(colors.accent.copy(alpha = 0.35f), radius = 1.4.dp.toPx(), center = Offset(size.width * 0.63f, size.height * 0.10f))
+    }
+}
+/** Authored console chevron — one stroke, one weight. */
+@Composable
+fun ConsoleArrow(
+    color: Color,
+    modifier: Modifier = Modifier,
+    back: Boolean = false,
+) {
+    Canvas(modifier.size(18.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        if (back) {
+            drawLine(color, Offset(w * .68f, h * .18f), Offset(w * .32f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .32f, h * .5f), Offset(w * .68f, h * .82f), strokeWidth = stroke, cap = StrokeCap.Square)
+        } else {
+            drawLine(color, Offset(w * .18f, h * .5f), Offset(w * .78f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .54f, h * .22f), Offset(w * .82f, h * .5f), strokeWidth = stroke, cap = StrokeCap.Square)
+            drawLine(color, Offset(w * .82f, h * .5f), Offset(w * .54f, h * .78f), strokeWidth = stroke, cap = StrokeCap.Square)
+        }
+    }
+}

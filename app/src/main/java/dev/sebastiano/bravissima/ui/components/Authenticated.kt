@@ -7,8 +7,11 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -119,18 +124,15 @@ private fun AuthenticatedGroupCard(
     content: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
+    val pal = signalColors(GrpcUiState().let { dev.sebastiano.bravissima.protocol.model.SoundbarState() })
+    Box(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(5.dp))
+            .background(pal.panel)
+            .border(1.dp, pal.line, RoundedCornerShape(5.dp)),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = cs.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+        Column(Modifier.padding(14.dp)) {
+            SignalText(title.uppercase(), pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.4.sp, modifier = Modifier.padding(bottom = 8.dp))
             content()
         }
     }
@@ -157,9 +159,11 @@ fun GrpcNowPlayingCard(
     val playing = playbackState == "play" || playbackState == "pause"
     if (title == null && artist == null) return
     val cs = MaterialTheme.colorScheme
+    val npp = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
+        shape = RoundedCornerShape(5.dp),
+        color = npp.panel,
+        border = BorderStroke(1.dp, npp.line),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -413,10 +417,13 @@ fun SonyAccountSection(
                     color = cs.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
-                Button(
+                ConsoleActionKey(
+                    label = "Sign in with Sony",
+                    enabled = true,
+                    colors = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState()),
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                     onClick = { launchSignIn() },
-                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Sign in with Sony") }
+                )
                 grpcState.error?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
@@ -449,10 +456,13 @@ fun SonyAccountSection(
                     Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
                 }
                 Spacer(Modifier.height(10.dp))
-                Button(
+                ConsoleActionKey(
+                    label = "Sign in with Sony",
+                    enabled = true,
+                    colors = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState()),
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                     onClick = { launchSignIn() },
-                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Sign in with Sony") }
+                )
                 OutlinedButton(
                     onClick = { confirmRemove = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),

@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -102,9 +103,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -125,7 +128,14 @@ import dev.sebastiano.bravissima.ui.ManagementFormatter
 import dev.sebastiano.bravissima.ui.SoundbarPresentationFormatter
 import dev.sebastiano.bravissima.ui.components.BravissimaSwitch
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
+import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
+import dev.sebastiano.bravissima.ui.components.ConsoleArrow
+import dev.sebastiano.bravissima.ui.components.ConsoleKey
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.SignalColors
+import dev.sebastiano.bravissima.ui.components.SignalText
+import dev.sebastiano.bravissima.ui.components.animatedSignalColors
+import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
 import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.DisclosureCard
@@ -161,7 +171,6 @@ private val destinations = listOf(
     SettingsDestination("bluetooth", "Bluetooth", Icons.Outlined.Bluetooth),
     SettingsDestination("power", "Power & standby", Icons.Outlined.PowerSettingsNew),
     SettingsDestination("account", "Sony account", Icons.Outlined.AccountCircle),
-    SettingsDestination("spotify", "Spotify Connect", Icons.Outlined.MusicNote),
     SettingsDestination("app", "App colors & widgets", Icons.Outlined.Palette),
     SettingsDestination("diagnostics", "Connection & diagnostics", Icons.Outlined.Wifi),
     SettingsDestination("about", "About Bravissima", Icons.Outlined.Info),
@@ -185,6 +194,7 @@ fun SettingsScreen(
     deviceName: String,
     dynamicColor: Boolean,
     settingsState: SettingsState,
+    wideLayout: Boolean = false,
     detailId: String?,
     onOpenDetail: (String) -> Unit,
     onBackDetail: () -> Unit,
@@ -213,6 +223,7 @@ fun SettingsScreen(
     onDismissBluetoothPairingTcpActive: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val pal = animatedSignalColors(state)
     val connected = state.link == LinkPhase.CONNECTED
     val enabled = connected && state.powerOn != false
     val externalOn = state.externalControlOn == true
@@ -361,7 +372,6 @@ fun SettingsScreen(
                 onImportGrpcKeys = onImportGrpcKeys,
                 onRemoveGrpcKeys = onRemoveGrpcKeys,
             )
-            "spotify" -> SpotifySettings(deviceName = deviceName, grpcState = grpcState)
             "app" -> AppearanceSettings(
                 dynamicColor = dynamicColor,
                 onSetDynamicColor = onSetDynamicColor,
@@ -383,27 +393,31 @@ fun SettingsScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val shellMaxWidth = maxWidth
-        val wide = shellMaxWidth >= 600.dp
-        val expanded = maxWidth >= 840.dp
-        val compactDetail = !wide && detailId != null
+        val twoPane = wideLayout && shellMaxWidth >= 460.dp
+        val expanded = shellMaxWidth >= 840.dp
         val activeId = when {
-            wide -> detailId ?: settingsState.selectedId ?: "soundbar"
+            wideLayout -> detailId ?: settingsState.selectedId ?: "soundbar"
             detailId != null -> detailId
             else -> null
         }
-        val title = if (wide) "Settings" else activeId?.let { id -> destinations.firstOrNull { it.id == id }?.title } ?: "Settings"
+        val title = when {
+            twoPane -> "Settings"
+            activeId != null -> destinations.firstOrNull { it.id == activeId }?.title ?: "Settings"
+            else -> "Settings"
+        }
         val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
         LaunchedEffect(activeId) {
             if (activeId == "diagnostics" && state.link == LinkPhase.CONNECTED) onRefreshManagement()
         }
         Scaffold(
-            containerColor = cs.surface,
+            containerColor = pal.bg,
             topBar = {
                 BravissimaTopBar(
                     title = title,
                     subtitle = null,
                     scrollBehavior = topBarScroll,
-                    onBack = if (compactDetail) onBackDetail else null,
+                    palette = pal,
+                    onBack = if (!wideLayout && detailId != null && activeId != null) onBackDetail else null,
                 )
             },
         ) { padding ->
@@ -412,8 +426,8 @@ fun SettingsScreen(
                 Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
                 verticalAlignment = Alignment.Top,
             ) {
-                if (wide) {
-                    val baseListWidth = if (expanded) 320.dp else 220.dp
+                if (twoPane) {
+                    val baseListWidth = if (expanded) 320.dp else 212.dp
                     val maxListWidth = (shellMaxWidth - 360.dp).coerceAtLeast(200.dp)
                     Column(
                         Modifier.width(IntrinsicSize.Max).widthIn(min = baseListWidth, max = maxListWidth)
@@ -440,7 +454,7 @@ fun SettingsScreen(
                     Modifier.weight(1f).fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    if (wide) {
+                    if (twoPane) {
                         AnimatedContent(
                             targetState = activeId ?: "soundbar",
                             transitionSpec = {
@@ -557,10 +571,13 @@ private fun DetailColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (!heading.isNullOrBlank()) {
-                    Text(
-                        text = heading,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    SignalText(
+                        heading.uppercase(),
+                        signalColors(SoundbarState()).sub,
+                        11.sp,
+                        FontWeight.Bold,
+                        mono = true,
+                        letterSpacing = 1.5.sp,
                         modifier = Modifier.headingSemantics(),
                     )
                 }
@@ -577,57 +594,53 @@ private fun SettingsHome(
     grpcState: GrpcUiState,
     onOpen: (String) -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
     val model = state.text(SoundbarFeature.MODEL)?.let {
         SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.MODEL, it)
     }
-    val cardSource = remember { MutableInteractionSource() }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .bravissimaFocusRing(cardSource, 24.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(cs.surfaceContainerLow)
-            .clickable(
-                interactionSource = cardSource,
-                indication = LocalIndication.current,
-                role = Role.Button,
-                onClick = { onOpen("soundbar") },
-            )
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(deviceName, style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-            if (!model.isNullOrBlank()) {
-                Text(model, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    val context = LocalContext.current
+    val spotifyIntent = remember {
+        context.packageManager.getLaunchIntentForPackage("com.spotify.music")
+    }
+    fun openSpotify() {
+        val intent = spotifyIntent
+        if (intent != null) {
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else {
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=com.spotify.music"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = cs.onSurfaceVariant)
     }
-    SettingsGroup("Soundbar") {
-        SettingsRow("TV & HDMI", Icons.Outlined.Tv, onClick = { onOpen("hdmi") })
-        SettingsRow("Bluetooth", Icons.Outlined.Bluetooth, onClick = { onOpen("bluetooth") })
-        SettingsRow("Power & standby", Icons.Outlined.PowerSettingsNew, onClick = { onOpen("power") })
+    SettingsGroup(title = "") {
+        SettingsRow(
+            title = deviceName,
+            subtitle = model,
+            onClick = { onOpen("soundbar") },
+        )
+        SettingsRow("TV & HDMI", onClick = { onOpen("hdmi") })
+        SettingsRow("Bluetooth", onClick = { onOpen("bluetooth") })
+        SettingsRow("Power & standby", onClick = { onOpen("power") })
     }
-    SettingsGroup("Bravissima") {
+    SettingsGroup("App") {
         SettingsRow(
             title = "Sony account",
-            icon = Icons.Outlined.AccountCircle,
             subtitle = sonyAccountSummary(grpcState),
             onClick = { onOpen("account") },
         )
         SettingsRow(
-            title = "Spotify Connect",
-            icon = Icons.Outlined.MusicNote,
-            subtitle = spotifyStatusSummary(grpcState),
-            onClick = { onOpen("spotify") },
+            title = if (spotifyIntent != null) "Open Spotify" else "Get Spotify",
+            onClick = ::openSpotify,
         )
-        SettingsRow("App colors & widgets", Icons.Outlined.Palette, onClick = { onOpen("app") })
-        SettingsRow("Connection & diagnostics", Icons.Outlined.Wifi, onClick = { onOpen("diagnostics") })
+        SettingsRow("App colours & widgets", onClick = { onOpen("app") })
+        SettingsRow("Connection & diagnostics", onClick = { onOpen("diagnostics") })
     }
     SettingsGroup("About") {
-        SettingsRow("About Bravissima", Icons.Outlined.Info, onClick = { onOpen("about") })
+        SettingsRow("About Bravissima", onClick = { onOpen("about") })
     }
 }
 
@@ -636,22 +649,26 @@ private fun SettingsGroup(
     title: String,
     content: @Composable () -> Unit,
 ) {
+    val pal = signalColors(SoundbarState())
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (title.isNotBlank()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, bottom = 2.dp),
+            SignalText(
+                title.uppercase(),
+                pal.sub,
+                11.sp,
+                FontWeight.Bold,
+                mono = true,
+                letterSpacing = 1.5.sp,
+                modifier = Modifier.padding(bottom = 2.dp),
             )
         }
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) { content() }
-        }
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(5.dp))
+                .background(pal.panel)
+                .border(1.dp, pal.line, RoundedCornerShape(5.dp))
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+        ) { content() }
     }
 }
 
@@ -664,33 +681,30 @@ private fun SettingsRow(
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val pal = signalColors(SoundbarState())
     val source = remember { MutableInteractionSource() }
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .bravissimaFocusRing(source, 18.dp)
-            .clip(RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+            .bravissimaFocusRing(source, 5.dp)
+            .clip(RoundedCornerShape(5.dp))
             .clickable(
                 interactionSource = source,
                 indication = LocalIndication.current,
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (iconRes != null) {
-            Icon(painterResource(iconRes), contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
-        } else if (icon != null) {
-            Icon(icon, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface)
+            SignalText(title, pal.ink, 16.sp, FontWeight.Medium, maxLines = 2)
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(2.dp))
+                SignalText(subtitle, pal.sub, 13.sp, FontWeight.Normal, maxLines = 2)
             }
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = cs.onSurfaceVariant)
+        Spacer(Modifier.width(10.dp))
+        ConsoleArrow(pal.sub)
     }
 }
 
@@ -701,14 +715,15 @@ private fun SettingsNavItem(
     badge: String?,
     onClick: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
+    val pal = signalColors(SoundbarState())
     val source = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .bravissimaFocusRing(source, 18.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) cs.secondaryContainer else Color.Transparent)
+            .heightIn(min = 52.dp)
+            .bravissimaFocusRing(source, 6.dp)
+            .clip(RoundedCornerShape(if (selected) 18.dp else 6.dp))
+            .background(if (selected) pal.ink else Color.Transparent)
+            .border(1.dp, if (selected) Color.Transparent else pal.line, RoundedCornerShape(if (selected) 18.dp else 6.dp))
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -716,36 +731,23 @@ private fun SettingsNavItem(
                 indication = LocalIndication.current,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (destination.iconRes != null) {
-            Icon(
-                painterResource(destination.iconRes),
-                contentDescription = null,
-                tint = if (selected) cs.onSurface else cs.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        } else if (destination.icon != null) {
-            Icon(
-                destination.icon,
-                contentDescription = null,
-                tint = if (selected) cs.onSurface else cs.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            SignalText(
                 destination.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+                if (selected) pal.bg else pal.ink,
+                16.sp,
+                FontWeight.Medium,
+                maxLines = 2,
             )
             if (!badge.isNullOrBlank()) {
-                Text(
+                SignalText(
                     badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
+                    if (selected) pal.bg.copy(alpha = 0.72f) else pal.sub,
+                    13.sp,
+                    FontWeight.Normal,
                     maxLines = 2,
                 )
             }
@@ -1149,10 +1151,10 @@ private fun SoundbarSettings(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             OutlinedButton(
                 onClick = onForgetClick,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(5.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
                 modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Forget soundbar") }
+            ) { Text("Forget soundbar", fontFamily = dev.sebastiano.bravissima.ui.theme.MonoFontFamily, letterSpacing = 1.sp) }
         }
     }
 }
@@ -1228,7 +1230,7 @@ private fun AppearanceSettings(
                 onClick = { onSetDynamicColor(true) },
             )
             ColorOptionRow(
-                title = "Apricot Glaze",
+                title = "Signal Aluminium",
                 selected = !dynamicColor,
                 swatches = listOf(
                     LightColorScheme.primary,
@@ -1246,42 +1248,47 @@ private fun AppearanceSettings(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val appearancePalette = signalColors(SoundbarState())
             if (widgetManager.isRequestPinAppWidgetSupported) {
-                FilledTonalButton(
-                    onClick = {
-                        widgetManager.requestPinAppWidget(
-                            ComponentName(context, SoundbarWidgetReceiver::class.java),
-                            null,
-                            null,
-                        )
-                    },
-                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Add widget") }
+                ConsoleActionKey(
+                    label = "Add widget",
+                    enabled = true,
+                    colors = appearancePalette,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                ) {
+                    widgetManager.requestPinAppWidget(
+                        ComponentName(context, SoundbarWidgetReceiver::class.java),
+                        null,
+                        null,
+                    )
+                }
             }
             if (!tileAdded) {
-                FilledTonalButton(
-                    onClick = {
-                        val statusBar = context.getSystemService(StatusBarManager::class.java)
-                        if (statusBar != null) {
-                            runCatching {
-                                statusBar.requestAddTileService(
-                                    ComponentName(context, SoundbarTileService::class.java),
-                                    context.getString(R.string.tile_soundbar),
-                                    Icon.createWithResource(context, R.drawable.ic_tile_soundbar),
-                                    context.mainExecutor,
-                                ) { result ->
-                                    if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
-                                        result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
-                                    ) {
-                                        QuickTilePrefs.setSoundbarTileAdded(context, true)
-                                        tileAdded = true
-                                    }
+                ConsoleActionKey(
+                    label = "Add Quick Settings tile",
+                    enabled = true,
+                    colors = appearancePalette,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                ) {
+                    val statusBar = context.getSystemService(StatusBarManager::class.java)
+                    if (statusBar != null) {
+                        runCatching {
+                            statusBar.requestAddTileService(
+                                ComponentName(context, SoundbarTileService::class.java),
+                                context.getString(R.string.tile_soundbar),
+                                Icon.createWithResource(context, R.drawable.ic_tile_soundbar),
+                                context.mainExecutor,
+                            ) { result ->
+                                if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                                    result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                                ) {
+                                    QuickTilePrefs.setSoundbarTileAdded(context, true)
+                                    tileAdded = true
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Add Quick Settings tile") }
+                    }
+                }
             }
         }
     }
@@ -1294,12 +1301,13 @@ private fun ColorOptionRow(
     onClick: () -> Unit,
     swatches: List<Color> = emptyList(),
 ) {
-    val cs = MaterialTheme.colorScheme
+    val pal = signalColors(SoundbarState())
     val source = remember { MutableInteractionSource() }
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .bravissimaFocusRing(source, 18.dp)
-            .clip(RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+            .bravissimaFocusRing(source, 5.dp)
+            .clip(RoundedCornerShape(if (selected) 18.dp else 6.dp))
+            .background(if (selected) pal.panelHigh else Color.Transparent)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -1307,16 +1315,21 @@ private fun ColorOptionRow(
                 indication = LocalIndication.current,
                 onClick = onClick,
             )
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = cs.onSurface, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.size(20.dp).border(2.dp, if (selected) pal.accent else pal.sub, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Box(Modifier.size(10.dp).background(pal.accent, androidx.compose.foundation.shape.CircleShape))
+        }
+        Spacer(Modifier.width(12.dp))
+        SignalText(title, pal.ink, 16.sp, FontWeight.Medium, maxLines = 2, modifier = Modifier.weight(1f))
         if (swatches.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 swatches.forEach { color ->
-                    Box(Modifier.size(16.dp).clip(CircleShape).background(color))
+                    Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(color))
                 }
             }
         }

@@ -55,8 +55,14 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
@@ -64,9 +70,16 @@ import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.ui.DiscoveryHit
 import dev.sebastiano.bravissima.ui.DiscoveryMerger
+import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
+import dev.sebastiano.bravissima.ui.components.ConsoleArrow
+import dev.sebastiano.bravissima.ui.components.ConsolePanel
 import dev.sebastiano.bravissima.ui.components.OrbStyle
 import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
+import dev.sebastiano.bravissima.ui.components.SignalFieldArt
+import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
+import dev.sebastiano.bravissima.ui.components.SignalText
 import dev.sebastiano.bravissima.ui.components.SoundbarHero
+import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.components.dismissOnEscape
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 
@@ -85,6 +98,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val scanError by vm.scanError.collectAsStateWithLifecycle()
     val forgetNotice by vm.forgetNotice.collectAsStateWithLifecycle()
     val addressNotice by vm.addressNotice.collectAsStateWithLifecycle()
+    val pal = signalColors(state)
 
     var manualIp by rememberSaveable { mutableStateOf("") }
     var discoveryStarted by rememberSaveable { mutableStateOf(false) }
@@ -167,7 +181,7 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     }
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxSize().background(pal.bg),
     ) {
         val wide = maxWidth >= 840.dp
         if (wide) {
@@ -244,67 +258,32 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeroPane(modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        color = cs.surfaceContainerLow,
+        horizontalAlignment = Alignment.Start,
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = MaterialShapes.Cookie12Sided.toShape(),
-                    color = cs.tertiaryContainer,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Speaker,
-                            contentDescription = null,
-                            tint = cs.onTertiaryContainer,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "No account required",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = cs.onTertiaryContainer,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            var entered by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { entered = true }
-            AnimatedVisibility(
-                visible = entered,
-                enter = fadeIn(animationSpec = AppMotion.defaultEffects()) +
-                    scaleIn(initialScale = 0.96f, animationSpec = AppMotion.defaultSpatial()),
-            ) {
-                SoundbarHero(
-                    powerOn = true,
-                    volume = 58,
-                    muted = false,
-                    soundField = true,
-                    modifier = Modifier.widthIn(max = 150.dp).fillMaxWidth(),
-                )
-            }
-            Text(
-                text = "Bravissima",
-                style = MaterialTheme.typography.headlineMedium,
-                color = cs.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Control your BRAVIA Theatre soundbar directly over your home network.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(pal.hot))
+            Spacer(Modifier.width(8.dp))
+            SignalText("BRAVISSIMA", pal.ink, 12.sp, FontWeight.Black, mono = true, letterSpacing = 2.2.sp)
+            Spacer(Modifier.weight(1f))
+            SignalText("NO ACCOUNT REQUIRED", pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp)
         }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(5.dp)).padding(10.dp)) {
+            SignalFieldArt(volume = 58, colors = pal, modifier = Modifier.fillMaxWidth().height(150.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        SignalText("Bravissima", pal.ink, 44.sp, FontWeight.Bold, lineHeight = 46.sp, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(6.dp))
+        SignalText(
+            "Control your BRAVIA Theatre soundbar directly over your home network.",
+            pal.sub,
+            15.sp,
+            FontWeight.Normal,
+            maxLines = 3,
+        )
     }
 }
 
@@ -334,12 +313,13 @@ private fun DiscoveryPane(
     onShowNetworkTools: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (forgetNotice != null) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = cs.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = pal.panelHigh,
+                modifier = Modifier.fillMaxWidth().border(1.dp, pal.accent, RoundedCornerShape(5.dp)),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text("External Control may still be on", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
@@ -351,9 +331,9 @@ private fun DiscoveryPane(
         }
         if (addressNotice != null) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = cs.secondaryContainer,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = pal.panel,
+                modifier = Modifier.fillMaxWidth().border(1.dp, pal.line, RoundedCornerShape(5.dp)),
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text(addressNotice, style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer)
@@ -361,7 +341,8 @@ private fun DiscoveryPane(
                 }
             }
         }
-        Text("Find your soundbar", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
+        SignalSectionLabel("SETUP / NEARBY", pal)
+        SignalText("Find your soundbar", pal.ink, 28.sp, FontWeight.Bold, lineHeight = 30.sp, maxLines = 2, modifier = Modifier.semantics { heading() })
         val subtitle = when {
             scanning -> "Searching your network…"
             searchEnabled && hits.isNotEmpty() -> "Pick your soundbar, or connect another address."
@@ -372,12 +353,12 @@ private fun DiscoveryPane(
         }
         if (!searchEnabled && hits.isEmpty() && !scanning) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(5.dp),
                 color = cs.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoundFieldOrb(OrbStyle.SEARCHING, Modifier.height(64.dp).fillMaxWidth())
+                    SignalFieldArt(volume = 20, colors = pal, modifier = Modifier.height(72.dp).fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Search is off",
@@ -404,25 +385,21 @@ private fun DiscoveryPane(
             Surface(
                 onClick = { if (supported) onPick(hit) },
                 enabled = supported,
-                shape = RoundedCornerShape(22.dp),
-                color = if (supported) cs.secondaryContainer else cs.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(5.dp),
+                color = pal.panel,
+                modifier = Modifier.fillMaxWidth().border(1.dp, if (supported) pal.line else pal.line.copy(alpha = .5f), RoundedCornerShape(5.dp)),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Speaker,
-                        contentDescription = null,
-                        tint = if (supported) cs.onSecondaryContainer else cs.onSurfaceVariant,
-                    )
+                    SignalText(if (supported) "SB" else "—", if (supported) pal.accent else pal.sub, 13.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = if (supported) "BRAVIA Theatre Bar 9" else hit.displayName,
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (supported) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                            color = if (supported) pal.ink else pal.sub,
                         )
                         val subtitle = buildList {
                             (hit.identifiedModel ?: hit.modelName).takeIf { it.isNotBlank() }?.let(::add)
@@ -433,7 +410,7 @@ private fun DiscoveryPane(
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (supported) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                                color = if (supported) pal.sub else pal.sub.copy(alpha = 0.7f),
                             )
                         }
                         if (!supported) {
@@ -445,19 +422,19 @@ private fun DiscoveryPane(
                         }
                     }
                     if (supported) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = cs.onSecondaryContainer)
+                        ConsoleArrow(pal.accent)
                     }
                 }
             }
         }
         if (searchEnabled && hits.isEmpty() && !scanning) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(5.dp),
                 color = cs.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SoundFieldOrb(OrbStyle.EMPTY, Modifier.height(64.dp).fillMaxWidth())
+                    SignalFieldArt(volume = 0, colors = pal, modifier = Modifier.height(72.dp).fillMaxWidth())
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "No soundbar found",
@@ -489,7 +466,7 @@ private fun DiscoveryPane(
         }
         if (!error.isNullOrBlank() && !connecting) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(5.dp),
                 color = cs.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -520,17 +497,13 @@ private fun DiscoveryPane(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(
-                onClick = onManualConnect,
+            ConsoleActionKey(
+                label = "Connect by address",
                 enabled = manualIp.isNotBlank() && !connecting,
-                colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = cs.surfaceContainerHighest,
-                    disabledContentColor = cs.onSurfaceVariant,
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
-                Text("Connect")
-            }
+                colors = pal,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onManualConnect,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 "Scan another network",

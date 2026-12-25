@@ -1,5 +1,6 @@
 package dev.sebastiano.bravissima.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,39 +10,57 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.sebastiano.bravissima.data.GrpcUiState
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
-import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
-import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
-import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
-import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
-import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
-import dev.sebastiano.bravissima.ui.components.FeatureSlider
-import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
+import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.components.ConsoleKey
+import dev.sebastiano.bravissima.ui.components.ConsoleStepKey
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
+import dev.sebastiano.bravissima.ui.components.HoldPowerKey
 import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
-import dev.sebastiano.bravissima.ui.components.MuteToggle
-import dev.sebastiano.bravissima.ui.components.PowerActionButton
-import dev.sebastiano.bravissima.ui.components.SoundbarHero
-import dev.sebastiano.bravissima.ui.components.headingSemantics
-import dev.sebastiano.bravissima.ui.components.rememberBravissimaTopBarScrollBehavior
+import dev.sebastiano.bravissima.ui.components.SignalColors
+import dev.sebastiano.bravissima.ui.components.SignalFieldArt
+import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
+import dev.sebastiano.bravissima.ui.components.SignalText
+import dev.sebastiano.bravissima.ui.components.SignalVolumeFader
+import dev.sebastiano.bravissima.ui.components.animatedSignalColors
+
+private val InputOptions = listOf(
+    "tv" to "TV",
+    "hdmi1" to "HDMI",
+    "spotify" to "Spotify",
+    "bluetooth" to "Bluetooth",
+)
 
 @Composable
 fun RemoteScreen(
@@ -54,151 +73,151 @@ fun RemoteScreen(
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
+    val pal = animatedSignalColors(state)
+    val fontScale = LocalDensity.current.fontScale
+    val volumeFont = if (fontScale >= 1.5f) 56f else 96f
     val connected = state.link == LinkPhase.CONNECTED
     val connecting = state.link == LinkPhase.CONNECTING
     val powerOn = state.powerOn
     val muted = state.toggle(SoundbarFeature.MUTE)
     val controlsEnabled = connected && powerOn != false
-    val topBarScroll = rememberBravissimaTopBarScrollBehavior()
+    val volume = state.level(SoundbarFeature.VOLUME)
+    val shownInput = pendingInput ?: state.choice(SoundbarFeature.INPUT) ?: "tv"
+    val inputLabel = InputOptions.firstOrNull { it.first == shownInput }?.second ?: shownInput.uppercase()
+    val status = when {
+        state.link != LinkPhase.CONNECTED -> if (connecting) "TUNING IN…" else "RECONNECTING…"
+        powerOn == false -> "STANDBY / SAVED LEVEL"
+        muted == true -> "MUTED · ${inputLabel.uppercase()}"
+        state.lastError != null -> state.lastError ?: "CHECK SOUNDBAR"
+        else -> "ON · ${inputLabel.uppercase()}"
+    }
+    fun applyVolume(next: Int) {
+        val target = next.coerceIn(0, 100)
+        if (muted == true && target > (volume ?: 0)) {
+            onSetToggle(SoundbarFeature.MUTE, false)
+        }
+        onSetLevel(SoundbarFeature.VOLUME, target)
+    }
+    val headerStatus = when {
+        state.link != LinkPhase.CONNECTED -> if (connecting) "TUNING IN…" else "RECONNECTING…"
+        powerOn == false -> "STANDBY"
+        muted == true -> "MUTED"
+        state.lastError != null -> state.lastError ?: "CHECK SOUNDBAR"
+        else -> "ON · ${inputLabel.uppercase()}"
+    }
     val bottomInset = LocalBottomContentInset.current
 
-    val headerStatus = when {
-        state.link != LinkPhase.CONNECTED -> "Reconnecting…"
-        powerOn == false -> "Standby"
-        muted == true -> "Muted"
-        state.lastError != null -> state.lastError
-        else -> null
-    }
-
-    Scaffold(
-        containerColor = cs.surface,
-        topBar = {
-            BravissimaTopBar(
-                title = deviceName,
-                subtitle = headerStatus,
-                scrollBehavior = topBarScroll,
-                actions = {
-                    PowerActionButton(
-                        powerOn = powerOn,
-                        enabled = connected && powerOn != null,
-                        onClick = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
-                    )
-                },
-            )
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val wide = maxWidth >= 720.dp
-                val shortWide = wide && maxHeight < 520.dp
-                val connectingEmpty = !connected && state.features.isEmpty()
-                val scrollModifier = Modifier.nestedScroll(topBarScroll.nestedScrollConnection)
-                val contentBottom = bottomInset + padding.calculateBottomPadding() + 24.dp
-                if (connectingEmpty) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().then(scrollModifier)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ConnectingHeroCard(
-                            title = "Reconnecting to $deviceName",
-                            subtitle = if (connecting) "Setting up your local connection" else "Trying to reach your soundbar",
-                        )
-                        ConnectingSkeletonCard("Input", rows = 2)
-                        ConnectingSkeletonCard("Sound shortcuts", rows = 2)
-                    }
-                } else if (shortWide) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Column(
-                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            AcousticStageCard(
-                                state = state,
-                                powerOn = powerOn,
-                                muted = muted,
-                                controlsEnabled = controlsEnabled,
-                                connected = connected,
-                                showHero = false,
-                                expanded = false,
-                                onSetToggle = onSetToggle,
-                                onSetLevel = onSetLevel,
-                            )
-                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
-                        }
-                        Column(Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom)) {
-                            InputCard(state, connected, powerOn, pendingInput, onSetChoice)
-                        }
-                        Column(
-                            Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
-                        ) {
-                            QuickSettingsCard(state, controlsEnabled, compact = true, onSetToggle = onSetToggle)
-                        }
-                    }
-                } else if (wide) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            if (!connected) ConnectingProgressLine()
-                            AcousticStageCard(
-                                state = state,
-                                powerOn = powerOn,
-                                muted = muted,
-                                controlsEnabled = controlsEnabled,
-                                connected = connected,
-                                showHero = true,
-                                expanded = true,
-                                modifier = Modifier.weight(1f),
-                                onSetToggle = onSetToggle,
-                                onSetLevel = onSetLevel,
-                            )
-                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
-                            OfflineHint(connected)
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f).then(scrollModifier).verticalScroll(rememberScrollState())
-                                .padding(bottom = contentBottom),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            InputCard(state, connected, powerOn, pendingInput, onSetChoice)
-                            QuickSettingsCard(state, controlsEnabled, compact = false, onSetToggle = onSetToggle)
-                        }
-                    }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(pal.bg)
+            .statusBarsPadding(),
+    ) {
+        val wide = maxWidth >= 720.dp
+        val shortWide = wide && maxHeight < 620.dp
+        val compact = maxHeight < 640.dp && !wide
+        val stageHeight = if (compact) 286.dp else if (maxHeight >= 760.dp) 388.dp else 332.dp
+        val wideFaderHeight = (maxHeight * 0.72f).coerceIn(360.dp, 760.dp)
+        val widePaneMax = (maxWidth * 0.52f).coerceIn(340.dp, 470.dp)
+        val wideVolumeFont = if (fontScale >= 1.5f) 64f else if (maxHeight >= 1000.dp) 196f else 132f
+        if (wide) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+            ) {
+                RemoteHeader(
+                    deviceName = deviceName,
+                    status = headerStatus,
+                    state = state,
+                    pal = pal,
+                    onTriggerPower = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
+                )
+                Spacer(Modifier.height(12.dp))
+                if (!connected && state.features.isEmpty()) {
+                    RemoteConnecting(deviceName, connecting, pal)
                 } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize().then(scrollModifier).verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (!connected) ConnectingProgressLine()
-                        AcousticStageCard(
+                        VolumeStage(
                             state = state,
-                            powerOn = powerOn,
-                            muted = muted,
-                            controlsEnabled = controlsEnabled,
-                            connected = connected,
-                            showHero = true,
-                            expanded = false,
-                            onSetToggle = onSetToggle,
+                            volume = volume,
+                            status = status,
+                            muted = muted == true,
+                            enabled = controlsEnabled,
+                            pal = pal,
+                            horizontal = true,
+                            height = wideFaderHeight,
                             onSetLevel = onSetLevel,
+                            onMute = { onSetToggle(SoundbarFeature.MUTE, !(muted ?: false)) },
+                            onCommitVolume = ::applyVolume,
+                            volumeFont = wideVolumeFont,
+                            modifier = Modifier.width(widePaneMax),
                         )
-                        GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
-                        InputCard(state, connected, powerOn, pendingInput, onSetChoice)
-                        QuickSettingsCard(state, controlsEnabled, compact = false, onSetToggle = onSetToggle)
-                        OfflineHint(connected)
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            InputBlock(state, connected, shownInput, pal, onSetChoice = onSetChoice)
+                            Spacer(Modifier.height(14.dp))
+                            ShortcutsBlock(state, controlsEnabled, pal, onSetToggle = onSetToggle)
+                            if (!connected) {
+                                Spacer(Modifier.height(12.dp))
+                                OfflineHint(pal)
+                            }
+                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            ) {
+                Column(Modifier.background(pal.bg)) {
+                    Spacer(Modifier.height(8.dp))
+                    RemoteHeader(
+                        deviceName = deviceName,
+                        status = headerStatus,
+                        state = state,
+                        pal = pal,
+                        onTriggerPower = { onSetToggle(SoundbarFeature.POWER, powerOn != true) },
+                    )
+                    Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp, bottom = bottomInset + 18.dp),
+                ) {
+                    if (!connected && state.features.isEmpty()) {
+                        RemoteConnecting(deviceName, connecting, pal)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
+                            VolumeStage(
+                                state = state,
+                                volume = volume,
+                                status = status,
+                                muted = muted == true,
+                                enabled = controlsEnabled,
+                                pal = pal,
+                                horizontal = false,
+                                height = stageHeight,
+                                onSetLevel = onSetLevel,
+                                onMute = { onSetToggle(SoundbarFeature.MUTE, !(muted ?: false)) },
+                                onCommitVolume = ::applyVolume,
+                                volumeFont = volumeFont,
+                            )
+                            InputBlock(state, connected, shownInput, pal, onSetChoice = onSetChoice)
+                            ShortcutsBlock(state, controlsEnabled, pal, onSetToggle = onSetToggle)
+                            if (!connected) OfflineHint(pal)
+                            GrpcNowPlayingCard(grpcState, onSendGrpcTransport)
+                        }
                     }
                 }
             }
@@ -207,164 +226,243 @@ fun RemoteScreen(
 }
 
 @Composable
-private fun AcousticStageCard(
+private fun RemoteHeader(
+    deviceName: String,
+    status: String,
     state: SoundbarState,
-    powerOn: Boolean?,
-    muted: Boolean?,
-    controlsEnabled: Boolean,
-    connected: Boolean,
-    showHero: Boolean,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-    onSetToggle: (SoundbarFeature, Boolean) -> Unit,
-    onSetLevel: (SoundbarFeature, Int) -> Unit,
+    pal: SignalColors,
+    onTriggerPower: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .then(if (expanded) Modifier.fillMaxHeight() else Modifier)
-                .padding(if (expanded) 24.dp else 16.dp),
-            verticalArrangement = if (expanded) Arrangement.SpaceEvenly else Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.weight(1f)) {
+            SignalText(
+                deviceName,
+                pal.ink,
+                21.sp,
+                FontWeight.Bold,
+                maxLines = 2,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        HoldPowerKey(
+            description = if (pal.standby) "Turn soundbar on" else "Hold to turn soundbar off",
+            enabled = state.link == LinkPhase.CONNECTED,
+            standby = pal.standby,
+            colors = pal,
+            onTrigger = onTriggerPower,
+            modifier = Modifier.width(112.dp),
+        )
+    }
+}
+
+@Composable
+private fun VolumeStage(
+    state: SoundbarState,
+    volume: Int?,
+    status: String,
+    muted: Boolean,
+    enabled: Boolean,
+    pal: SignalColors,
+    horizontal: Boolean,
+    height: androidx.compose.ui.unit.Dp? = null,
+    volumeFont: Float = 96f,
+    modifier: Modifier = Modifier,
+    onSetLevel: (SoundbarFeature, Int) -> Unit,
+    onMute: () -> Unit,
+    onCommitVolume: (Int) -> Unit = { onSetLevel(SoundbarFeature.VOLUME, it) },
+) {
+    var dragPreview by remember { mutableStateOf<Int?>(null) }
+    val shownVolume = dragPreview ?: volume
+    val dim = pal.standby || muted
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (showHero) {
-                SoundbarHero(
-                    powerOn = powerOn,
-                    volume = state.level(SoundbarFeature.VOLUME),
-                    muted = muted,
-                    soundField = state.toggle(SoundbarFeature.SOUND_FIELD),
-                    connecting = state.link == LinkPhase.CONNECTING,
-                    modifier = Modifier.widthIn(max = if (expanded) 220.dp else 140.dp).fillMaxWidth(),
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                SignalText(
+                    text = shownVolume?.toString() ?: "—",
+                    color = if (dim) pal.sub else pal.ink,
+                    size = volumeFont.sp,
+                    weight = FontWeight.Bold,
+                    mono = true,
+                    letterSpacing = if (volumeFont >= 80f) (-2).sp else 0.sp,
+                    lineHeight = (volumeFont * 1.02f).sp,
+                    modifier = Modifier.semantics { contentDescription = "Volume ${shownVolume ?: 0} of 100" },
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(if (dim) pal.sub else pal.hot))
+                    Spacer(Modifier.width(8.dp))
+                    SignalText(status, if (dim) pal.sub else pal.ink, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, maxLines = 2, lineHeight = 14.sp)
+                }
+            }
+            Column(
+                modifier = Modifier.width(118.dp).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SignalVolumeFader(
+                    value = volume ?: 0,
+                    enabled = enabled && volume != null,
+                    colors = pal,
+                    onCommit = { next ->
+                        dragPreview = null
+                        onCommitVolume(next)
+                    },
+                    onPreviewChange = { dragPreview = it },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             }
-            if (state.supports(SoundbarFeature.VOLUME)) {
-                FeatureSlider(
-                    feature = SoundbarFeature.VOLUME,
-                    state = state,
-                    enabled = controlsEnabled,
-                    prominent = true,
-                    expanded = expanded,
-                    muted = muted == true,
-                    headerAction = if (state.supports(SoundbarFeature.MUTE) && muted != null) {
-                        {
-                            MuteToggle(
-                                muted = muted,
-                                enabled = controlsEnabled,
-                                onToggle = { onSetToggle(SoundbarFeature.MUTE, it) },
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    onSet = { onSetLevel(SoundbarFeature.VOLUME, it) },
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.supports(SoundbarFeature.MUTE)) {
+                ConsoleKey(
+                    label = "MUTE",
+                    sublabel = if (muted) "ON" else "OFF",
+                    active = muted,
+                    enabled = enabled,
+                    colors = pal,
+                    modifier = Modifier.weight(1f),
+                    semanticLabel = "Mute soundbar",
+                    onClick = onMute,
                 )
             } else {
-                Text(
-                    if (state.link != LinkPhase.CONNECTED) "Reconnecting to the soundbar…" else "Volume is not available while the soundbar is offline.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                Spacer(Modifier.weight(1f))
             }
+            ConsoleStepKey(
+                label = "−",
+                description = "Decrease volume by 1",
+                enabled = enabled && (shownVolume ?: 0) > 0,
+                colors = pal,
+                holdRepeatIntervalMs = 125L,
+                onClick = { onCommitVolume(((shownVolume ?: 0) - 1).coerceIn(0, 100)) },
+            )
+            ConsoleStepKey(
+                label = "+",
+                description = "Increase volume by 1",
+                enabled = enabled && (shownVolume ?: 0) < 100,
+                colors = pal,
+                holdRepeatIntervalMs = 200L,
+                onClick = { onCommitVolume(((shownVolume ?: 0) + 1).coerceIn(0, 100)) },
+            )
         }
     }
 }
 
 @Composable
-private fun InputCard(
+private fun InputBlock(
     state: SoundbarState,
     connected: Boolean,
-    powerOn: Boolean?,
-    pendingInput: String?,
+    selected: String,
+    pal: SignalColors,
+    compact: Boolean = false,
     onSetChoice: (SoundbarFeature, String) -> Unit,
 ) {
     if (!state.supports(SoundbarFeature.INPUT)) return
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(
-                "Input",
-                style = MaterialTheme.typography.titleMedium,
-                color = cs.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp).headingSemantics(),
-            )
-            FeatureChoiceRow(
-                feature = SoundbarFeature.INPUT,
-                state = state,
-                enabled = connected,
-                showLabel = false,
-                pendingValue = pendingInput,
-                tonalSelection = powerOn == false,
-                onSelect = { onSetChoice(SoundbarFeature.INPUT, it) },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SignalSectionLabel("INPUT", pal)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            InputOptions.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (key, label) ->
+                        ConsoleKey(
+                            label = label,
+                            active = selected == key,
+                            enabled = connected,
+                            colors = pal,
+                            role = Role.RadioButton,
+                            modifier = Modifier.weight(1f),
+                            semanticLabel = label,
+                        ) { onSetChoice(SoundbarFeature.INPUT, key) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun QuickSettingsCard(
+private fun ShortcutsBlock(
     state: SoundbarState,
-    controlsEnabled: Boolean,
-    compact: Boolean,
+    enabled: Boolean,
+    pal: SignalColors,
+    compact: Boolean = false,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val features = listOf(
-        SoundbarFeature.NIGHT_MODE,
-        SoundbarFeature.SOUND_FIELD,
-        SoundbarFeature.VOICE_ENHANCER,
-        SoundbarFeature.SOUND_FIELD,
-    ).distinct().filter { state.supports(it) }.let { supported ->
-        listOf(
-            SoundbarFeature.NIGHT_MODE,
-            SoundbarFeature.SOUND_FIELD,
-            SoundbarFeature.VOICE_ENHANCER,
-        ).filter { it in supported }
-    }
-    if (features.isEmpty()) return
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (!compact) {
-                Text(
-                    "Sound shortcuts",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = cs.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp).headingSemantics(),
-                )
-            }
-            features.forEach { feature ->
-                FeatureToggleRow(
-                    feature = feature,
-                    state = state,
-                    enabled = controlsEnabled,
-                    showHint = false,
-                ) { on -> onSetToggle(feature, on) }
+    val shortcuts = listOf(
+        Triple(SoundbarFeature.NIGHT_MODE, "NIGHT", "Night mode"),
+        Triple(SoundbarFeature.SOUND_FIELD, "SOUND FIELD", "Sound field"),
+        Triple(SoundbarFeature.VOICE_ENHANCER, "VOICE", "Voice enhancer"),
+    ).filter { state.supports(it.first) }
+    if (shortcuts.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SignalSectionLabel("SOUND SHORTCUTS", pal)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            shortcuts.forEach { (feature, short, semantic) ->
+                val on = state.toggle(feature) == true
+                ConsoleKey(
+                    label = short,
+                    sublabel = if (on) "ON" else "OFF",
+                    active = on,
+                    enabled = enabled,
+                    colors = pal,
+                    modifier = Modifier.weight(1f),
+                    semanticLabel = semantic,
+                ) { onSetToggle(feature, !on) }
             }
         }
     }
 }
 
 @Composable
-private fun OfflineHint(connected: Boolean) {
-    if (connected) return
-    Text(
-        text = "Reconnecting…",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-    )
+private fun RemoteConnecting(deviceName: String, connecting: Boolean, pal: SignalColors) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SignalText("TUNING IN…", pal.accent, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.8.sp)
+        Spacer(Modifier.height(10.dp))
+        SignalText(
+            if (connecting) "Reaching $deviceName on your local network." else "Looking for $deviceName on your local network.",
+            pal.ink,
+            16.sp,
+            FontWeight.Medium,
+            maxLines = 3,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = pal.accent,
+            trackColor = pal.line,
+        )
+        Spacer(Modifier.height(20.dp))
+        SignalFieldArt(volume = 24, colors = pal, modifier = Modifier.fillMaxWidth().height(180.dp))
+    }
+}
+
+@Composable
+private fun OfflineHint(pal: SignalColors) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.size(7.dp).background(pal.accent))
+        Spacer(Modifier.width(8.dp))
+        SignalText("Reconnecting… controls unlock when the soundbar answers.", pal.sub, 13.sp, FontWeight.Medium, maxLines = 2)
+    }
 }

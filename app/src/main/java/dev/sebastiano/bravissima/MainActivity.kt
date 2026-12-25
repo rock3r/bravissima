@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         handleAuthRedirect(intent)
         val store = (application as BravissimaApplication).container.deviceStore
         setContent {
-            val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
+            val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = false)
             BravissimaTheme(dynamicColor = dynamicColor) {
                 BravissimaRoot(vm)
             }

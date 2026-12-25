@@ -20,6 +20,10 @@ data class StoredDevice(
 private val Context.bravissimaDataStore: DataStore<Preferences> by preferencesDataStore(name = "bravissima")
 
 class DeviceStore(private val context: Context) {
+    companion object {
+        /** Brand palette is the default; wallpaper colour is an explicit opt-in. */
+        const val DEFAULT_DYNAMIC_COLOR = false
+    }
     private object Keys {
         val host = stringPreferencesKey("device_host")
         val uniqueId = stringPreferencesKey("device_unique_id")
@@ -44,7 +48,7 @@ class DeviceStore(private val context: Context) {
     }
 
     val dynamicColor: Flow<Boolean> = context.bravissimaDataStore.data.map { prefs ->
-        prefs[Keys.dynamicColor] ?: true
+        prefs[Keys.dynamicColor] ?: DEFAULT_DYNAMIC_COLOR
     }
 
     suspend fun saveDevice(device: StoredDevice) {

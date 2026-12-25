@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +61,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaApplication
 import dev.sebastiano.bravissima.BravissimaViewModel
@@ -67,6 +74,14 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectingHeroCard
+import dev.sebastiano.bravissima.ui.components.ConsoleArrow
+import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
+import dev.sebastiano.bravissima.ui.components.ConsoleKey
+import dev.sebastiano.bravissima.ui.components.ConsolePanel
+import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
+import dev.sebastiano.bravissima.ui.components.SignalText
+import dev.sebastiano.bravissima.ui.components.signalColors
+import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
@@ -103,7 +118,7 @@ class QuickControlsActivity : ComponentActivity() {
         enableEdgeToEdge()
         val store = (application as BravissimaApplication).container.deviceStore
         setContent {
-            val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
+            val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle(initialValue = false)
             BravissimaTheme(dynamicColor = dynamicColor) {
                 QuickControlsSheet(
                     vm = vm,
@@ -161,7 +176,8 @@ private fun QuickControlsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+        containerColor = signalColors(vm.state.value).panel,
     ) {
         Box(
             modifier = Modifier
@@ -204,6 +220,7 @@ private fun QuickControlsContent(
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
     val pendingInput by vm.pendingInput.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
+    val pal = signalColors(state)
     val connected = state.link == LinkPhase.CONNECTED
     val powerOn = state.powerOn
     val muted = state.toggle(SoundbarFeature.MUTE)
@@ -227,11 +244,18 @@ private fun QuickControlsContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Bravissima", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
-            Text("No soundbar set up yet.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-            Button(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text("Set up a soundbar")
-            }
+            SignalText("BRAVISSIMA", pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.6.sp)
+            SignalText("No soundbar set up yet.", pal.ink, 20.sp, FontWeight.Bold, maxLines = 2)
+            ConsoleKey(
+                label = "SET UP A SOUNDBAR",
+                sublabel = "LOCAL NETWORK",
+                active = true,
+                enabled = true,
+                colors = pal,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                semanticLabel = "Set up a soundbar",
+                onClick = onOpenSetup,
+            )
         }
         return
     }
@@ -256,12 +280,14 @@ private fun QuickControlsContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = cs.onSurface, maxLines = 2)
-                // Reserve the status line so the title never moves when status appears.
-                Text(
-                    text = statusLine.ifEmpty { "\u00A0" },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (statusLine.isEmpty()) androidx.compose.ui.graphics.Color.Transparent else cs.onSurfaceVariant,
+                SignalText(title, pal.ink, 21.sp, FontWeight.Bold, maxLines = 2)
+                SignalText(
+                    statusLine.ifEmpty { " " }.uppercase(),
+                    if (pal.standby || statusLine == "Muted") pal.accent else pal.sub,
+                    11.sp,
+                    FontWeight.Bold,
+                    mono = true,
+                    letterSpacing = 1.1.sp,
                     maxLines = 1,
                 )
             }
@@ -272,6 +298,7 @@ private fun QuickControlsContent(
                 PowerActionButton(
                     powerOn = powerOn,
                     enabled = connected && powerOn != null && !reconnecting,
+                    colors = pal,
                     onClick = { vm.setToggle(SoundbarFeature.POWER, powerOn != true) },
                 )
             }
@@ -308,29 +335,18 @@ private fun QuickControlsContent(
                 onSet = { vm.setLevel(SoundbarFeature.VOLUME, it) },
             )
         }
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = cs.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                if (state.supports(SoundbarFeature.INPUT)) {
-                    Text(
-                        "Input",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.onSurface,
-                        modifier = Modifier.padding(bottom = 8.dp).headingSemantics(),
-                    )
-                    FeatureChoiceRow(
-                        feature = SoundbarFeature.INPUT,
-                        state = state,
-                        enabled = connected && pendingInput == null,
-                        showLabel = false,
-                        pendingValue = pendingInput,
-                        tonalSelection = powerOn == false,
-                        onSelect = { vm.setChoice(SoundbarFeature.INPUT, it) },
-                    )
-                }
+        if (state.supports(SoundbarFeature.INPUT)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SignalSectionLabel("INPUT", pal)
+                FeatureChoiceRow(
+                    feature = SoundbarFeature.INPUT,
+                    state = state,
+                    enabled = connected && pendingInput == null,
+                    showLabel = false,
+                    pendingValue = pendingInput,
+                    tonalSelection = powerOn == false,
+                    onSelect = { vm.setChoice(SoundbarFeature.INPUT, it) },
+                )
             }
         }
         val shortcuts = listOf(
@@ -339,50 +355,53 @@ private fun QuickControlsContent(
             SoundbarFeature.VOICE_ENHANCER,
         ).filter { state.supports(it) }
         if (shortcuts.isNotEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = cs.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SignalSectionLabel("SOUND SHORTCUTS", pal)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     shortcuts.forEach { feature ->
-                        FeatureToggleRow(
-                            feature = feature,
-                            state = state,
+                        val on = state.toggle(feature) == true
+                        ConsoleKey(
+                            label = when (feature) {
+                                SoundbarFeature.NIGHT_MODE -> "NIGHT"
+                                SoundbarFeature.SOUND_FIELD -> "SOUND FIELD"
+                                else -> "VOICE"
+                            },
+                            sublabel = if (on) "ON" else "OFF",
+                            active = on,
                             enabled = controlsEnabled,
-                            showHint = false,
-                        ) { on -> vm.setToggle(feature, on) }
+                            colors = pal,
+                            modifier = Modifier.weight(1f),
+                            semanticLabel = FeatureLabels.label(feature),
+                        ) { vm.setToggle(feature, !on) }
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onOpenSound, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("More sound settings")
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenSound)
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SignalText("More sound settings", pal.ink, 15.sp, FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            ConsoleArrow(pal.ink)
         }
     }
 }
 
 @Composable
 private fun RetrySlotButton(onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    Button(
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    ConsoleKey(
+        label = "Retry",
+        sublabel = "RECONNECT",
+        active = true,
+        enabled = true,
+        colors = pal,
+        modifier = Modifier.width(104.dp),
+        semanticLabel = "Retry connection",
         onClick = onClick,
-        interactionSource = source,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = cs.primary,
-            contentColor = cs.onPrimary,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        modifier = Modifier.heightIn(min = 48.dp).bravissimaFocusRing(source, 24.dp),
-    ) {
-        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Retry", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-    }
+    )
 }

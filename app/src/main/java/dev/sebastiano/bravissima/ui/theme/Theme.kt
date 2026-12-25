@@ -24,7 +24,7 @@ import androidx.core.view.WindowCompat
 @Composable
 fun BravissimaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     lightStatusBarIconsOverride: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
@@ -44,6 +44,7 @@ fun BravissimaTheme(
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = AppTypography,
+        shapes = AppShapes,
         motionScheme = MotionScheme.expressive(),
         content = content,
     )
@@ -64,6 +65,11 @@ internal fun androidx.compose.material3.ColorScheme.withSurfaceLadder(): android
 }
 
 /** Keeps status/navigation bar icons readable against the active light or dark surface. */
+@Composable
+fun BravissimaSystemBarsEffect(isLightBackground: Boolean) {
+    SystemBarsAppearanceEffect(isLightBackground)
+}
+
 @Composable
 private fun SystemBarsAppearanceEffect(isLightBackground: Boolean) {
     val view = LocalView.current

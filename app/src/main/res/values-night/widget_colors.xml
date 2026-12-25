@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_preview_surface">#110E0C</color>
-    <color name="widget_preview_ink">#EAE7E6</color>
-    <color name="widget_preview_muted_ink">#BEB9B7</color>
-    <color name="widget_preview_tonal">#3C2F00</color>
-    <color name="widget_preview_on_tonal">#E8DEBE</color>
-    <color name="widget_preview_step">#5C1F00</color>
-    <color name="widget_preview_on_step">#FFD8C7</color>
+    <color name="widget_preview_surface">#12110F</color>
+    <color name="widget_preview_ink">#F4EEE2</color>
+    <color name="widget_preview_muted_ink">#BDB4A5</color>
+    <color name="widget_preview_tonal">#4C3118</color>
+    <color name="widget_preview_on_tonal">#FFDFC0</color>
+    <color name="widget_preview_step">#F2A64B</color>
+    <color name="widget_preview_on_step">#211407</color>
 </resources>
