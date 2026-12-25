@@ -77,7 +77,7 @@ available accountless (gRPC/auth plane only); 🔬 = research/not clean-room in 
 | 360SSM toggle | TCP `audio.360ssm` read-only on 001.441 (`set` ERR); gRPC `sound_effect` mode when signed in | ◐ |
 | Night mode | TCP `audio.nightmode` | ✅ |
 | Voice Enhancer | TCP `audio.voiceenhancer` (`upon`/`upoff`) | ✅ |
-| Voice Zoom / level | TCP `audio.voicezoom3`, `audio.voicezoom3step` | ✅ |
+| Voice Zoom / level | TCP `audio.voicezoom3`, `audio.voicezoom3step` | ⛔ removed from UI (Bar 9 rejects writes) |
 | Bass level | TCP `main.bassstep` (−10…10 with sub; min/mid/max without) | ✅ |
 | Rear speaker level | TCP `main.rearvolumestep` | ✅ |
 | Subwoofer level | gRPC `sound_setting.volume.subwoofer`; TCP only has `main.bassstep` | ✗ (bass ◐) |

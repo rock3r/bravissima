@@ -314,10 +314,6 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch { repository.set(feature, FeatureValue.Choice(value)) }
     }
 
-    fun setVoiceZoom(level: Int?) {
-        viewModelScope.launch { repository.setVoiceZoom(level) }
-    }
-
     fun renameDevice(name: String) {
         viewModelScope.launch { repository.rename(name) }
     }

@@ -108,3 +108,9 @@ layout; all seven must-fix issues were real and fixed, except where noted below.
   path and error/reconnecting states were left untested by panel brief; connecting/skeleton
   rendering was restyled and compiled.
 - First-switch tab timing on physical hardware is unmeasured (emulator cold-compose).
+
+- **Voice zoom (post-install feedback):** removed entirely. The Bar 9 rejects TCP
+  `audio.voicezoom3` writes and the signed-in gRPC path still errored on device; no
+  dead control remains. Signed-in-only gRPC groups (Additional sound, Speakers,
+  Additional details) and Now playing transport now show grayed-out rows with an
+  accent "Requires login" label when signed out.

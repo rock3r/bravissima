@@ -59,7 +59,7 @@ surfaces.
 | Capabilities | Unauthenticated `GetCapabilities` returns a 238-entry JSON schema for this device; stored in [`docs/protocol/fixtures/`](docs/protocol/fixtures/capabilities_hta9000_001.441.json). |
 
 **Bottom line:** TCP 33336 + HTTP 54545 + mDNS cover a large, accountless set of features
-(power, volume, mute, inputs, sound field, 360SSM, virtualizer, voice zoom, night mode, DRC,
+(power, volume, mute, inputs, sound field, 360SSM, virtualizer, night mode, DRC,
 Auto Volume, AV sync, dual mono, iMAX, HDMI CEC/passthrough/standby link/eARC, Bluetooth
 quality, standby/auto-update, device info, diagnostics). Features that exist only on the
 gRPC/auth plane (now-playing metadata, transport controls, some speaker/calibration settings,

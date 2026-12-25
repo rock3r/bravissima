@@ -108,6 +108,7 @@ data class SignalColors(
     val onAccent: Color,
     val hot: Color,
     val onHot: Color,
+    val accentInk: Color,
     val dark: Boolean,
     val standby: Boolean,
 )
@@ -135,6 +136,7 @@ fun signalColors(state: SoundbarState): SignalColors {
             onAccent = onAccent,
             hot = Color(0xFFF2A64B),
             onHot = Color(0xFF1F1407),
+            accentInk = Color(0xFFF2A64B),
             dark = true,
             standby = standby,
         )
@@ -155,6 +157,7 @@ fun signalColors(state: SoundbarState): SignalColors {
             onAccent = if (muted || night) Color(0xFFFFF7EE) else Color(0xFF1A110B),
             hot = Color(0xFFB93F10),
             onHot = Color(0xFFFFF7EE),
+            accentInk = Color(0xFF9F340D),
             dark = false,
             standby = standby,
         )
@@ -176,6 +179,7 @@ fun animatedSignalColors(state: SoundbarState): SignalColors {
     val onAccent by animateColorAsState(target.onAccent, spec, label = "palette-on-accent")
     val hot by animateColorAsState(target.hot, spec, label = "palette-hot")
     val onHot by animateColorAsState(target.onHot, spec, label = "palette-on-hot")
+    val accentInk by animateColorAsState(target.accentInk, spec, label = "palette-accent-ink")
     return target.copy(
         bg = bg,
         panel = panel,
@@ -187,6 +191,7 @@ fun animatedSignalColors(state: SoundbarState): SignalColors {
         onAccent = onAccent,
         hot = hot,
         onHot = onHot,
+        accentInk = accentInk,
     )
 }
 

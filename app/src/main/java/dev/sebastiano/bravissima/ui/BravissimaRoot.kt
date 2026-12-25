@@ -480,7 +480,6 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
-                                onSetVoiceZoom = vm::setVoiceZoom,
                             )
                             }
                         }

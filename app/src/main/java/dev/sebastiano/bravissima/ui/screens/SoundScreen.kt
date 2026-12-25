@@ -70,6 +70,7 @@ import dev.sebastiano.bravissima.ui.components.ConnectingSkeletonCard
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
+import dev.sebastiano.bravissima.ui.components.LockedGrpcRows
 import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.PowerActionButton
 import dev.sebastiano.bravissima.ui.components.SignalColors
@@ -90,7 +91,6 @@ fun SoundScreen(
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
-    onSetVoiceZoom: (Int?) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val pal = animatedSignalColors(state)
@@ -106,10 +106,6 @@ fun SoundScreen(
             add(SoundbarFeature.SPATIAL_360)
             add(SoundbarFeature.VIRTUALIZER)
         }
-        if (grpcState.values.containsKey("sound_setting.voice_zoom")) {
-            add(SoundbarFeature.VOICE_ZOOM)
-            add(SoundbarFeature.VOICE_ZOOM_LEVEL)
-        }
         if (grpcState.values.keys.any { it.startsWith("sound_setting.av_sync.") }) {
             add(SoundbarFeature.AV_SYNC)
         }
@@ -119,20 +115,15 @@ fun SoundScreen(
     fun available(feature: SoundbarFeature) = state.supports(feature) && feature !in overriddenTcp && feature.writable
     val sliders = listOf(SoundbarFeature.BASS, SoundbarFeature.REAR_VOLUME, SoundbarFeature.AV_SYNC)
         .filter { available(it) }
-    val voiceZoomVisible = state.supports(SoundbarFeature.VOICE_ZOOM) &&
-        state.supports(SoundbarFeature.VOICE_ZOOM_LEVEL) &&
-        SoundbarFeature.VOICE_ZOOM_LEVEL !in overriddenTcp &&
-        SoundbarFeature.VOICE_ZOOM !in overriddenTcp
     val dialogueToggles = buildList {
         if (available(SoundbarFeature.VOICE_ENHANCER)) add(SoundbarFeature.VOICE_ENHANCER)
-        if (!voiceZoomVisible && available(SoundbarFeature.VOICE_ZOOM)) add(SoundbarFeature.VOICE_ZOOM)
     }
     val lateToggles = listOf(SoundbarFeature.NIGHT_MODE, SoundbarFeature.AUTO_VOLUME).filter { available(it) }
     val surroundToggles = listOf(SoundbarFeature.SOUND_FIELD, SoundbarFeature.VIRTUALIZER).filter { available(it) }
     val drcVisible = available(SoundbarFeature.DRC)
     val imaxVisible = available(SoundbarFeature.IMAX_ENHANCED)
     val dualMonoVisible = available(SoundbarFeature.DUAL_MONO)
-    val dialogueVisible = dialogueToggles.isNotEmpty() || voiceZoomVisible
+    val dialogueVisible = dialogueToggles.isNotEmpty()
     val lateVisible = lateToggles.isNotEmpty() || drcVisible
     val surroundVisible = surroundToggles.isNotEmpty() || imaxVisible || dualMonoVisible
 
@@ -141,7 +132,6 @@ fun SoundScreen(
         dialogueToggles.forEach { feature ->
             FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
         }
-        if (voiceZoomVisible) VoiceZoomControl(state, enabled, onSetVoiceZoom)
     }
 
     @Composable
@@ -182,22 +172,23 @@ fun SoundScreen(
 
     @Composable
     fun AuthenticatedContent() {
+        val soundSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SOUND }
+        val speakerSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SPEAKERS }
+        val signedIn = grpcState.connected ||
+            (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
         if (grpcState.connected) {
-            GrpcSettingsGroupCard(
-                "Additional sound",
-                GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SOUND },
-                grpcState.values,
-                onSetGrpcValue,
-            )
-            GrpcSettingsGroupCard(
-                "Speakers",
-                GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SPEAKERS },
-                grpcState.values,
-                onSetGrpcValue,
-            )
+            if (soundSettings.isNotEmpty()) {
+                GrpcSettingsGroupCard("Additional sound", soundSettings, grpcState.values, onSetGrpcValue)
+            }
+            if (speakerSettings.isNotEmpty()) {
+                GrpcSettingsGroupCard("Speakers", speakerSettings, grpcState.values, onSetGrpcValue)
+            }
             grpcState.error?.let { error ->
                 Text(error, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
+        } else if (!signedIn) {
+            if (soundSettings.isNotEmpty()) GroupCard("Additional sound") { LockedGrpcRows(soundSettings) }
+            if (speakerSettings.isNotEmpty()) GroupCard("Speakers") { LockedGrpcRows(speakerSettings) }
         }
     }
 
@@ -281,7 +272,7 @@ fun SoundScreen(
                         if (surroundVisible) GroupCard("Surround") { SurroundContent() }
                         if (sliders.isNotEmpty()) GroupCard("Levels") { LevelsContent() }
                         AuthenticatedContent()
-                        if (!dialogueVisible && !lateVisible && !surroundVisible && sliders.isEmpty() && !grpcState.connected) {
+                        if (!dialogueVisible && !lateVisible && !surroundVisible && sliders.isEmpty() && grpcState.connected) {
                             Text(
                                 "Sound settings are not available right now. Check the connection to the soundbar.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -400,36 +391,6 @@ private fun ChevronGlyph(expanded: Boolean, color: Color) {
             }
         }
         drawPath(path, color, style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Square))
-    }
-}
-
-@Composable
-private fun VoiceZoomControl(
-    state: SoundbarState,
-    enabled: Boolean,
-    onSet: (Int?) -> Unit,
-) {
-    val pal = signalColors(state)
-    val on = state.toggle(SoundbarFeature.VOICE_ZOOM) == true
-    val level = (state.level(SoundbarFeature.VOICE_ZOOM_LEVEL) ?: 0).coerceIn(0, 2)
-    val selectedIndex = if (on) 1 + level else 0
-    val options = listOf<Int?>(null, 0, 1, 2)
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp)) {
-        SignalText(
-            "Voice zoom",
-            if (enabled) pal.ink else pal.sub.copy(alpha = 0.5f),
-            16.sp,
-            FontWeight.Medium,
-            maxLines = 2,
-        )
-        Spacer(Modifier.height(6.dp))
-        ConnectedChoiceGrid(
-            labels = listOf("Off", "Low", "Medium", "High"),
-            selectedIndex = selectedIndex,
-            enabled = enabled,
-            groupLabel = "Voice zoom",
-            onSelectIndex = { index -> onSet(options.getOrNull(index)) },
-        )
     }
 }
 

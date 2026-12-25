@@ -145,6 +145,7 @@ import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
+import dev.sebastiano.bravissima.ui.components.LockedGrpcRows
 import dev.sebastiano.bravissima.ui.components.InfoRow
 import dev.sebastiano.bravissima.ui.components.SonyAccountSection
 import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
@@ -1415,13 +1416,19 @@ private fun DiagnosticsSettings(
         technicalRows.forEach { (label, value) -> InfoRow(label, value) }
         InfoRow("Control port", "TCP 33336 · LAN, unencrypted")
     }
+    val extraDetails = GrpcCatalog.settings.filter {
+        it.group == GrpcCatalog.Group.SYSTEM || it.group == GrpcCatalog.Group.STATUS
+    }
+    val accountSignedIn = grpcState.connected ||
+        (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
     if (grpcState.connected) {
-        GrpcSettingsGroupCard(
-            "Authenticated system details",
-            GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SYSTEM || it.group == GrpcCatalog.Group.STATUS },
-            grpcState.values,
-            onSetGrpcValue,
-        )
+        GrpcSettingsGroupCard("Additional details", extraDetails, grpcState.values, onSetGrpcValue)
+    } else if (!accountSignedIn && extraDetails.isNotEmpty()) {
+        SettingsGroup("Additional details") {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                LockedGrpcRows(extraDetails)
+            }
+        }
     }
 }
 

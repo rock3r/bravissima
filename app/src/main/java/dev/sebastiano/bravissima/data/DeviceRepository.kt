@@ -225,8 +225,6 @@ class DeviceRepository(
 
     suspend fun toggle(feature: SoundbarFeature): Boolean = controller.toggle(feature)
 
-    suspend fun setVoiceZoom(level: Int?): Boolean = controller.setVoiceZoom(level)
-
     /**
      * In standby, selecting an input wakes the soundbar first and then applies the input.
      * If either command fails, the session returns to standby and keeps the error notice.

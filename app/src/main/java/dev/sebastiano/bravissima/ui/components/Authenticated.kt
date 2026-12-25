@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -145,7 +148,10 @@ fun GrpcNowPlayingCard(
     onSendTransport: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!state.connected) return
+    if (!state.connected) {
+        LockedNowPlayingCard(modifier)
+        return
+    }
     val values = state.values
     fun text(path: String): String? = (values[path] as? GrpcValue.Text)?.value?.takeIf { it.isNotBlank() }
     val title = text("playback_control.title")
@@ -209,6 +215,81 @@ fun GrpcNowPlayingCard(
     }
 }
 
+/** Grayed-out placeholder rows for signed-in-only settings; accent carries the requirement. */
+@Composable
+fun LockedGrpcRows(
+    settings: List<GrpcCatalog.Setting>,
+    modifier: Modifier = Modifier,
+) {
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    Column(modifier.fillMaxWidth()) {
+        settings.forEachIndexed { index, setting ->
+            if (index > 0) Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = "${setting.label}, Requires login"
+                        disabled()
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalText(
+                    setting.label,
+                    pal.sub,
+                    16.sp,
+                    FontWeight.Medium,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                SignalText("Requires login", pal.accentInk, 12.sp, FontWeight.Bold, mono = false, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Locked Now playing + transport placeholder shown on Remote while signed out. */
+@Composable
+fun LockedNowPlayingCard(modifier: Modifier = Modifier) {
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    val shape = RoundedCornerShape(5.dp)
+    Box(
+        modifier = modifier.fillMaxWidth().clip(shape)
+            .background(pal.panel).border(1.dp, pal.line, shape),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SignalText("Now playing", pal.sub, 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                SignalText("Requires login", pal.accentInk, 12.sp, FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    Icons.Rounded.SkipPrevious to "Previous track",
+                    Icons.Rounded.PlayArrow to "Play",
+                    Icons.Rounded.SkipNext to "Next track",
+                ).forEach { (icon, description) ->
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(5.dp))
+                            .background(pal.panelHigh)
+                            .border(1.dp, pal.line, RoundedCornerShape(5.dp))
+                            .clearAndSetSemantics {
+                                contentDescription = "$description, Requires login"
+                                disabled()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = pal.sub.copy(alpha = 0.45f), modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                SignalText("Playback controls", pal.sub.copy(alpha = 0.7f), 12.sp, FontWeight.Normal, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 fun GrpcSettingsGroupCard(
     title: String,
@@ -228,7 +309,7 @@ fun GrpcSettingsGroupCard(
 }
 
 @Composable
-private fun GrpcSettingControl(
+internal fun GrpcSettingControl(
     setting: GrpcCatalog.Setting,
     value: GrpcValue?,
     onChange: (GrpcValue) -> Unit,

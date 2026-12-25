@@ -123,3 +123,11 @@ Dark is the reference room; light is warm anodised aluminium, not an inversion.
   palette; raw tween/spring literals at call sites (use `AppMotion`/`MaterialTheme.motionScheme`).
 - Decorative loops, fake equaliser bars/meters not tied to real state, tiny grey microcopy
   (<11 sp), explanatory interface prose on primary controls.
+
+## Signed-in-only controls
+
+gRPC-backed controls (Additional sound, Speakers, diagnostics details, Now playing
+transport) are never hidden silently when signed out: they stay in place, grayed out
+and read-only, with a bold accent-ink **Requires login** label. Accent-ink in the light
+theme is deep signal orange `#9F340D` and in dark `#F2A64B`, maintaining at least 4.5:1
+contrast on panels.
