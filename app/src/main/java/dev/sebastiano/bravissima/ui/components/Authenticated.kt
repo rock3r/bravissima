@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +73,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.data.SignInStage
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.ui.components.dismissOnEscape
 import java.text.SimpleDateFormat
@@ -501,30 +502,11 @@ fun SonyAccountSection(
     AuthenticatedGroupCard("Sony account", Modifier.then(modifier)) {
         when {
             grpcState.signingIn -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Text(
-                        "Complete Sony sign-in in your browser…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                grpcState.error?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
-                }
-                AdaptiveActionRow {
-                    OutlinedButton(onClick = { onCancelGrpcSignIn(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Cancel")
-                    }
-                    TextButton(onClick = { launchSignIn() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Try again")
-                    }
-                }
+                SignInWaitingState(
+                    state = grpcState,
+                    onOpenBrowser = { launchSignIn() },
+                    onCancel = { onCancelGrpcSignIn(null) },
+                )
             }
             !grpcState.configured -> {
                 Text(
@@ -642,6 +624,138 @@ fun SonyAccountSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SignInWaitingState(
+    state: GrpcUiState,
+    onOpenBrowser: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    val stage = when (state.signInStage) {
+        SignInStage.IDLE, SignInStage.WAITING_FOR_BROWSER -> SignInStage.WAITING_FOR_BROWSER
+        SignInStage.VERIFYING -> SignInStage.VERIFYING
+        SignInStage.LINKING -> SignInStage.LINKING
+    }
+    val title = when (stage) {
+        SignInStage.WAITING_FOR_BROWSER -> "Waiting for Sony sign-in"
+        SignInStage.VERIFYING -> "Verifying with Sony"
+        SignInStage.LINKING -> "Linking your soundbar"
+        else -> "Signing in"
+    }
+    val body = when (stage) {
+        SignInStage.WAITING_FOR_BROWSER -> "Finish signing in in your browser, then return here after approving."
+        SignInStage.VERIFYING -> "Sony approved the request. Checking the account and device…"
+        SignInStage.LINKING -> "Fetching session keys and connecting the additional controls…"
+        else -> "Signing in…"
+    }
+    val currentStep = when (stage) {
+        SignInStage.WAITING_FOR_BROWSER -> 0
+        SignInStage.VERIFYING -> 1
+        SignInStage.LINKING -> 2
+        else -> 0
+    }
+    val steps = listOf(
+        "Sony sign-in in browser",
+        "Verify approval",
+        "Link the soundbar",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(1.dp)).background(pal.accent))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                SignalText(
+                    title,
+                    pal.ink,
+                    17.sp,
+                    FontWeight.Bold,
+                    maxLines = 2,
+                    modifier = Modifier.headingSemantics(),
+                )
+                Spacer(Modifier.height(3.dp))
+                SignalText(body, pal.sub, 13.sp, FontWeight.Normal, maxLines = 3)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = pal.accent,
+            trackColor = pal.line,
+        )
+        Spacer(Modifier.height(10.dp))
+        steps.forEachIndexed { index, label ->
+            val status = when {
+                index < currentStep -> "Done"
+                index == currentStep -> "In progress"
+                else -> "Waiting"
+            }
+            val active = index == currentStep
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalText(
+                    (index + 1).toString().padStart(2, '0'),
+                    if (active) pal.ink else pal.sub,
+                    11.sp,
+                    FontWeight.Bold,
+                    mono = true,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.width(26.dp),
+                )
+                SignalText(
+                    label,
+                    if (active) pal.ink else pal.sub,
+                    14.sp,
+                    if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                SignalText(
+                    status.uppercase(),
+                    if (active) pal.accentInk else pal.sub,
+                    11.sp,
+                    FontWeight.Bold,
+                    mono = true,
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SignalText(
+            "Bravissima never sees your Sony password. You can switch back to the browser while this waits.",
+            pal.sub,
+            12.sp,
+            FontWeight.Normal,
+            maxLines = 3,
+        )
+        state.error?.let { error ->
+            Spacer(Modifier.height(8.dp))
+            SignalText(error, MaterialTheme.colorScheme.error, 13.sp, FontWeight.Medium, maxLines = 3)
+        }
+        Spacer(Modifier.height(12.dp))
+        if (stage == SignInStage.WAITING_FOR_BROWSER) {
+            ConsoleActionKey(
+                label = "Open browser again",
+                enabled = true,
+                colors = pal,
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                onClick = onOpenBrowser,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        ConsoleActionKey(
+            label = "Cancel sign-in",
+            enabled = true,
+            colors = pal,
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+            onClick = onCancel,
+        )
     }
 }
 

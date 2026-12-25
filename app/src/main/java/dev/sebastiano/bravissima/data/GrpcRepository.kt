@@ -26,10 +26,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
+enum class SignInStage { IDLE, WAITING_FOR_BROWSER, VERIFYING, LINKING }
+
 data class GrpcUiState(
     val configured: Boolean = false,
     val accountBacked: Boolean = false,
     val signingIn: Boolean = false,
+    val signInStage: SignInStage = SignInStage.IDLE,
     val connecting: Boolean = false,
     val connected: Boolean = false,
     val reauthRequired: Boolean = false,
@@ -115,7 +118,7 @@ class GrpcRepository(
             keyStore.savePendingAuth(pending)
             auth.buildAuthorizeUrl(pkce)
         }.onSuccess {
-            _state.update { it.copy(signingIn = true, error = null) }
+            _state.update { it.copy(signingIn = true, signInStage = SignInStage.WAITING_FOR_BROWSER, error = null) }
         }.onFailure { e ->
             _state.update { it.copy(error = e.message ?: "Could not start sign-in") }
         }.getOrNull()
@@ -125,7 +128,7 @@ class GrpcRepository(
         signInJob?.cancel()
         signInJob = null
         keyStore.clearPendingAuth()
-        _state.update { it.copy(signingIn = false, error = message) }
+        _state.update { it.copy(signingIn = false, signInStage = SignInStage.IDLE, error = message) }
     }
 
     fun completeSignIn(redirectUri: String) {
@@ -138,23 +141,25 @@ class GrpcRepository(
             val verifier = (pending?.get("verifier") as? JsonPrimitive)?.contentOrNull
             val expectedState = (pending?.get("state") as? JsonPrimitive)?.contentOrNull
             if (verifier.isNullOrBlank() || expectedState.isNullOrBlank()) {
-                _state.update { it.copy(signingIn = false, error = "Sign-in session expired — start again") }
+                _state.update { it.copy(signingIn = false, signInStage = SignInStage.IDLE, error = "Sign-in session expired — start again") }
                 return@launch
             }
             val parsed = auth.parseRedirect(redirectUri)
             if (parsed == null) {
-                _state.update { it.copy(signingIn = false, error = "Sign-in was cancelled or returned no code") }
+                _state.update { it.copy(signingIn = false, signInStage = SignInStage.IDLE, error = "Sign-in was cancelled or returned no code") }
                 return@launch
             }
             val (code, returnedState) = parsed
             if (returnedState != null && returnedState != expectedState) {
-                _state.update { it.copy(signingIn = false, error = "Sign-in state mismatch — start again") }
+                _state.update { it.copy(signingIn = false, signInStage = SignInStage.IDLE, error = "Sign-in state mismatch — start again") }
                 return@launch
             }
-            _state.update { it.copy(signingIn = true, error = null) }
+            _state.update { it.copy(signingIn = true, signInStage = SignInStage.VERIFYING, error = null) }
             try {
                 val tokens = auth.exchangeCode(code, verifier)
                 val devices = auth.listDevices(tokens.accessToken)
+                currentCoroutineContext().ensureActive()
+                _state.update { it.copy(signInStage = SignInStage.LINKING) }
                 val device = auth.selectSpeaker(devices, uniqueIdProvider())
                 val material = auth.fetchSessionKeys(tokens.accessToken, device.deviceId, tokens, tokens.refreshToken)
                 currentCoroutineContext().ensureActive()
@@ -180,6 +185,7 @@ class GrpcRepository(
                 _state.update {
                     it.copy(
                         signingIn = false,
+                        signInStage = SignInStage.IDLE,
                         error = if (GrpcRefreshPolicy.isAuthRefreshRejection(e)) {
                             "Sony sign-in expired — sign in again"
                         } else {
