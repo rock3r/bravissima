@@ -24,6 +24,7 @@ object GrpcCatalog {
     const val VOICE_ZOOM_AVAILABILITY_PATH = "sound_setting.voice_zoom.availability"
     const val VOICE_ZOOM_UNAVAILABLE_REASON_PATH = "sound_setting.voice_zoom.unavailable_reason"
     const val VIRTUALIZER_PATH = "playback_control.virtualizer"
+    const val AV_SYNC_HDMI_AUTO_PATH = "sound_setting.av_sync.hdmi_auto"
 
     data class Setting(
         val path: String,
@@ -95,7 +96,13 @@ object GrpcCatalog {
         Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", null, Kind.LEVEL, Group.SOUND, min = 0, max = 6),
         Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
         Setting("sound_setting.av_sync.hdmi_0", "A/V sync (HDMI)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
-        Setting("sound_setting.av_sync.hdmi_auto", "HDMI A/V sync automatic", "Match the TV's audio delay automatically", Kind.TOGGLE, Group.SOUND),
+        Setting(
+            AV_SYNC_HDMI_AUTO_PATH,
+            "HDMI A/V sync automatic",
+            "Match the TV's audio delay automatically",
+            Kind.TOGGLE,
+            Group.SOUND,
+        ),
         Setting("speaker_sound_setting.center_speaker_mode", "Center Speaker Mode", "Use the TV as the center channel", Kind.TOGGLE, Group.SPEAKERS),
         Setting(
             "speaker_sound_setting.center_speaker_distance", "Center speaker distance", null, Kind.CHOICE, Group.SPEAKERS,
@@ -141,10 +148,15 @@ object GrpcCatalog {
         VOICE_ZOOM_UNAVAILABLE_REASON_PATH,
     )
 
+    fun availabilityPath(path: String): String = "$path.availability"
+    fun unavailableReasonPath(path: String): String = "$path.unavailable_reason"
+
     private val auxiliaryPaths: List<String> = listOf(
         VOICE_ZOOM_AVAILABILITY_PATH,
         VOICE_ZOOM_UNAVAILABLE_REASON_PATH,
         VIRTUALIZER_PATH,
+        availabilityPath(AV_SYNC_HDMI_AUTO_PATH),
+        unavailableReasonPath(AV_SYNC_HDMI_AUTO_PATH),
     )
 
     val allPaths: List<String> = ((nowPlaying + settings).map { it.path } + auxiliaryPaths).distinct()

@@ -426,6 +426,7 @@ class GrpcRepository(
     fun setValue(path: String, value: GrpcValue) {
         val setting = GrpcCatalog.setting(path) ?: return
         if (setting.kind == GrpcCatalog.Kind.READONLY) return
+        if (_state.value.values[GrpcCatalog.availabilityPath(path)] == GrpcValue.Bool(false)) return
         val previous = _state.value.values[path]
         _state.update { it.copy(values = it.values + (path to value), error = null) }
         scope.launch(Dispatchers.IO) {
@@ -446,7 +447,9 @@ class GrpcRepository(
                     it.copy(error = "Couldn't change ${setting.label}. The soundbar refused that setting.")
                 }
             } else {
-                runCatching { refreshInternal(c) }
+                // Keep the optimistic value until a notification or the next poll confirms it.
+                // An immediate GetStates can race the bar and return the stale pre-write value,
+                // making toggles (e.g. HDMI A/V sync automatic) appear to snap back off.
                 _state.update { it.copy(error = null) }
             }
         }

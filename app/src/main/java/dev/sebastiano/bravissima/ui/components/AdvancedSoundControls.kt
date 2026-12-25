@@ -49,6 +49,28 @@ fun voiceZoomUnavailableReasonLabel(reason: String?): String = when (reason) {
     else -> "Unavailable right now"
 }
 
+/** Plain-language explanation for a gRPC setting's unavailable_reason. */
+fun grpcUnavailableReasonLabel(path: String, reason: String?): String = when {
+    path == GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH -> when (reason) {
+        "not_detect_bar_hub_lipsync_tv" -> "TV doesn't support automatic lip-sync"
+        else -> "Unavailable right now"
+    }
+    path in GrpcCatalog.VOICE_ZOOM_PATHS -> voiceZoomUnavailableReasonLabel(reason)
+    else -> when (reason) {
+        "unsupported_tv" -> "Needs a compatible BRAVIA TV"
+        "unsupported_input" -> "Not available for this input"
+        "unsupported_audiomode" -> "Not available in this audio mode"
+        "unsupported_viewmode" -> "Not available in this picture mode"
+        "no_speaker" -> "No speaker connected"
+        "no_rear_speaker" -> "No rear speakers connected"
+        "no_rear_sound" -> "Rear speaker sound is off"
+        "other_function_is_used" -> "Another function is active"
+        "unsupported_soundfield_setting" -> "Not available with this sound field"
+        "unsupported_speaker" -> "Not supported by the connected speakers"
+        else -> "Unavailable right now"
+    }
+}
+
 /** Read-only status of the active virtualizer reported by the soundbar. */
 fun virtualizerStatusLabel(raw: String?): String = when (raw) {
     null, "" -> "—"

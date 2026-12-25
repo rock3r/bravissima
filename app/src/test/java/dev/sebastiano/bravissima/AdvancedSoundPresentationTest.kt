@@ -1,5 +1,7 @@
 package dev.sebastiano.bravissima
 
+import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.ui.components.grpcUnavailableReasonLabel
 import dev.sebastiano.bravissima.ui.components.virtualizerStatusLabel
 import dev.sebastiano.bravissima.ui.components.voiceZoomUnavailableReasonLabel
 import org.junit.Assert.assertEquals
@@ -14,6 +16,25 @@ class AdvancedSoundPresentationTest {
         assertEquals("Not available in this picture mode", voiceZoomUnavailableReasonLabel("unsupported_viewmode"))
         assertEquals("Unavailable right now", voiceZoomUnavailableReasonLabel("none"))
         assertEquals("Unavailable right now", voiceZoomUnavailableReasonLabel(null))
+    }
+
+    @Test
+    fun avSyncAutoExplainsWhenTvCannotDetectLipSync() {
+        assertEquals(
+            "TV doesn't support automatic lip-sync",
+            grpcUnavailableReasonLabel(
+                GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH,
+                "not_detect_bar_hub_lipsync_tv",
+            ),
+        )
+        assertEquals(
+            "Unavailable right now",
+            grpcUnavailableReasonLabel(GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH, null),
+        )
+        assertEquals(
+            "Not available for this input",
+            grpcUnavailableReasonLabel("sound_setting.dual_mono", "unsupported_input"),
+        )
     }
 
     @Test

@@ -24,6 +24,9 @@ class RedesignDefaultsTest {
         assertEquals(15, level?.max)
         assertTrue(GrpcCatalog.allPaths.containsAll(GrpcCatalog.VOICE_ZOOM_PATHS))
         assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.VIRTUALIZER_PATH))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.availabilityPath(GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH)))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.unavailableReasonPath(GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH)))
+        assertTrue(GrpcCatalog.setting(GrpcCatalog.AV_SYNC_HDMI_AUTO_PATH)?.kind == GrpcCatalog.Kind.TOGGLE)
         assertTrue(GrpcCatalog.groupSettings(GrpcCatalog.Group.SOUND).none { it.path in GrpcCatalog.VOICE_ZOOM_PATHS })
         assertTrue(GrpcCatalog.writablePaths.containsAll(listOf(
             GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH,

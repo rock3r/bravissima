@@ -303,7 +303,14 @@ fun GrpcSettingsGroupCard(
     AuthenticatedGroupCard(title) {
         visible.forEachIndexed { index, setting ->
             if (index > 0) Spacer(Modifier.height(6.dp))
-            GrpcSettingControl(setting, values[setting.path]) { onChange(setting.path, it) }
+            val availability = (values[GrpcCatalog.availabilityPath(setting.path)] as? GrpcValue.Bool)?.value
+            val reason = (values[GrpcCatalog.unavailableReasonPath(setting.path)] as? GrpcValue.Text)?.value
+            GrpcSettingControl(
+                setting = setting,
+                value = values[setting.path],
+                availability = availability,
+                unavailableReason = reason,
+            ) { onChange(setting.path, it) }
         }
     }
 }
@@ -312,9 +319,43 @@ fun GrpcSettingsGroupCard(
 internal fun GrpcSettingControl(
     setting: GrpcCatalog.Setting,
     value: GrpcValue?,
+    availability: Boolean? = null,
+    unavailableReason: String? = null,
     onChange: (GrpcValue) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    if (availability == false) {
+        val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+        val reasonText = grpcUnavailableReasonLabel(setting.path, unavailableReason)
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                .clearAndSetSemantics {
+                    contentDescription = "${setting.label}, $reasonText"
+                    disabled()
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SignalText(
+                setting.label,
+                pal.sub.copy(alpha = 0.7f),
+                16.sp,
+                FontWeight.Medium,
+                maxLines = 2,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(10.dp))
+            SignalText(
+                reasonText,
+                pal.accentInk,
+                12.sp,
+                FontWeight.Bold,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+        }
+        return
+    }
     when (setting.kind) {
         GrpcCatalog.Kind.READONLY -> {
             InfoRow(setting.label, GrpcCatalog.displayValue(setting, value).replace('_', ' '))

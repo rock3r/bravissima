@@ -150,3 +150,12 @@ by the official app, with an encrypted manual-import fallback.
 - **Testing:** wire codecs, key parsing/redaction/signing, OAuth HTTP client (fake Seeds
   server), and gRPC client (local fake gRPC server) are unit tested. A real-device
   authenticated smoke test requires a Sony account login and is intentionally not automated.
+
+## Setting availability
+
+Curated settings can carry `.availability` (bool) and `.unavailable_reason` (enum)
+alongside the value. The Sound screen fetches `sound_setting.av_sync.hdmi_auto.availability`
+and `.unavailable_reason` (`not_detect_bar_hub_lipsync_tv`) and renders the toggle grayed
+with the reason instead of writing; Voice Zoom uses its own availability/reason pair.
+After an accepted `ExecCommandWithAuth`, the optimistic value is kept until a
+notification or the next poll confirms it, avoiding stale immediate GetStates races.
