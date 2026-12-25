@@ -3,6 +3,7 @@ package dev.sebastiano.bravissima
 import dev.sebastiano.bravissima.data.DeviceStore
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,8 +15,21 @@ class RedesignDefaultsTest {
     }
 
     @Test
-    fun voiceZoomIsNotOffered() {
-        assertTrue(GrpcCatalog.settings.none { it.path.contains("voice_zoom") })
+    fun voiceZoomUsesSignedInGrpcWithAvailabilityAndRange() {
+        val toggle = GrpcCatalog.setting(GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH)
+        val level = GrpcCatalog.setting(GrpcCatalog.VOICE_ZOOM_LEVEL_PATH)
+        assertEquals(GrpcCatalog.Kind.TOGGLE, toggle?.kind)
+        assertEquals(GrpcCatalog.Kind.LEVEL, level?.kind)
+        assertEquals(-15, level?.min)
+        assertEquals(15, level?.max)
+        assertTrue(GrpcCatalog.allPaths.containsAll(GrpcCatalog.VOICE_ZOOM_PATHS))
+        assertTrue(GrpcCatalog.allPaths.contains(GrpcCatalog.VIRTUALIZER_PATH))
+        assertTrue(GrpcCatalog.groupSettings(GrpcCatalog.Group.SOUND).none { it.path in GrpcCatalog.VOICE_ZOOM_PATHS })
+        assertTrue(GrpcCatalog.writablePaths.containsAll(listOf(
+            GrpcCatalog.VOICE_ZOOM_ON_OFF_PATH,
+            GrpcCatalog.VOICE_ZOOM_LEVEL_PATH,
+        )))
+        assertFalse(GrpcCatalog.writablePaths.contains(GrpcCatalog.VOICE_ZOOM_AVAILABILITY_PATH))
     }
 
     @Test

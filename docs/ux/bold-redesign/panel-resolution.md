@@ -109,8 +109,13 @@ layout; all seven must-fix issues were real and fixed, except where noted below.
   rendering was restyled and compiled.
 - First-switch tab timing on physical hardware is unmeasured (emulator cold-compose).
 
-- **Voice zoom (post-install feedback):** removed entirely. The Bar 9 rejects TCP
-  `audio.voicezoom3` writes and the signed-in gRPC path still errored on device; no
-  dead control remains. Signed-in-only gRPC groups (Additional sound, Speakers,
-  Additional details) and Now playing transport now show grayed-out rows with an
-  accent "Requires login" label when signed out.
+- **Voice zoom and Vertical Surround (post-install feedback):** Voice Zoom returned
+  through signed-in gRPC using the official schema (`sound_setting.voice_zoom.on_off`,
+  `.voice_zoom` −15…15, `.availability`, `.unavailable_reason`): grayed "Requires login"
+  row when signed out, an explained unavailable row when the bar reports an unsupported
+  TV/input/audio/picture mode, and a console toggle + level stepper when available.
+  Vertical Surround Engine is shown as a read-only status from signed-in gRPC
+  `playback_control.virtualizer` (Active / Inactive with the active engine), not a
+  writable toggle. Signed-in-only gRPC groups (Additional sound, Speakers, Additional
+  details) and Now playing transport stay grayed with an accent "Requires login" label
+  when signed out.

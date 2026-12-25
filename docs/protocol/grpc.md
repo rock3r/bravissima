@@ -94,7 +94,7 @@ Beyond TCP 33336: live push state for all paths in the capabilities fixture; now
 metadata (`playback_control.title/artist/album/duration/position/playback_state/...`);
 transport commands (`playback_control.playback_command` play/pause/prev/next); audio format
 / upmixer / virtualizer details; `sound_setting.sound_effect` (360SSM / Dolby Speaker
-Virtualizer / Neural:X); DTS Dialog Control; Voice Zoom full range; subwoofer phase;
+Virtualizer / Neural:X); DTS Dialog Control; Voice Zoom full range with `sound_setting.voice_zoom.availability` / `.unavailable_reason`; active virtualizer status via `playback_control.virtualizer`; subwoofer phase;
 center-speaker mode/distance; test-tone flows; speaker connection status/history and
 wireless frequency band; Sound Field Optimization (`sound_optimization.sound_gps/raee/slm`);
 firmware update triggers; EULA/account info.

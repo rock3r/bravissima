@@ -77,8 +77,8 @@ available accountless (gRPC/auth plane only); 🔬 = research/not clean-room in 
 | 360SSM toggle | TCP `audio.360ssm` read-only on 001.441 (`set` ERR); gRPC `sound_effect` mode when signed in | ◐ |
 | Night mode | TCP `audio.nightmode` | ✅ |
 | Voice Enhancer | TCP `audio.voiceenhancer` (`upon`/`upoff`) | ✅ |
-| Voice Zoom / level | TCP `audio.voicezoom3`, `audio.voicezoom3step` | ⛔ removed from UI (Bar 9 rejects writes) |
-| Vertical Surround Engine | TCP `audio.virtualizer` (read-only status); gRPC `playback_control.virtualizer` (read-only) | ⛔ not a standalone toggle (part of Sound Mode / effect) |
+| Voice Zoom / level | signed-in gRPC `sound_setting.voice_zoom.on_off` + `.voice_zoom` (−15…15) with `.availability` / `.unavailable_reason`; TCP writes rejected on 001.441 | ✅ signed-in only, explained when unavailable |
+| Vertical Surround Engine | signed-in gRPC `playback_control.virtualizer` (read-only status) | ✅ read-only status; no standalone toggle |
 | Bass level | TCP `main.bassstep` (−10…10 with sub; min/mid/max without) | ✅ |
 | Rear speaker level | TCP `main.rearvolumestep` | ✅ |
 | Subwoofer level | gRPC `sound_setting.volume.subwoofer`; TCP only has `main.bassstep` | ✗ (bass ◐) |

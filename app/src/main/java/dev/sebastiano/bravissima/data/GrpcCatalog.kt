@@ -19,6 +19,11 @@ object GrpcCatalog {
     const val BLUETOOTH_PAIRING_RESULT_PATH = "bluetooth_setting.pairing_a2dp_0.result"
     const val SPOTIFY_STATUS_PATH = "playback_control.spotify.status"
     const val SPOTIFY_PLAYLIST_PATH = "playback_control.spotify_playlist_name"
+    const val VOICE_ZOOM_ON_OFF_PATH = "sound_setting.voice_zoom.on_off"
+    const val VOICE_ZOOM_LEVEL_PATH = "sound_setting.voice_zoom"
+    const val VOICE_ZOOM_AVAILABILITY_PATH = "sound_setting.voice_zoom.availability"
+    const val VOICE_ZOOM_UNAVAILABLE_REASON_PATH = "sound_setting.voice_zoom.unavailable_reason"
+    const val VIRTUALIZER_PATH = "playback_control.virtualizer"
 
     data class Setting(
         val path: String,
@@ -70,6 +75,22 @@ object GrpcCatalog {
                 "Neural:X" to "DTS Neural:X",
             ),
         ),
+        Setting(
+            VOICE_ZOOM_ON_OFF_PATH,
+            "Voice zoom",
+            "Enhance dialogue when a compatible BRAVIA TV is connected",
+            Kind.TOGGLE,
+            Group.SOUND,
+        ),
+        Setting(
+            VOICE_ZOOM_LEVEL_PATH,
+            "Voice zoom level",
+            null,
+            Kind.LEVEL,
+            Group.SOUND,
+            min = -15,
+            max = 15,
+        ),
         Setting("sound_setting.volume.subwoofer", "Subwoofer level", null, Kind.LEVEL, Group.SOUND, min = -10, max = 10),
         Setting("sound_setting.dts_dialog_control", "DTS Dialog Control", null, Kind.LEVEL, Group.SOUND, min = 0, max = 6),
         Setting("sound_setting.av_sync.arc", "A/V sync (TV ARC)", null, Kind.LEVEL, Group.SOUND, min = 0, max = 300),
@@ -112,9 +133,26 @@ object GrpcCatalog {
         Setting("speaker_connection_setting.connection_status.rl", "Rear left", kind = Kind.READONLY, group = Group.STATUS),
     )
 
-    val allPaths: List<String> = (nowPlaying + settings).map { it.path }.distinct()
+    /** Voice zoom has its own Dialogue control in Sound, so keep it out of generic groups. */
+    val VOICE_ZOOM_PATHS: Set<String> = setOf(
+        VOICE_ZOOM_ON_OFF_PATH,
+        VOICE_ZOOM_LEVEL_PATH,
+        VOICE_ZOOM_AVAILABILITY_PATH,
+        VOICE_ZOOM_UNAVAILABLE_REASON_PATH,
+    )
+
+    private val auxiliaryPaths: List<String> = listOf(
+        VOICE_ZOOM_AVAILABILITY_PATH,
+        VOICE_ZOOM_UNAVAILABLE_REASON_PATH,
+        VIRTUALIZER_PATH,
+    )
+
+    val allPaths: List<String> = ((nowPlaying + settings).map { it.path } + auxiliaryPaths).distinct()
     val writablePaths: Set<String> = settings.filter { it.kind != Kind.READONLY }.map { it.path }.toSet()
     const val TRANSPORT_PATH = "playback_control.playback_command"
+
+    fun groupSettings(group: Group): List<Setting> =
+        settings.filter { it.group == group && it.path !in VOICE_ZOOM_PATHS }
 
     fun setting(path: String): Setting? =
         settings.firstOrNull { it.path == path } ?: nowPlaying.firstOrNull { it.path == path }

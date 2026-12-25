@@ -71,6 +71,8 @@ import dev.sebastiano.bravissima.ui.components.SkeletonGrpcRows
 import dev.sebastiano.bravissima.ui.components.SkeletonPanel
 import dev.sebastiano.bravissima.ui.components.SkeletonSliderRow
 import dev.sebastiano.bravissima.ui.components.SkeletonToggleRow
+import dev.sebastiano.bravissima.ui.components.VerticalSurroundStatusRow
+import dev.sebastiano.bravissima.ui.components.VoiceZoomControl
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
@@ -126,15 +128,16 @@ fun SoundScreen(
     val drcVisible = available(SoundbarFeature.DRC)
     val imaxVisible = available(SoundbarFeature.IMAX_ENHANCED)
     val dualMonoVisible = available(SoundbarFeature.DUAL_MONO)
-    val dialogueVisible = dialogueToggles.isNotEmpty()
+    val dialogueVisible = true
     val lateVisible = lateToggles.isNotEmpty() || drcVisible
-    val surroundVisible = surroundToggles.isNotEmpty() || imaxVisible || dualMonoVisible
+    val surroundVisible = true
 
     @Composable
     fun DialogueContent() {
         dialogueToggles.forEach { feature ->
             FeatureToggleRow(feature, state, enabled) { on -> onSetToggle(feature, on) }
         }
+        VoiceZoomControl(grpcState, pal, onSetGrpcValue)
     }
 
     @Composable
@@ -158,6 +161,7 @@ fun SoundScreen(
         if (dualMonoVisible) {
             SoundChoiceRow(SoundbarFeature.DUAL_MONO, state, enabled) { onSetChoice(SoundbarFeature.DUAL_MONO, it) }
         }
+        VerticalSurroundStatusRow(grpcState, pal)
     }
 
     @Composable
@@ -175,8 +179,8 @@ fun SoundScreen(
 
     @Composable
     fun AuthenticatedContent() {
-        val soundSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SOUND }
-        val speakerSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SPEAKERS }
+        val soundSettings = GrpcCatalog.groupSettings(GrpcCatalog.Group.SOUND)
+        val speakerSettings = GrpcCatalog.groupSettings(GrpcCatalog.Group.SPEAKERS)
         val signedIn = grpcState.connected ||
             (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
         if (grpcState.connected) {
@@ -229,6 +233,7 @@ fun SoundScreen(
                         twoPane = twoPane,
                         pal = pal,
                         grpcState = grpcState,
+                        onSetGrpcValue = onSetGrpcValue,
                         scrollModifier = scrollModifier,
                         contentBottom = contentBottom,
                     )
@@ -397,17 +402,21 @@ private fun SoundConnectingSkeleton(
     twoPane: Boolean,
     pal: SignalColors,
     grpcState: GrpcUiState,
+    onSetGrpcValue: (String, GrpcValue) -> Unit,
     scrollModifier: Modifier,
     contentBottom: androidx.compose.ui.unit.Dp,
 ) {
-    val soundSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SOUND }
-    val speakerSettings = GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.SPEAKERS }
+    val soundSettings = GrpcCatalog.groupSettings(GrpcCatalog.Group.SOUND)
+    val speakerSettings = GrpcCatalog.groupSettings(GrpcCatalog.Group.SPEAKERS)
     val signedIn = grpcState.connected ||
         (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
 
     @Composable
     fun DialoguePanel() {
-        SkeletonPanel("Dialogue") { SkeletonToggleRow("Voice enhancer", pal, showHint = true) }
+        SkeletonPanel("Dialogue") {
+            SkeletonToggleRow("Voice enhancer", pal, showHint = true)
+            VoiceZoomControl(grpcState, pal, onSetGrpcValue)
+        }
     }
 
     @Composable
@@ -425,6 +434,7 @@ private fun SoundConnectingSkeleton(
             SkeletonToggleRow("Sound field", pal, showHint = true)
             SkeletonChoiceRow("IMAX Enhanced", pal)
             SkeletonChoiceRow("Dual mono", pal)
+            VerticalSurroundStatusRow(grpcState, pal)
         }
     }
 
