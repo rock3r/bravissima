@@ -31,6 +31,7 @@ object AppMotion {
     val onboardingHero = tween<Float>(durationMillis = 480, easing = LinearEasing)
     val onboardingIntro = tween<Float>(durationMillis = 2_720, easing = LinearEasing)
     val scanSweep = tween<Float>(durationMillis = 1_200)
+    val onboardingSearchSweep = tween<Float>(durationMillis = 2_400, easing = LinearEasing)
 
     /** Fast-tier duration for third-party text morphing (matches Material fast effects tier). */
     val textMorphDuration: Duration = 200.milliseconds

@@ -24,8 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -61,9 +65,11 @@ import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.motion.AppMotion
-import dev.sebastiano.bravissima.ui.theme.SoundbarLed
-import dev.sebastiano.bravissima.ui.theme.SoundbarLedCore
+import dev.sebastiano.bravissima.ui.theme.CommandLedTone
+import dev.sebastiano.bravissima.ui.theme.SoundbarPowerLed
+import dev.sebastiano.bravissima.ui.theme.SoundbarPowerLedCore
 import java.nio.ByteBuffer
+import kotlinx.coroutines.isActive
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -122,11 +128,14 @@ private data class CameraGeometry(
     val aspect: Float,
     val distance: Float,
 )
+// The bar's front LEDs sit about 2 cm apart: RGB command LED on the left, white power LED right.
+private const val COMMAND_LED_X = 0.582f
+private const val POWER_LED_X = 0.602f
+private const val LED_Y = 0.009f
+private const val LED_Z = 0.0575f
+
 private object SceneCamera {
     const val FOV_Y = 30.0
-    private const val LED_X = 0.590f
-    private const val LED_Y = 0.009f
-    private const val LED_Z = 0.0575f
 
     fun geometry(system: ConnectedSpeakerSystem, aspect: Float, shot: CameraShot): CameraGeometry {
         val aspectNow = aspect.coerceAtLeast(0.1f).toDouble()
@@ -156,7 +165,7 @@ private object SceneCamera {
         return CameraGeometry(eye, Vec3(targetX, targetY, targetZ), aspectNow.toFloat(), distance)
     }
 
-    fun projectLed(geometry: CameraGeometry): Pair<Float, Float>? {
+    fun projectPoint(geometry: CameraGeometry, point: Vec3): Pair<Float, Float>? {
         val eye = geometry.eye
         val target = geometry.target
         var fx = target.x - eye.x
@@ -174,9 +183,9 @@ private object SceneCamera {
         val ux = ry * fz - rz * fy
         val uy = rz * fx - rx * fz
         val uz = rx * fy - ry * fx
-        val vx = LED_X - eye.x
-        val vy = LED_Y - eye.y
-        val vz = LED_Z - eye.z
+        val vx = point.x - eye.x
+        val vy = point.y - eye.y
+        val vz = point.z - eye.z
         val z = vx * fx + vy * fy + vz * fz
         if (z <= 0.001f) return null
         val x = vx * rx + vy * ry + vz * rz
@@ -186,6 +195,9 @@ private object SceneCamera {
         val ndcY = y / (z * tanHalf)
         return (ndcX * 0.5f + 0.5f) to (0.5f - ndcY * 0.5f)
     }
+
+    fun projectLed(geometry: CameraGeometry, ledX: Float): Pair<Float, Float>? =
+        projectPoint(geometry, Vec3(ledX, LED_Y, LED_Z))
 }
 
 private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -286,26 +298,38 @@ private fun onboardingShot(progress: Float): CameraShot = CameraShot(
     stageFit = settleTrack(progress),
 )
 
-/** Project from the same camera as Filament, in stage-local pixels, for both light and burst. */
-internal fun onboardingLedPosition(progress: Float, size: Size): Offset? {
+internal enum class SearchMotif { NONE, SEARCHING, NOT_FOUND }
+
+private fun onboardingPoint(progress: Float, size: Size, point: Vec3): Offset? {
     if (size.isEmpty()) return null
     val geometry = SceneCamera.geometry(
         ConnectedSpeakerSystem.SoundbarOnly, size.width / size.height, onboardingShot(progress),
     )
-    val (x, y) = SceneCamera.projectLed(geometry) ?: return null
+    val (x, y) = SceneCamera.projectPoint(geometry, point) ?: return null
     return Offset(x * size.width, y * size.height)
 }
+
+/** Project the RGB command LED and the white power LED from the Filament camera. */
+internal fun onboardingLedPosition(progress: Float, size: Size): Offset? =
+    onboardingPoint(progress, size, Vec3(COMMAND_LED_X, LED_Y, LED_Z))
+
+internal fun onboardingPowerLedPosition(progress: Float, size: Size): Offset? =
+    onboardingPoint(progress, size, Vec3(POWER_LED_X, LED_Y, LED_Z))
 
 @Composable
 internal fun OnboardingStage(
     progress: () -> Float,
     pulseToken: Int,
+    viewport: () -> Rect,
+    searchMotif: SearchMotif,
     onReady: () -> Unit,
     modifier: Modifier = Modifier,
+    pulseTone: CommandLedTone = CommandLedTone.Green,
 ) {
     val pal = signalColors(SoundbarState())
     val reduced = rememberReducedMotion()
     val pulse = remember { Animatable(0f) }
+    val searchPhase = remember { Animatable(0f) }
     val blink = AppMotion.fastEffects<Float>()
     LaunchedEffect(pulseToken, reduced) {
         if (reduced || pulseToken == 0) {
@@ -315,19 +339,68 @@ internal fun OnboardingStage(
             pulse.animateTo(0f, blink)
         }
     }
+    LaunchedEffect(searchMotif, reduced) {
+        if (reduced || searchMotif != SearchMotif.SEARCHING) {
+            searchPhase.snapTo(0f)
+        } else {
+            while (isActive) {
+                searchPhase.snapTo(0f)
+                searchPhase.animateTo(1f, AppMotion.onboardingSearchSweep)
+            }
+        }
+    }
     Box(modifier.background(pal.bg)) {
-        SceneSurface(pal.bg, onReady) { view -> view.setShot(onboardingShot(progress())) }
+        SceneSurface(pal.bg, onReady) { view ->
+            val rect = viewport()
+            view.setShot(onboardingShot(progress()), rect)
+        }
         Canvas(Modifier.fillMaxSize()) {
             val t = progress()
-            // The producer and Compose can be a frame apart as SurfaceView changes size.
-            if (OnboardingTimeline.settle(t) in 0.001f..0.999f) return@Canvas
-            val brightness = if (reduced) 1f else OnboardingTimeline.led(t) + pulse.value * 0.65f
-            if (brightness <= 0f) return@Canvas
-            val center = onboardingLedPosition(t, size) ?: return@Canvas
-            val radius = 4.dp.toPx() * lerpFloat(2.2f, 1f, OnboardingTimeline.settle(t))
-            drawCircle(SoundbarLed, radius * 2.5f, center, alpha = 0.18f * brightness)
-            drawCircle(SoundbarLed, radius, center, alpha = brightness)
-            drawCircle(SoundbarLedCore, radius * 0.55f, center, alpha = brightness)
+            val rect = viewport()
+            if (rect.width <= 0f || rect.height <= 0f) return@Canvas
+            val localSize = Size(rect.width, rect.height)
+            clipRect(rect.left, rect.top, rect.right, rect.bottom) {
+                val settle = OnboardingTimeline.settle(t)
+                val radius = 1.8.dp.toPx() * lerpFloat(2.0f, 1f, settle)
+                onboardingPowerLedPosition(t, localSize)?.let { p ->
+                    val c = Offset(rect.left + p.x, rect.top + p.y)
+                    drawCircle(SoundbarPowerLed, radius * 2.6f, c, alpha = 0.12f)
+                    drawCircle(SoundbarPowerLed, radius * 0.9f, c, alpha = 0.85f)
+                    drawCircle(SoundbarPowerLedCore, radius * 0.45f, c, alpha = 0.95f)
+                }
+                val brightness = if (reduced) 1f else
+                    (OnboardingTimeline.led(t) + pulse.value * 0.85f).coerceIn(0f, 1f)
+                if (brightness > 0f) {
+                    onboardingLedPosition(t, localSize)?.let { p ->
+                        val c = Offset(rect.left + p.x, rect.top + p.y)
+                        drawCircle(pulseTone.glow, radius * 2.6f, c, alpha = 0.18f * brightness)
+                        drawCircle(pulseTone.glow, radius, c, alpha = brightness)
+                        drawCircle(pulseTone.core, radius * 0.55f, c, alpha = brightness)
+                    }
+                }
+                if (searchMotif != SearchMotif.NONE) {
+                    val base = onboardingPoint(t, localSize, Vec3(0f, 0.072f, 0f))
+                    if (base != null) {
+                        val drift = if (searchMotif == SearchMotif.SEARCHING && !reduced) {
+                            sin(searchPhase.value * 2.0 * Math.PI).toFloat() * rect.width * 0.12f
+                        } else 0f
+                        val c = Offset(
+                            rect.left + base.x + drift,
+                            rect.top + base.y - 20.dp.toPx(),
+                        )
+                        val alpha = if (searchMotif == SearchMotif.SEARCHING) 1f else 0.62f
+                        val ring = 10.5.dp.toPx()
+                        val stroke = 2.4.dp.toPx()
+                        drawCircle(pal.accent, ring, c, alpha = alpha, style = Stroke(stroke))
+                        drawLine(
+                            pal.accent,
+                            Offset(c.x + ring * 0.70f, c.y + ring * 0.70f),
+                            Offset(c.x + ring * 1.72f, c.y + ring * 1.72f),
+                            strokeWidth = stroke, cap = StrokeCap.Round, alpha = alpha,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -441,6 +514,9 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
     private var system = ConnectedSpeakerSystem.SoundbarOnly
     private var shot = CameraShot(-22f, 13f, 1f, 0f, 0.032f)
     private var aspect = 1f
+    private var viewport: Rect? = null
+    private var surfaceWidth = 0
+    private var surfaceHeight = 0
     private var backgroundColor = 0xFFECEAE3.toInt()
     private var attached = false
     private var dirty = true
@@ -478,15 +554,19 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
             focusX = 0f,
             focusY = if (system.hasAccessories) 0.16f else 0.032f,
         )
-        if (shot == next) return
+        if (shot == next && viewport == null) return
         shot = next
+        viewport = null
+        applyViewport()
         updateCamera()
         requestRender()
     }
 
-    fun setShot(next: CameraShot) {
-        if (shot == next) return
+    fun setShot(next: CameraShot, nextViewport: Rect? = null) {
+        if (shot == next && viewport == nextViewport) return
         shot = next
+        viewport = nextViewport
+        applyViewport()
         updateCamera()
         requestRender()
     }
@@ -625,13 +705,45 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
 
     private fun updateCamera() {
         val cam = camera ?: return
-        val geom = SceneCamera.geometry(system, aspect, shot)
-        cam.setProjection(SceneCamera.FOV_Y, geom.aspect.toDouble(), 0.05, 20.0, Camera.Fov.VERTICAL)
+        val rect = viewport
+        val effectiveAspect = rect?.let {
+            if (it.width > 0f && it.height > 0f) it.width / it.height else aspect
+        } ?: aspect
+        val geom = SceneCamera.geometry(system, effectiveAspect, shot)
+        if (rect != null && surfaceWidth > 0 && surfaceHeight > 0) {
+            // Render into a sub-rectangle via an off-centre custom projection while keeping
+            // Filament's viewport full-screen, so its clear colour fills the whole surface.
+            val width = rect.width.coerceAtLeast(1f)
+            val height = rect.height.coerceAtLeast(1f)
+            val matrix = FloatArray(16)
+            Matrix.perspectiveM(matrix, 0, SceneCamera.FOV_Y.toFloat(), width / height, 0.05f, 20f)
+            val sx = width / surfaceWidth
+            val sy = height / surfaceHeight
+            val tx = 2f * rect.left / surfaceWidth + sx - 1f
+            val ty = 1f - 2f * rect.top / surfaceHeight - sy
+            for (column in 0..3) {
+                val row0 = matrix[column * 4 + 0]
+                val row1 = matrix[column * 4 + 1]
+                val row3 = matrix[column * 4 + 3]
+                matrix[column * 4 + 0] = sx * row0 + tx * row3
+                matrix[column * 4 + 1] = sy * row1 + ty * row3
+            }
+            cam.setCustomProjection(DoubleArray(16) { matrix[it].toDouble() }, 0.05, 20.0)
+        } else {
+            cam.setProjection(SceneCamera.FOV_Y, geom.aspect.toDouble(), 0.05, 20.0, Camera.Fov.VERTICAL)
+        }
         cam.lookAt(
             geom.eye.x.toDouble(), geom.eye.y.toDouble(), geom.eye.z.toDouble(),
             geom.target.x.toDouble(), geom.target.y.toDouble(), geom.target.z.toDouble(),
             0.0, 1.0, 0.0,
         )
+    }
+
+    /** Filament always owns the full fixed-size surface; the animated stage is a camera projection. */
+    private fun applyViewport() {
+        val v = view ?: return
+        if (surfaceWidth <= 0 || surfaceHeight <= 0) return
+        v.viewport = Viewport(0, 0, surfaceWidth, surfaceHeight)
     }
 
     private fun applyClearColor() {
@@ -760,8 +872,10 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
 
     override fun onResized(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
+        surfaceWidth = width
+        surfaceHeight = height
         aspect = width.toFloat() / height.toFloat()
-        view?.viewport = Viewport(0, 0, width, height)
+        applyViewport()
         updateCamera()
         requestRender()
     }

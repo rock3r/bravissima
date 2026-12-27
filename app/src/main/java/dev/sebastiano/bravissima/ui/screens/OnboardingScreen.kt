@@ -1,6 +1,5 @@
 package dev.sebastiano.bravissima.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -61,6 +59,7 @@ import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
 import dev.sebastiano.bravissima.ui.components.ConsoleArrow
 import dev.sebastiano.bravissima.ui.components.ConsolePanel
 import dev.sebastiano.bravissima.ui.components.ConsoleScanRule
+import dev.sebastiano.bravissima.ui.components.SearchMotif
 import dev.sebastiano.bravissima.ui.components.ConsoleTextField
 import dev.sebastiano.bravissima.ui.components.SetupPanes
 import dev.sebastiano.bravissima.ui.components.SignalColors
@@ -73,9 +72,10 @@ import kotlinx.coroutines.delay
 private data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
 
 @Composable
-fun OnboardingScreen(
+internal fun OnboardingScreen(
     vm: BravissimaViewModel,
     onStepComplete: () -> Unit,
+    onSearchMotifChange: (SearchMotif) -> Unit = {},
 ) {
     val discovered by vm.discovered.collectAsStateWithLifecycle()
     val scanning by vm.discoveryActive.collectAsStateWithLifecycle()
@@ -153,6 +153,13 @@ fun OnboardingScreen(
         searching = searchPending || scanning || scanRunning,
         hitCount = hits.size,
     )
+    val searchMotif = when (linkState) {
+        LinkState.SEARCHING -> SearchMotif.SEARCHING
+        LinkState.NOT_FOUND -> SearchMotif.NOT_FOUND
+        LinkState.FOUND, LinkState.CONNECTING -> SearchMotif.NONE
+    }
+    SideEffect { onSearchMotifChange(searchMotif) }
+    DisposableEffect(Unit) { onDispose { onSearchMotifChange(SearchMotif.NONE) } }
     SetupPanes(
         overview = {
             SignalText(
@@ -253,7 +260,6 @@ private fun LocalLinkPanel(
     pal: SignalColors,
     onRetrySearch: () -> Unit,
 ) {
-    val linked = state == LinkState.FOUND || state == LinkState.CONNECTING
     val status = when (state) {
         LinkState.SEARCHING -> "SEARCHING"
         LinkState.NOT_FOUND -> "NOT FOUND"
@@ -280,15 +286,6 @@ private fun LocalLinkPanel(
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-            Image(
-                painter = painterResource(
-                    if (linked) R.drawable.onboarding_illustration_connected
-                    else R.drawable.onboarding_illustration_search,
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(116.dp),
-            )
             when (state) {
                 LinkState.SEARCHING, LinkState.CONNECTING -> key(state) { ConsoleScanRule(pal) }
                 LinkState.NOT_FOUND -> {

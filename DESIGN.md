@@ -153,11 +153,14 @@ while `manuallink_state` is active; the wireless frequency band stays editable t
 ## Onboarding
 
 Onboarding is a short film in the console language, not a stack of stock Material forms:
-no wordmark row; a single Filament stage performs a close-up pan across the HT-A9000,
-pauses at the right-end command LED, blinks it and fires a full-screen burst, then settles
-into a persistent bottom slot while the permission page fades in. Later steps keep the
-stage at the bottom and blink the green LED when a step completes. The final handoff to
-Remote is a lightweight Canvas silhouette travelling from the onboarding slot to the live
-Remote scene (never a second opaque Filament surface). Discovery uses literal Nano Banana 3
-SVG illustrations — soundbar + magnifier while searching/not found, remote↔soundbar link
-when found/connecting — inside one stateful LOCAL LINK panel.
+no wordmark row; one fixed full-screen Filament stage behind the page performs a close-up
+pan across the HT-A9000, pauses at the right-end command LED, blinks it and fires a
+full-screen burst, then an animated camera projection settles the scene into a persistent
+bottom slot while the permission page fades in. Later steps keep the stage at the bottom
+and blink the RGB command LED green when a step completes; a tiny white power LED sits
+roughly 2 cm to its right. The RGB command LED is prepared for white normal commands, green
+paired, red errors and blue Bluetooth pairing. The final handoff to Remote is a lightweight
+Canvas silhouette travelling from the onboarding slot to the live Remote scene (never a
+second opaque Filament surface). Discovery uses one stateful LOCAL LINK panel with a looping
+scan rule; the searching magnifier is drawn over the live 3D soundbar instead of a separate
+soundbar illustration.

@@ -134,6 +134,7 @@ import dev.sebastiano.bravissima.ui.components.ConsolePanel
 import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
 import dev.sebastiano.bravissima.ui.components.OnboardingStage
 import dev.sebastiano.bravissima.ui.components.OnboardingTimeline
+import dev.sebastiano.bravissima.ui.components.SearchMotif
 import dev.sebastiano.bravissima.ui.components.SetupPanes
 import dev.sebastiano.bravissima.ui.components.SignalColors
 import dev.sebastiano.bravissima.ui.components.SignalFieldArt
@@ -154,6 +155,7 @@ import dev.sebastiano.bravissima.ui.screens.rememberSettingsState
 import dev.sebastiano.bravissima.ui.theme.BravissimaSystemBarsEffect
 import dev.sebastiano.bravissima.ui.theme.SoundbarLed
 import dev.sebastiano.bravissima.ui.theme.SoundbarLedCore
+import dev.sebastiano.bravissima.ui.theme.SoundbarPowerLed
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -223,6 +225,7 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
     var remoteBounds by remember { mutableStateOf<Rect?>(null) }
     var pulseToken by remember { mutableIntStateOf(0) }
     var firstFrame by remember { mutableStateOf(false) }
+    var searchMotif by remember { mutableStateOf(SearchMotif.NONE) }
     val stageReady = stageBounds != null && heroBottom != null
     LaunchedEffect(stageReady, hasLocalNetwork, permissionDenied, reduced) {
         if (hasLocalNetwork || permissionDenied || reduced) {
@@ -262,11 +265,35 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
             stageBounds = null
             remoteBounds = null
             pulseToken = 0
+            searchMotif = SearchMotif.NONE
         }
     }
 
+    val playing by remember { derivedStateOf { intro.value < 1f } }
+    val skipScope = rememberCoroutineScope()
+
     Box(Modifier.fillMaxSize()) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        val rest = stageBounds
+        val target = remoteBounds
+        val start = rest?.copy(top = minOf(heroBottom ?: rest.top, rest.top))
+        if (setup && rest != null && start != null) {
+            val viewport: () -> Rect = { lerp(start, rest, OnboardingTimeline.settle(intro.value)) }
+            // One fixed full-screen surface sits behind the setup page. The Filament camera
+            // projection (not the SurfaceView) animates, so no surface is reallocated per frame
+            // and the clear colour continues to fill the whole screen without seams.
+            OnboardingStage(
+                progress = { intro.value },
+                pulseToken = pulseToken,
+                viewport = viewport,
+                searchMotif = searchMotif,
+                onReady = { firstFrame = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = if (setup) Color.Transparent else MaterialTheme.colorScheme.surface,
+        ) {
             when {
                 setup -> BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val height = minOf(136.dp, maxHeight * 0.22f)
@@ -289,7 +316,11 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
                                 },
                             )
                         } else {
-                            OnboardingScreen(vm = vm, onStepComplete = { pulseToken++ })
+                            OnboardingScreen(
+                                vm = vm,
+                                onStepComplete = { pulseToken++ },
+                                onSearchMotifChange = { if (searchMotif != it) searchMotif = it },
+                            )
                         }
                     }
                     Spacer(
@@ -304,37 +335,32 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
                 )
             }
         }
-        val rest = stageBounds
-        val target = remoteBounds
-        if (rest != null && setup) {
-            val start = rest.copy(top = minOf(heroBottom ?: rest.top, rest.top))
-            val scope = rememberCoroutineScope()
-            val playing by remember { derivedStateOf { intro.value < 1f } }
-            OnboardingStage(
-                progress = { intro.value },
-                pulseToken = pulseToken,
-                onReady = { firstFrame = true },
-                modifier = Modifier.layout { measurable, constraints ->
-                    // The actual viewport must resize so Filament can update its projection.
-                    val rect = lerp(start, rest, OnboardingTimeline.settle(intro.value))
-                    val scene = measurable.measure(
-                        Constraints.fixed(
-                            rect.width.roundToInt().coerceAtLeast(1),
-                            rect.height.roundToInt().coerceAtLeast(1),
-                        ),
-                    )
+        if (setup && rest != null) {
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val width = rest.width.roundToInt().coerceAtLeast(1)
+                    val height = rest.height.roundToInt().coerceAtLeast(1)
+                    val node = measurable.measure(Constraints.fixed(width, height))
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        scene.place(rect.left.roundToInt(), rect.top.roundToInt())
+                        node.place(rest.left.roundToInt(), rest.top.roundToInt())
                     }
-                }.then(
-                    if (playing) Modifier.clickable(onClickLabel = "Skip introduction") {
-                        scope.launch { intro.snapTo(1f) }
-                    } else Modifier,
-                ).clearAndSetSemantics {
+                }.clearAndSetSemantics {
                     role = Role.Image
                     contentDescription = "BRAVIA Theatre Bar 9 soundbar"
                 },
             )
+            if (playing) {
+                val skipInteraction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = skipInteraction,
+                        indication = null,
+                        onClickLabel = "Skip introduction",
+                    ) { skipScope.launch { intro.snapTo(1f) } },
+                )
+            }
+        }
+        if (setup && rest != null && start != null) {
             if (playing) MagicBurstOverlay(progress = { intro.value }, stage = start)
         } else if (handoff && rest != null && target != null) {
             SoundbarHandoff(rest, target) { travel.value }
@@ -358,7 +384,9 @@ private fun SoundbarHandoff(from: Rect, to: Rect, progress: () -> Float) {
                 pal.sub, center - Offset(width, height) * 0.5f, Size(width, height),
                 CornerRadius(height * 0.2f), alpha = opacity,
             )
-            drawCircle(SoundbarLed, height * 0.14f, center + Offset(width * 0.46f, 0f), alpha = opacity)
+            val dot = height * 0.13f
+            drawCircle(SoundbarPowerLed, dot, center + Offset(width * 0.466f, 0f), alpha = opacity)
+            drawCircle(SoundbarLed, dot, center + Offset(width * 0.450f, 0f), alpha = opacity)
         }
     }
 }

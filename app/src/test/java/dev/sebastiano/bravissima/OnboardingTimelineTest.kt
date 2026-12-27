@@ -3,6 +3,7 @@ package dev.sebastiano.bravissima
 import androidx.compose.ui.geometry.Size
 import dev.sebastiano.bravissima.ui.components.OnboardingTimeline
 import dev.sebastiano.bravissima.ui.components.onboardingLedPosition
+import dev.sebastiano.bravissima.ui.components.onboardingPowerLedPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,5 +35,15 @@ class OnboardingTimelineTest {
             assertEquals(1f, reveal(1f), 0f)
             assertTrue(led(1f) > 0f)
         }
+    }
+
+    @Test
+    fun commandLedSitsLeftOfPowerLedAtTheRestingFrame() {
+        val size = Size(1080f, 357f)
+        val command = checkNotNull(onboardingLedPosition(1f, size))
+        val power = checkNotNull(onboardingPowerLedPosition(1f, size))
+        assertTrue(command.x < power.x)
+        assertTrue(power.x - command.x in 4f..24f)
+        assertTrue(command.y in 0f..size.height && power.y in 0f..size.height)
     }
 }

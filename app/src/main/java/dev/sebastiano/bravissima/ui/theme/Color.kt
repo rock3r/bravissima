@@ -7,6 +7,16 @@ import androidx.compose.ui.graphics.Color
 // Hardware light, independent of the console's theme or wallpaper palette.
 internal val SoundbarLed = Color(0xFF48F573)
 internal val SoundbarLedCore = Color(0xFFD9FFE2)
+internal val SoundbarPowerLed = Color(0xFFF5F1E6)
+internal val SoundbarPowerLedCore = Color(0xFFFFFFFF)
+
+/** The bar's RGB command LED: white for commands, green when paired, red for errors, blue for pairing. */
+internal enum class CommandLedTone(val glow: Color, val core: Color) {
+    White(Color(0xFFF5F1E6), Color(0xFFFFFFFF)),
+    Green(SoundbarLed, SoundbarLedCore),
+    Red(Color(0xFFFF4B3E), Color(0xFFFFD6D0)),
+    Blue(Color(0xFF3F8CFF), Color(0xFFD6E8FF)),
+}
 
 // Foundation: warm aluminium / graphite instrument.
 // Signal orange is reserved for live state and action; amber is the dark-room lamp.

@@ -1,5 +1,7 @@
 package dev.sebastiano.bravissima.ui.components
 
+import kotlinx.coroutines.isActive
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -136,7 +138,14 @@ internal fun ConsoleScanRule(pal: SignalColors) {
     val reduced = rememberReducedMotion()
     val sweep = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(reduced) {
-        if (reduced) sweep.snapTo(1f) else sweep.animateTo(1f, AppMotion.scanSweep)
+        if (reduced) {
+            sweep.snapTo(1f)
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            sweep.snapTo(0f)
+            sweep.animateTo(1f, AppMotion.scanSweep)
+        }
     }
     Canvas(Modifier.fillMaxWidth().height(3.dp)) {
         val t = sweep.value
