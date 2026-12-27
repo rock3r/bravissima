@@ -149,3 +149,15 @@ connection status, model and firmware (signed-in gRPC only; grayed "Requires log
 signed out). Linking uses `start_manuallink_enum` (`add_all` / `replace_sw` / `replace_rear`)
 behind a destructive-action confirmation, then `complete_manuallink` / `cancel_manuallink`
 while `manuallink_state` is active; the wireless frequency band stays editable there.
+
+## Onboarding
+
+Onboarding is a short film in the console language, not a stack of stock Material forms:
+no wordmark row; a single Filament stage performs a close-up pan across the HT-A9000,
+pauses at the right-end command LED, blinks it and fires a full-screen burst, then settles
+into a persistent bottom slot while the permission page fades in. Later steps keep the
+stage at the bottom and blink the green LED when a step completes. The final handoff to
+Remote is a lightweight Canvas silhouette travelling from the onboarding slot to the live
+Remote scene (never a second opaque Filament surface). Discovery uses literal Nano Banana 3
+SVG illustrations — soundbar + magnifier while searching/not found, remote↔soundbar link
+when found/connecting — inside one stateful LOCAL LINK panel.
