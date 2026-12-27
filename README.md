@@ -6,20 +6,20 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v1.4.6**. Every accountless feature verified on the HT-A9000 is implemented:
-> all TCP 33336 controls/settings, read-only HTTP 54545 management diagnostics (Wi-Fi/IP/
-> DNS/MAC/AirPlay), mDNS + manual/subnet discovery, External Control consent/revocation,
-> and the adaptive Material 3 Expressive app with Quick Settings tiles, popup sheet and
-> Glance widget. Polished from synthetic UXR/UXD panels, verified on the BRAVIA Theatre Bar 9
-> and Android 16/17 emulators, motion audited, and signed for local release. The authenticated
-> gRPC plane (Sony Seeds keys), Sound Field Optimization, firmware update flow and TV control
-> are intentionally phase 2 / out of v1 scope. An optional **Sony account sign-in** mode
-> (OAuth PKCE, automatic in-app **and WorkManager background** session-key refresh, or manual key import fallback) adds now-playing/
-> transport and extended sound/speaker settings; credentials are Keystore-encrypted and the
-> default accountless mode never calls Sony cloud services. See `docs/protocol/grpc.md`.
-> See [`docs/scoping.md`](docs/scoping.md), [`docs/roadmap.md`](docs/roadmap.md),
-> [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md), and
-> [`docs/ux/uxd-panel-2026-12-19.md`](docs/ux/uxd-panel-2026-12-19.md).
+> Status: **v2.0.0 — Signal Console**. A bold redesign of Bravissima in warm anodised
+> aluminium and signal orange: a rebuilt Remote with a live Filament 3D speaker scene, a
+> cinematic 3D onboarding intro, a new discovery flow with direct IPv4 and subnet-range
+> scanning, Wireless speakers management, updated adaptive icon, and the full accountless
+> feature set (all TCP 33336 controls/settings, HTTP 54545 diagnostics, mDNS + manual
+> discovery, External Control consent/revocation, Quick Settings tiles, popup sheet and
+> Glance widgets). Verified on the BRAVIA Theatre Bar 9 and Android 16/17 emulators. The
+> authenticated gRPC plane (Sony Seeds keys) adds now-playing/transport and extended
+> sound/speaker settings (Voice Zoom, HDMI A/V sync, speaker link management); credentials
+> are Keystore-encrypted and the default accountless mode never calls Sony cloud services.
+> Sound Field Optimization, firmware update flow and TV control remain phase 2 / out of
+> scope. See `docs/protocol/grpc.md`, [`docs/scoping.md`](docs/scoping.md),
+> [`docs/roadmap.md`](docs/roadmap.md), [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md),
+> and [`docs/ux/uxd-panel-2026-12-19.md`](docs/ux/uxd-panel-2026-12-19.md).
 
 ## Why this exists
 
@@ -28,14 +28,27 @@ the soundbar is on your LAN, and is frustrating to use for ordinary control. Bra
 replaces it with a native, accountless Android app plus widgets and Quick Settings
 surfaces.
 
+## Screenshots
+
+<p align="center">
+  <img src="https://static.sebastiano.dev/public/e12e9613-e57e-45b3-a9c6-a998ca5a7fd1.png" width="31%" alt="Remote with connected 3D soundbar">
+  <img src="https://static.sebastiano.dev/public/0cc1563d-3692-41e9-80c5-2171bcbd28c1.png" width="31%" alt="Sound console">
+  <img src="https://static.sebastiano.dev/public/45a7d024-ce7d-4415-98b0-639d1a54134c.png" width="31%" alt="Settings">
+</p>
+<p align="center">
+  <img src="https://static.sebastiano.dev/public/9ff9921a-3277-46a4-a35e-66e558238d1d.png" width="31%" alt="Onboarding search with 3D soundbar">
+  <img src="https://static.sebastiano.dev/public/c7a476cc-94e3-4eb7-bc97-2c16b85130e4.png" width="31%" alt="Search options bottom sheet">
+</p>
+
 ## Hard requirements
 
 1. **No Sony account** to discover, enable, configure or control the soundbar.
 2. **Works across VLANs.** The phone and soundbar can sit on different VLANs/subnets;
-   unicast LAN traffic across the routed boundary works. mDNS discovery stops after a short window and
-   the onboarding screen offers manual IP entry plus an on-request /24 subnet probe (TCP
-   33336 `system.modeltype`) for networks without an mDNS reflector; once connected, the
-   device is remembered and reconnects automatically.
+   unicast LAN traffic across the routed boundary works. mDNS discovery runs first; when it
+   finds nothing, the **Search again | gear** split button opens a bottom sheet with direct
+   IPv4 entry or a subnet probe (TCP 33336 `system.modeltype`) over `/22`–`/30` ranges
+   (default `/24`), for networks without an mDNS reflector; once connected, the device is
+   remembered and reconnects automatically.
 3. **Widgets + Quick Settings toggles and popups** for fast everyday control.
 4. **Feature parity** with the official app, to the maximum extent the device exposes
    without Sony cloud credentials (see the parity matrix in `docs/scoping.md` for the
