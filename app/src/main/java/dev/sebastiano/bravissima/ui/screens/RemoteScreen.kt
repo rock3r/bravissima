@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -207,7 +209,6 @@ fun RemoteScreen(
                 ) {
                     if (!connected) {
                         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
-                            RemoteConnectingProgress(pal)
                             RemoteVolumeSkeleton(
                                 pal = pal,
                                 connecting = connecting,
@@ -451,15 +452,6 @@ private fun ShortcutsBlock(
     }
 }
 
-@Composable
-private fun RemoteConnectingProgress(pal: SignalColors) {
-    LinearProgressIndicator(
-        modifier = Modifier.fillMaxWidth().height(3.dp),
-        color = pal.accent,
-        trackColor = pal.line,
-    )
-}
-
 /** Wide (tablet/foldable) loading layout mirrors the connected volume pane + controls pane. */
 @Composable
 private fun RemoteWideConnecting(
@@ -475,7 +467,6 @@ private fun RemoteWideConnecting(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(paneWidth), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            RemoteConnectingProgress(pal)
             RemoteVolumeSkeleton(pal, connecting, height = faderHeight)
         }
         Column(
@@ -527,27 +518,20 @@ private fun RemoteVolumeSkeleton(
                     )
                 }
             }
-            Column(
-                modifier = Modifier.width(118.dp).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Box(
+                modifier = Modifier.width(118.dp).fillMaxHeight()
+                    .clearAndSetSemantics {
+                        contentDescription = "Volume, loading"
+                        disabled()
+                    },
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.width(4.dp).fillMaxHeight(0.86f)
-                            .background(pal.line.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
-                    )
-                    Box(
-                        Modifier.align(Alignment.Center)
-                            .padding(top = 16.dp)
-                            .size(width = 58.dp, height = 26.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(pal.panel)
-                            .border(1.dp, pal.line, RoundedCornerShape(4.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SkeletonBlock(Modifier.width(34.dp).height(4.dp))
-                    }
-                }
+                SignalVolumeFader(
+                    value = 50,
+                    enabled = false,
+                    colors = pal,
+                    onCommit = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
         Row(

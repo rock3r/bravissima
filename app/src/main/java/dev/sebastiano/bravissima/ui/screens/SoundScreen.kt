@@ -65,7 +65,6 @@ import dev.sebastiano.bravissima.ui.FeatureLabels
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
 import dev.sebastiano.bravissima.ui.components.ConnectedChoiceGrid
 import dev.sebastiano.bravissima.ui.components.ConnectingProgressLine
-import dev.sebastiano.bravissima.ui.components.ConnectingProgressRule
 import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
 import dev.sebastiano.bravissima.ui.components.SkeletonGrpcRows
 import dev.sebastiano.bravissima.ui.components.SkeletonPanel
@@ -471,7 +470,6 @@ private fun SoundConnectingSkeleton(
                     .verticalScroll(rememberScrollState()).padding(bottom = contentBottom),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                ConnectingProgressRule()
                 DialoguePanel()
                 LatePanel()
                 AdditionalPanels()
@@ -492,7 +490,6 @@ private fun SoundConnectingSkeleton(
                 .padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = contentBottom),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ConnectingProgressRule()
             DialoguePanel()
             LatePanel()
             SurroundPanel()

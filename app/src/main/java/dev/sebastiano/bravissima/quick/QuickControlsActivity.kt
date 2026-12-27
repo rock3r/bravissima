@@ -73,7 +73,6 @@ import dev.sebastiano.bravissima.MainActivity
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.ui.components.BravissimaTopBar
-import dev.sebastiano.bravissima.ui.components.ConnectingProgressRule
 import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
 import dev.sebastiano.bravissima.ui.components.SkeletonKey
 import dev.sebastiano.bravissima.ui.components.SkeletonSliderRow
@@ -311,7 +310,6 @@ private fun QuickControlsContent(
             return@Column
         }
         if (!connected && state.features.isEmpty()) {
-            ConnectingProgressRule()
             SkeletonSliderRow("Volume", pal)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SignalSectionLabel("INPUT", pal)
