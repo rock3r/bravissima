@@ -2,6 +2,7 @@
 
 ## Unreleased — bold redesign (branch `bold-redesign`, not yet released)
 
+- **Standby fader:** disabled volume fader thumb no longer uses a translucent fill that let the rail and ticks show through (looking broken). In standby/disabled it is now an opaque ghost key with a hairline outline and centred grip, so the saved level reads as intentionally locked rather than glitched.
 - **New adaptive icon:** Nano Banana 3 (Gemini image model) explored the mark in SVG; the chosen direction is a live-orange field orb emitting two bold sound waves over a cream anodised soundbar slab with a burnt-orange slot, on flat warm graphite. Replaces the detailed orb/pill/waves icon with a bolder, 48 dp-legible mark, adds Android 13+ monochrome themed-icon support, and keeps the artwork inside the adaptive safe zone. Source SVG is in `docs/ux/bold-redesign/app-icon.svg`.
 - **New visual world — Signal Console:** warm anodised aluminium + burnt signal orange (light),
   warm graphite + amber lamp (dark); brand palette is now the default and wallpaper colours

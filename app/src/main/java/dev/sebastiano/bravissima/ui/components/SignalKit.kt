@@ -639,15 +639,47 @@ fun SignalVolumeFader(
             drawLine(activeColor, Offset(railX, bottom), Offset(railX, knobY), strokeWidth = 8.dp.toPx(), cap = StrokeCap.Butt)
             val knobW = 58.dp.toPx()
             val knobH = 22.dp.toPx()
-            drawRoundRect(
-                color = if (enabled) colors.ink else colors.sub.copy(alpha = 0.55f),
-                topLeft = Offset(railX - knobW / 2f, knobY - knobH / 2f),
-                size = Size(knobW, knobH),
-                cornerRadius = CornerRadius(if (preview != null) 11.dp.toPx() else 3.dp.toPx()),
-            )
+            val knobTopLeft = Offset(railX - knobW / 2f, knobY - knobH / 2f)
+            val knobSize = Size(knobW, knobH)
             if (enabled) {
+                drawRoundRect(
+                    color = colors.ink,
+                    topLeft = knobTopLeft,
+                    size = knobSize,
+                    cornerRadius = CornerRadius(if (preview != null) 11.dp.toPx() else 3.dp.toPx()),
+                )
                 drawLine(colors.bg, Offset(railX - 10.dp.toPx(), knobY - 4.dp.toPx()), Offset(railX + 10.dp.toPx(), knobY - 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
                 drawLine(colors.bg, Offset(railX - 10.dp.toPx(), knobY + 4.dp.toPx()), Offset(railX + 10.dp.toPx(), knobY + 4.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            } else {
+                val radius = CornerRadius(3.dp.toPx())
+                // Opaque body first: translucent fills let the rail and ticks bleed
+                // through the thumb, which reads as broken when the bar is off.
+                drawRoundRect(
+                    color = colors.panel,
+                    topLeft = knobTopLeft,
+                    size = knobSize,
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = colors.sub.copy(alpha = 0.18f),
+                    topLeft = knobTopLeft,
+                    size = knobSize,
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = colors.line,
+                    topLeft = knobTopLeft,
+                    size = knobSize,
+                    cornerRadius = radius,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                drawLine(
+                    colors.sub.copy(alpha = 0.4f),
+                    Offset(railX - 8.dp.toPx(), knobY),
+                    Offset(railX + 8.dp.toPx(), knobY),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
             }
         }
     }
