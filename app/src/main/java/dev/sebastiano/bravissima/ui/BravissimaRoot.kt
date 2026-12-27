@@ -142,6 +142,7 @@ import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
 import dev.sebastiano.bravissima.ui.components.SignalText
 import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.components.animatedSignalColors
+import dev.sebastiano.bravissima.ui.components.consoleKeySurface
 import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
 import dev.sebastiano.bravissima.ui.components.onboardingLedPosition
 import dev.sebastiano.bravissima.ui.components.rememberReducedMotion
@@ -1028,15 +1029,22 @@ private fun BravissimaNavItem(
         label = "nav-key-corner",
     )
     val shape = RoundedCornerShape(corner)
-    val bg = if (selected) colors.ink else if (pressed) colors.panelHigh else Color.Transparent
+    val bg = if (selected) colors.ink else if (pressed) colors.panelHigh else colors.panel
     val fg = if (selected) colors.bg else colors.ink
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .bravissimaFocusRing(source, corner)
-            .graphicsLayer { this.shape = shape; clip = true }
-            .background(bg)
-            .border(1.dp, if (selected) Color.Transparent else colors.line, shape)
+            .consoleKeySurface(
+                fill = bg,
+                colors = colors,
+                corner = corner,
+                pressed = pressed,
+                enabled = true,
+                borderColor = if (selected) null else colors.line,
+                borderWidth = 1.dp,
+            )
+            .clip(shape)
             .selectable(
                 selected = selected,
                 role = Role.Tab,

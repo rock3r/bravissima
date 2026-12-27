@@ -94,6 +94,7 @@ import dev.sebastiano.bravissima.ui.components.SignalColors
 import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
 import dev.sebastiano.bravissima.ui.components.SignalText
 import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
+import dev.sebastiano.bravissima.ui.components.consoleKeySurface
 import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.theme.MonoFontFamily
@@ -363,8 +364,18 @@ private fun SplitSearchAction(
         Box(
             Modifier.weight(1f).heightIn(min = 52.dp)
                 .bravissimaFocusRing(searchSource, 6.dp)
-                .background(if (searchPressed && searchEnabled) pal.panelHigh else pal.panel, leftShape)
-                .border(1.dp, if (searchEnabled) pal.ink.copy(alpha = 0.55f) else pal.line, leftShape)
+                .consoleKeySurface(
+                    fill = if (searchPressed && searchEnabled) pal.panelHigh else pal.panel,
+                    colors = pal,
+                    corner = 6.dp,
+                    topEnd = 0.dp,
+                    bottomEnd = 0.dp,
+                    pressed = searchPressed,
+                    enabled = searchEnabled,
+                    borderColor = if (searchEnabled) pal.ink.copy(alpha = 0.55f) else pal.line,
+                    borderWidth = 1.dp,
+                )
+                .clip(leftShape)
                 .clickable(
                     enabled = searchEnabled,
                     role = Role.Button,
@@ -388,8 +399,18 @@ private fun SplitSearchAction(
         Box(
             Modifier.width(58.dp).heightIn(min = 52.dp)
                 .bravissimaFocusRing(optionsSource, 6.dp)
-                .background(if (optionsPressed && optionsEnabled) pal.panelHigh else pal.panel, rightShape)
-                .border(1.dp, if (optionsEnabled) pal.ink.copy(alpha = 0.55f) else pal.line, rightShape)
+                .consoleKeySurface(
+                    fill = if (optionsPressed && optionsEnabled) pal.panelHigh else pal.panel,
+                    colors = pal,
+                    corner = 6.dp,
+                    topStart = 0.dp,
+                    bottomStart = 0.dp,
+                    pressed = optionsPressed,
+                    enabled = optionsEnabled,
+                    borderColor = if (optionsEnabled) pal.ink.copy(alpha = 0.55f) else pal.line,
+                    borderWidth = 1.dp,
+                )
+                .clip(rightShape)
                 .clickable(
                     enabled = optionsEnabled,
                     role = Role.Button,
@@ -688,11 +709,16 @@ private fun PrefixChoice(
     Box(
         modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 62.dp)
             .bravissimaFocusRing(interaction, corner)
-            .background(
-                if (selected) pal.accent else if (pressed && enabled) pal.panelHigh else pal.panel,
-                shape,
+            .consoleKeySurface(
+                fill = if (selected) pal.accent else if (pressed && enabled) pal.panelHigh else pal.panel,
+                colors = pal,
+                corner = corner,
+                pressed = pressed,
+                enabled = enabled,
+                borderColor = if (selected) null else if (enabled) pal.line else pal.line.copy(alpha = 0.5f),
+                borderWidth = 1.dp,
             )
-            .border(1.dp, if (selected) pal.accent else if (enabled) pal.line else pal.line.copy(alpha = 0.5f), shape)
+            .clip(shape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -738,9 +764,16 @@ private fun DiscoveryHitCard(
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .bravissimaFocusRing(source, 6.dp)
+            .consoleKeySurface(
+                fill = if (pressed) pal.panelHigh else pal.panel,
+                colors = pal,
+                corner = if (pressed) 18.dp else 6.dp,
+                pressed = pressed,
+                enabled = enabled && hit.supported,
+                borderColor = pal.line,
+                borderWidth = 1.dp,
+            )
             .clip(shape)
-            .background(if (pressed) pal.panelHigh else pal.panel)
-            .border(1.dp, pal.line, shape)
             .clickable(
                 enabled = enabled && hit.supported,
                 role = Role.Button,

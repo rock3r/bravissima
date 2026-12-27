@@ -1,6 +1,20 @@
 package dev.sebastiano.bravissima.ui.components
 
 import android.util.Log
+import android.graphics.Bitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.StrokeJoin
+import kotlin.random.Random
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -281,6 +295,169 @@ fun SignalSectionLabel(
     }
 }
 
+private val consoleKeyGrain: ShaderBrush by lazy {
+    val size = 64
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val random = Random(0x51A1)
+    val pixels = IntArray(size * size) {
+        val v = random.nextInt(256)
+        val alpha = (kotlin.math.abs(v - 128) * 0.24f).toInt().coerceIn(0, 30)
+        val rgb = if (v < 128) 0 else 0xFFFFFF
+        (alpha shl 24) or rgb
+    }
+    bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
+    ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
+
+private fun Color.mixWith(other: Color, fraction: Float): Color {
+    val f = fraction.coerceIn(0f, 1f)
+    return Color(
+        red = red + (other.red - red) * f,
+        green = green + (other.green - green) * f,
+        blue = blue + (other.blue - blue) * f,
+        alpha = alpha + (other.alpha - alpha) * f,
+    )
+}
+
+/**
+ * Console key face: matte moulded surface with top light, bottom shade, a soft physical
+ * drop shadow and fine grain. Filled keys get the same lighting over their accent/hot fill.
+ */
+@Suppress("LongParameterList")
+internal fun Modifier.consoleKeySurface(
+    fill: Color,
+    colors: SignalColors,
+    corner: Dp,
+    pressed: Boolean,
+    enabled: Boolean,
+    borderColor: Color? = null,
+    borderWidth: Dp = 1.dp,
+    topStart: Dp = corner,
+    topEnd: Dp = corner,
+    bottomEnd: Dp = corner,
+    bottomStart: Dp = corner,
+    drawShadow: Boolean = true,
+): Modifier = drawBehind {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return@drawBehind
+    val lift = when {
+        !drawShadow -> 0f
+        !enabled -> 0.5.dp.toPx()
+        pressed -> 1.dp.toPx()
+        else -> 2.dp.toPx()
+    }
+    val baseH = (h - lift).coerceAtLeast(1f)
+    fun radii(shrink: Float = 0f): Array<CornerRadius> = arrayOf(
+        CornerRadius((topStart.toPx() - shrink).coerceAtLeast(0f), (topStart.toPx() - shrink).coerceAtLeast(0f)),
+        CornerRadius((topEnd.toPx() - shrink).coerceAtLeast(0f), (topEnd.toPx() - shrink).coerceAtLeast(0f)),
+        CornerRadius((bottomEnd.toPx() - shrink).coerceAtLeast(0f), (bottomEnd.toPx() - shrink).coerceAtLeast(0f)),
+        CornerRadius((bottomStart.toPx() - shrink).coerceAtLeast(0f), (bottomStart.toPx() - shrink).coerceAtLeast(0f)),
+    )
+    fun keyPath(left: Float, top: Float, right: Float, bottom: Float, shrink: Float = 0f): Path {
+        val r = radii(shrink)
+        return Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = Rect(left, top, right, bottom),
+                    topLeft = r[0], topRight = r[1], bottomRight = r[2], bottomLeft = r[3],
+                ),
+            )
+        }
+    }
+    if (drawShadow && enabled) {
+        val shadowA = if (colors.dark) 1f else 0.70f
+        drawPath(
+            keyPath(0f, lift * 0.55f, w, h),
+            color = Color.Black.copy(alpha = 0.22f * shadowA),
+        )
+        drawPath(
+            keyPath(0.5.dp.toPx(), lift * 0.85f, w - 0.5.dp.toPx(), h),
+            color = Color.Black.copy(alpha = 0.20f * shadowA),
+        )
+    }
+    val basePath = keyPath(0f, 0f, w, baseH)
+    clipPath(basePath) {
+        val light = when {
+            !enabled -> 0.02f
+            pressed -> 0.05f
+            colors.dark -> 0.11f
+            else -> 0.26f
+        }
+        val shade = when {
+            !enabled -> 0.02f
+            pressed -> 0.03f
+            colors.dark -> 0.26f
+            else -> 0.10f
+        }
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to fill.mixWith(Color.White, light),
+                0.42f to fill,
+                1f to fill.mixWith(Color.Black, shade),
+                startY = 0f,
+                endY = baseH,
+            ),
+            size = Size(w, baseH),
+        )
+        drawRect(
+            brush = Brush.linearGradient(
+                0f to Color.White.copy(
+                    alpha = when {
+                        !enabled -> 0.015f
+                        pressed -> 0.025f
+                        colors.dark -> 0.05f
+                        else -> 0.11f
+                    },
+                ),
+                0.38f to Color.Transparent,
+                1f to Color.Black.copy(alpha = if (colors.dark) 0.09f else 0.03f),
+                start = Offset(0f, 0f),
+                end = Offset(w, baseH * 0.9f),
+            ),
+            size = Size(w, baseH),
+        )
+        if (enabled) {
+            drawRect(
+                brush = consoleKeyGrain,
+                alpha = if (colors.dark) 0.26f else 0.22f,
+                size = Size(w, baseH),
+            )
+        }
+        if (pressed && enabled) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.16f),
+                    1f to Color.Transparent,
+                    startY = 0f,
+                    endY = baseH * 0.45f,
+                ),
+                size = Size(w, baseH * 0.45f),
+            )
+        }
+    }
+    val bevel = 1.dp.toPx()
+    drawPath(
+        keyPath(bevel * 0.5f, bevel * 0.5f, w - bevel * 0.5f, baseH - bevel * 0.5f, shrink = bevel * 0.5f),
+        brush = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (!enabled) 0.05f else if (colors.dark) 0.20f else 0.46f),
+            0.42f to Color.White.copy(alpha = if (colors.dark) 0.04f else 0.07f),
+            1f to Color.Black.copy(alpha = if (colors.dark) 0.46f else 0.18f),
+            startY = 0f,
+            endY = baseH,
+        ),
+        style = Stroke(width = bevel),
+    )
+    if (borderColor != null && borderColor != Color.Transparent) {
+        val bw = borderWidth.toPx().coerceAtLeast(1f)
+        drawPath(
+            keyPath(bw * 0.5f, bw * 0.5f, w - bw * 0.5f, baseH - bw * 0.5f, shrink = bw * 0.5f),
+            color = borderColor,
+            style = Stroke(width = bw),
+        )
+    }
+}
+
 /**
  * Hardware-like console key. One line by default; a second line is used only for stateful
  * ON/OFF legends. Selected state is carried by fill + shape and announced once.
@@ -330,9 +507,16 @@ fun ConsoleKey(
         modifier = modifier
             .heightIn(min = 52.dp)
             .bravissimaFocusRing(interaction, corner)
-            .graphicsLayer { this.shape = shape; clip = true }
-            .background(bg)
-            .border(borderWidth, borderColor, shape)
+            .consoleKeySurface(
+                fill = bg,
+                colors = colors,
+                corner = corner,
+                pressed = pressed,
+                enabled = enabled,
+                borderColor = if (activeVisible) null else borderColor,
+                borderWidth = borderWidth,
+            )
+            .clip(shape)
             .clickable(
                 enabled = enabled,
                 role = role,
@@ -410,10 +594,17 @@ fun ConsoleActionKey(
         modifier = modifier
             .heightIn(min = 52.dp)
             .bravissimaFocusRing(interaction, corner)
-            .graphicsLayer { shape = RoundedCornerShape(corner); clip = true }
-            .background(if (filled) colors.accent else if (pressed) colors.panelHigh else colors.panel)
-            .border(1.dp, if (filled) colors.accent else if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line, RoundedCornerShape(corner))
-            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = {
+            .consoleKeySurface(
+                fill = if (filled) colors.accent else if (pressed) colors.panelHigh else colors.panel,
+                colors = colors,
+                corner = corner,
+                pressed = pressed,
+                enabled = enabled,
+                borderColor = if (filled) null else if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line,
+                borderWidth = 1.dp,
+            )
+            .clip(RoundedCornerShape(corner))
+            .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             })
@@ -480,9 +671,16 @@ fun HoldPowerKey(
         modifier = modifier
             .heightIn(min = 52.dp)
             .bravissimaFocusRing(interaction, 6.dp)
-            .graphicsLayer { this.shape = shape; clip = true }
-            .background(bg)
-            .border(1.dp, if (powerFilled || draining) Color.Transparent else colors.line, shape)
+            .consoleKeySurface(
+                fill = bg,
+                colors = colors,
+                corner = corner,
+                pressed = holding,
+                enabled = enabled,
+                borderColor = if (powerFilled || draining) null else colors.line,
+                borderWidth = 1.dp,
+            )
+            .clip(shape)
             .focusable(enabled = enabled, interactionSource = interaction)
             .onKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -572,7 +770,14 @@ fun HoldPowerKey(
                             this@drawWithContent.drawContent()
                         }
                     }
-                    .background(colors.accent),
+                    .consoleKeySurface(
+                        fill = colors.accent,
+                        colors = colors,
+                        corner = corner,
+                        pressed = false,
+                        enabled = true,
+                        drawShadow = false,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 PowerKeyLabel(latestLabel, colors.onAccent, colors.onAccent)
@@ -772,13 +977,21 @@ fun ConsoleStepKey(
     val latestStep by rememberUpdatedState(onClick)
     val corner by animateDpAsState(if (pressed || pressing) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "step-corner")
     val shape = RoundedCornerShape(corner)
+    val activeKey = pressing || pressed
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .bravissimaFocusRing(interaction, 6.dp)
-            .graphicsLayer { this.shape = shape; clip = true }
-            .background(if (pressing) colors.accent else colors.panel)
-            .border(1.dp, colors.line, shape)
+            .consoleKeySurface(
+                fill = if (activeKey) colors.accent else colors.panel,
+                colors = colors,
+                corner = corner,
+                pressed = activeKey,
+                enabled = enabled,
+                borderColor = if (activeKey) null else colors.line,
+                borderWidth = 1.dp,
+            )
+            .clip(shape)
             .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
             .focusable(enabled = enabled, interactionSource = interaction)
             .onKeyEvent { event ->

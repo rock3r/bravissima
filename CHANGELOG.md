@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Tactile console keys:** console keys, action keys, power, step keys, bottom tabs and onboarding split/range keys now have a moulded key face instead of a flat fill — top light, bottom shade, a soft drop shadow, an inset bevel rim and a fine matte grain, with pressed keys compressing and dimming their shadow. Applies across light/dark and accent/hot fills while keeping text, focus rings and accessibility semantics unchanged.
+
 ## 2.1.0 — 2026-12-27
 
 - **3D display model library (Astra 6.3):** 29 independently modelled, validated GLB units covering all supported BRAVIA Connect bars/systems (HT-A9000, HT-A8000, HT-A7100, HT-A9M2 + control, HT-A8 + front speakers, HT-B500 + sub, HT-B600 + sub, HT-S60 five-piece system, HT-S2000, HT-AX7 + rears, HT-A9 + control) and the optional subs/rears (SA-SW3, SA-SW5, SA-SW7/8/9, SA-RS3S, SA-RS5, SA-RS8/9). Adds generator/validator/lineup tooling, Blender previews and a dimensions/source manifest in `docs/3d-models.md`; the original three GLBs remain byte-identical.
