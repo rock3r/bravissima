@@ -16,10 +16,11 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-/** A soundbar found by probing a /24 subnet's TCP control port. */
+/** A soundbar found by probing a subnet's TCP control port. */
 data class ScannedSoundbar(val host: String, val modelName: String) {
-    /** Only the HT-A9000 / BRAVIA Theatre Bar 9 is enabled in v1. */
-    val supported: Boolean get() = modelName.equals("HT-A9000", ignoreCase = true)
+    val model: SoundbarModel? get() = SoundbarModels.identify(modelName)
+    val modelSupport: ModelSupport get() = model?.support ?: ModelSupport.UNKNOWN
+    val supported: Boolean get() = modelSupport.connectable
 }
 
 /**

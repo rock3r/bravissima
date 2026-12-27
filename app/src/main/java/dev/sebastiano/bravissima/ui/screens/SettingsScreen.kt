@@ -118,7 +118,9 @@ import dev.sebastiano.bravissima.BuildConfig
 import dev.sebastiano.bravissima.R
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.protocol.discovery.SoundbarModels
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+import dev.sebastiano.bravissima.protocol.discovery.ModelSupport
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
@@ -606,9 +608,11 @@ private fun SettingsHome(
     grpcState: GrpcUiState,
     onOpen: (String) -> Unit,
 ) {
-    val model = state.text(SoundbarFeature.MODEL)?.let {
+    val modelCode = state.text(SoundbarFeature.MODEL)
+    val model = modelCode?.let {
         SoundbarPresentationFormatter.readOnlyValue(SoundbarFeature.MODEL, it)
     }
+    val experimentalModel = modelCode?.let { SoundbarModels.identify(it) }?.support == ModelSupport.EXPERIMENTAL
     val context = LocalContext.current
     val spotifyIntent = remember {
         context.packageManager.getLaunchIntentForPackage("com.spotify.music")
@@ -631,7 +635,7 @@ private fun SettingsHome(
     SettingsGroup(title = "") {
         SettingsRow(
             title = deviceName,
-            subtitle = model,
+            subtitle = listOfNotNull(model, "Experimental model".takeIf { experimentalModel }).joinToString(" · "),
             onClick = { onOpen("soundbar") },
         )
         SettingsRow("Wireless speakers", onClick = { onOpen("speakers") })

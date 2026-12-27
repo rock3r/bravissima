@@ -152,7 +152,7 @@ class DiscoveryManager(context: Context) {
         val parsed = DiscoveryParser.fromNsd(name, host, serviceInfo.port, attrs) ?: return
         _found.update { list ->
             (list.filterNot { it.instanceName == parsed.instanceName } + parsed)
-                .sortedWith(compareBy({ !it.isSupportedModel }, { it.displayName.lowercase() }))
+                .sortedWith(compareBy({ it.modelSupport.rank }, { it.displayName.lowercase() }))
         }
     }
 

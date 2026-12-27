@@ -24,14 +24,22 @@ data class DiscoveredSoundbar(
     val displayName: String
         get() = friendlyName ?: identifiedModelName ?: modelName
 
-    /** Only the HT-A9000 / BRAVIA Theatre Bar 9 (model type 0x2602) is supported in v1. */
+    /** Resolved via the model code in `imName` or the marketing name in the instance name. */
+    val model: SoundbarModel?
+        get() = SoundbarModels.identify(identifiedModelName) ?: SoundbarModels.identify(modelName)
+
+    val modelSupport: ModelSupport
+        get() = model?.support ?: ModelSupport.UNKNOWN
+
+    /** True for verified and experimental TCP-capable models. */
     val isSupportedModel: Boolean
-        get() = modelType?.equals(SUPPORTED_MODEL_TYPE, ignoreCase = true) == true
+        get() = modelSupport.connectable
+
+    val isExperimentalModel: Boolean
+        get() = modelSupport == ModelSupport.EXPERIMENTAL
 
     companion object {
         const val SERVICE_TYPE = "_sonysmarthome._tcp"
-        const val SUPPORTED_MODEL_TYPE = "0x2602"
-        const val SUPPORTED_IDENTIFIED_NAME = "HT-A9000"
     }
 }
 

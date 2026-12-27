@@ -1,5 +1,6 @@
 package dev.sebastiano.bravissima.ui
 
+import dev.sebastiano.bravissima.protocol.discovery.SoundbarModels
 import dev.sebastiano.bravissima.protocol.model.FeatureValue
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.choiceOrNull
@@ -9,10 +10,7 @@ import dev.sebastiano.bravissima.protocol.model.toggleOnOrNull
 /** Plain-English presentation for raw device values; no protocol tokens leak into the UI. */
 object SoundbarPresentationFormatter {
     fun readOnlyValue(feature: SoundbarFeature, raw: String): String = when (feature) {
-        SoundbarFeature.MODEL -> when (raw) {
-            "HT-A9000" -> "BRAVIA Theatre Bar 9 (HT-A9000)"
-            else -> raw
-        }
+        SoundbarFeature.MODEL -> SoundbarModels.displayName(raw) ?: raw
         SoundbarFeature.DESTINATION -> when (raw.lowercase()) {
             "ce" -> "Europe"
             "us" -> "United States"

@@ -203,8 +203,9 @@ The docs and roadmap assume **A** with a clean seam for **B** later.
 1. **Accountless-first + gRPC in phase 2** — v1 ships everything TCP 33336 / HTTP 54545
    expose; gRPC-only features are phase 2 behind optional user-supplied Seeds keys.
 2. **Name/package** — Bravissima, `dev.sebastiano.bravissima`.
-3. **Scope** — architected for multiple devices, but only the HT-A9000 / BRAVIA Theatre
-   Bar 9 is supported for now. No BLE-only models in v1.
+3. **Scope** — architected for multiple devices; the HT-A9000 / BRAVIA Theatre Bar 9 is the
+   verified reference. Experimental TCP probing for other BRAVIA Connect Wi-Fi models lives
+   in `docs/hardware.md`; BLE-only models are not supported.
 4. **Min Android** — minSdk 36 (Android 16), target 37. No legacy-device compromises.
 5. **Design** — Material 3 Expressive, adaptive, purposeful smooth motion, original
    illustrations, using `rock3r/android-ux-skills`.

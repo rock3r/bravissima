@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.SubnetScanner
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
+import dev.sebastiano.bravissima.protocol.discovery.ModelSupport
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.ui.DiscoveryHit
 import dev.sebastiano.bravissima.ui.DiscoveryMerger
@@ -726,11 +727,9 @@ private fun DiscoveryHitCard(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val shape = RoundedCornerShape(if (pressed) 18.dp else 6.dp)
-    val name = if (hit.supported) {
-        hit.mdnsDevice?.friendlyName ?: "BRAVIA Theatre Bar 9"
-    } else {
-        hit.displayName.ifBlank { "Soundbar" }
-    }
+    val name = hit.mdnsDevice?.friendlyName?.takeIf { it.isNotBlank() }
+        ?: hit.displayName.takeIf { it.isNotBlank() }
+        ?: "Soundbar"
     val details = buildList {
         (hit.identifiedModel ?: hit.modelName).takeIf { it.isNotBlank() && it != name }?.let(::add)
         hit.firmware?.let { add("Firmware $it") }
@@ -754,8 +753,20 @@ private fun DiscoveryHitCard(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SignalText(name, pal.ink, 16.sp, FontWeight.SemiBold, maxLines = Int.MAX_VALUE)
             SignalText(details, pal.sub, 14.sp, FontWeight.Normal, maxLines = Int.MAX_VALUE)
-            if (!hit.supported) {
-                SignalText("Not supported. Only HT-A9000 can connect.", pal.sub, 14.sp, FontWeight.Medium, maxLines = Int.MAX_VALUE)
+            if (hit.experimental) {
+                SignalText(
+                    "Experimental model — untested; some controls may be missing or behave differently.",
+                    pal.sub, 14.sp, FontWeight.Medium, maxLines = Int.MAX_VALUE,
+                )
+            } else if (!hit.supported) {
+                val reason = when (hit.support) {
+                    ModelSupport.GRPC_ONLY ->
+                        "Needs a Sony account over gRPC — accountless LAN control is not available for this model."
+                    ModelSupport.BLUETOOTH_ONLY ->
+                        "Bluetooth-only model — LAN control is not available."
+                    else -> "Not supported."
+                }
+                SignalText(reason, pal.sub, 14.sp, FontWeight.Medium, maxLines = Int.MAX_VALUE)
             }
         }
         if (hit.supported) {

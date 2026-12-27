@@ -47,10 +47,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.protocol.discovery.SoundbarModels
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.components.GenericSoundbarScene
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
 import dev.sebastiano.bravissima.ui.components.SkeletonBlock
 import dev.sebastiano.bravissima.ui.components.SkeletonKey
@@ -325,12 +327,25 @@ private fun VolumeStage(
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
-                SoundSystemScene(
-                    system = system,
-                    background = pal.bg,
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp)
-                        .onGloballyPositioned { onSceneBounds(it.boundsInRoot()) },
-                )
+                val modelCode = state.text(SoundbarFeature.MODEL)
+                val showBar9Scene = SoundbarModels.identify(modelCode)?.code == "HT-A9000"
+                val sceneModifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp)
+                    .onGloballyPositioned { onSceneBounds(it.boundsInRoot()) }
+                if (showBar9Scene) {
+                    SoundSystemScene(
+                        system = system,
+                        background = pal.bg,
+                        modifier = sceneModifier,
+                    )
+                } else {
+                    val modelLabel = SoundbarModels.identify(modelCode)?.marketingName ?: modelCode ?: "this model"
+                    GenericSoundbarScene(
+                        foreground = pal.ink,
+                        accent = pal.accent,
+                        description = "Hardware preview for $modelLabel. A 3D model is only available for the BRAVIA Theatre Bar 9.",
+                        modifier = sceneModifier,
+                    )
+                }
                 SignalText(
                     text = shownVolume?.toString() ?: "—",
                     color = if (dim) pal.sub else pal.ink,

@@ -2,6 +2,7 @@ package dev.sebastiano.bravissima
 
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveryParser
+import dev.sebastiano.bravissima.protocol.discovery.ModelSupport
 import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.ui.DiscoveryMerger
 import org.junit.Assert.assertEquals
@@ -35,18 +36,47 @@ class DiscoveryMergerTest {
     }
 
     @Test
-    fun keepsDistinctAddressesAndSortsSupportedFirst() {
+    fun keepsDistinctAddressesAndSortsVerifiedThenExperimentalThenUnsupported() {
         val hits = DiscoveryMerger.merge(
             discovered = listOf(mdns("192.0.2.10")),
             scanned = listOf(
                 ScannedSoundbar("192.0.2.11", "HT-A8000"),
-                ScannedSoundbar("192.0.2.12", "HT-A9000"),
+                ScannedSoundbar("192.0.2.12", "HT-B600"),
+                ScannedSoundbar("192.0.2.13", "HT-A9000"),
             ),
         )
-        assertEquals(3, hits.size)
+        assertEquals(4, hits.size)
         assertTrue(hits[0].supported)
+        assertEquals(ModelSupport.VERIFIED, hits[0].support)
         assertTrue(hits[1].supported)
-        assertFalse(hits[2].supported)
+        assertEquals(ModelSupport.VERIFIED, hits[1].support)
+        assertTrue(hits[2].supported)
+        assertEquals(ModelSupport.EXPERIMENTAL, hits[2].support)
+        assertEquals("BRAVIA Theatre Bar 8", hits[2].displayName)
+        assertEquals("HT-A8000", hits[2].identifiedModel)
+        assertFalse(hits[3].supported)
+        assertEquals(ModelSupport.BLUETOOTH_ONLY, hits[3].support)
+    }
+
+    @Test
+    fun scanHitOfExperimentalModelIsConnectableAndMergesWithMdns() {
+        val mdnsBar8 = DiscoveryParser.fromNsd(
+            instanceName = "BRAVIA Theatre Bar 8-0123456789abcdef0123456789abcdef01234567",
+            host = "sonyaudio.local",
+            port = 55051,
+            attributes = mapOf("imName" to "HT-A8000", "fwVer" to "001.100", "ipAddr" to "192.0.2.11"),
+        )
+        val hits = DiscoveryMerger.merge(
+            discovered = listOfNotNull(mdnsBar8),
+            scanned = listOf(ScannedSoundbar("192.0.2.11", "HT-A8000")),
+        )
+        assertEquals(1, hits.size)
+        val hit = hits.single()
+        assertEquals("BRAVIA Theatre Bar 8", hit.displayName)
+        assertEquals("HT-A8000", hit.identifiedModel)
+        assertEquals(ModelSupport.EXPERIMENTAL, hit.support)
+        assertTrue(hit.supported)
+        assertEquals("001.100", hit.firmware)
     }
 
     @Test

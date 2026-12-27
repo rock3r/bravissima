@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Experimental multi-model support (post-2.0.0, on main):** added a public BRAVIA Connect model catalogue (Sony's compatible-model list + community transport data) and removed the HT-A9000-only connection gate. TCP-capable models (HT-A8000 / Bar 8, HT-A7100 / Bar 7, HT-A9M2 / Quad, and HT-A9) are now discoverable/scannable and connect through the same capability-probed accountless TCP path, clearly labelled **Experimental**; Bluetooth-only models (Bar 5/6, System 6, HT-S2000, HT-AX7) and the gRPC-only Trio (HT-A8) show why they cannot connect yet. Non-Bar 9 models get a neutral generic stage instead of the Bar 9 3D model. See `docs/hardware.md` for the compatibility matrix and sources.
+
 ## 2.0.0 — 2026-12-27
 
 - **Skeleton alignment:** the Remote loading skeleton now uses the same 118 dp disabled fader panel (border, background, tick scale and thumb) as the connected Remote and drops the extra progress rule that shifted everything down, so the Mute/−/+ row, input grid, shortcuts and Now playing card line up with the real layout. Removed the same top progress shift from the Sound and Quick Controls skeletons.
