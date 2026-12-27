@@ -31,7 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -82,6 +85,7 @@ fun RemoteScreen(
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onSetChoice: (SoundbarFeature, String) -> Unit,
+    onSceneBounds: (Rect) -> Unit = {},
 ) {
     val pal = animatedSignalColors(state)
     val fontScale = LocalDensity.current.fontScale
@@ -170,6 +174,7 @@ fun RemoteScreen(
                             onMute = { onSetToggle(SoundbarFeature.MUTE, !(muted ?: false)) },
                             onCommitVolume = ::applyVolume,
                             volumeFont = wideVolumeFont,
+                            onSceneBounds = onSceneBounds,
                             modifier = Modifier.width(widePaneMax),
                         )
                         Column(
@@ -238,6 +243,7 @@ fun RemoteScreen(
                                 onMute = { onSetToggle(SoundbarFeature.MUTE, !(muted ?: false)) },
                                 onCommitVolume = ::applyVolume,
                                 volumeFont = volumeFont,
+                                onSceneBounds = onSceneBounds,
                             )
                             InputBlock(state, connected, shownInput, pal, onSetChoice = onSetChoice)
                             ShortcutsBlock(state, controlsEnabled, pal, onSetToggle = onSetToggle)
@@ -301,6 +307,7 @@ private fun VolumeStage(
     onSetLevel: (SoundbarFeature, Int) -> Unit,
     onMute: () -> Unit,
     onCommitVolume: (Int) -> Unit = { onSetLevel(SoundbarFeature.VOLUME, it) },
+    onSceneBounds: (Rect) -> Unit = {},
 ) {
     var dragPreview by remember { mutableStateOf<Int?>(null) }
     val shownVolume = dragPreview ?: volume
@@ -321,7 +328,8 @@ private fun VolumeStage(
                 SoundSystemScene(
                     system = system,
                     background = pal.bg,
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp)
+                        .onGloballyPositioned { onSceneBounds(it.boundsInRoot()) },
                 )
                 SignalText(
                     text = shownVolume?.toString() ?: "—",

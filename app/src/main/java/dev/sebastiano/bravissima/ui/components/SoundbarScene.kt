@@ -7,18 +7,31 @@ import android.os.Looper
 import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -48,6 +61,7 @@ import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.pow
@@ -89,6 +103,211 @@ data class ConnectedSpeakerSystem(
         )
 
         val SoundbarOnly = ConnectedSpeakerSystem()
+    }
+}
+
+private data class Vec3(val x: Float, val y: Float, val z: Float)
+private data class CameraShot(
+    val yawDeg: Float,
+    val pitchDeg: Float,
+    val zoom: Float,
+    val focusX: Float,
+    val focusY: Float,
+)
+private data class CameraGeometry(
+    val eye: Vec3,
+    val target: Vec3,
+    val aspect: Float,
+    val distance: Float,
+)
+private object SceneCamera {
+    const val FOV_Y = 30.0
+    private const val LED_X = 0.590f
+    private const val LED_Y = 0.009f
+    private const val LED_Z = 0.0575f
+
+    fun geometry(system: ConnectedSpeakerSystem, aspect: Float, shot: CameraShot): CameraGeometry {
+        val aspectNow = aspect.coerceAtLeast(0.1f).toDouble()
+        val fovY = FOV_Y
+        val horizontalFov = Math.toDegrees(
+            2.0 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(fovY / 2.0)) * aspectNow),
+        )
+        val limitingFov = minOf(fovY, horizontalFov)
+        val hasAccessories = system.hasAccessories
+        val targetX = if (hasAccessories) 0f else shot.focusX
+        val targetY = if (hasAccessories) 0.16f else shot.focusY
+        val targetZ = if (hasAccessories) -0.27f else 0f
+        val radius = if (hasAccessories) 1.13f else 0.68f
+        val fit = if (hasAccessories) 0.84f else 0.78f
+        val distance = (radius / sin(Math.toRadians(limitingFov / 2.0))).toFloat() *
+            fit * shot.zoom.coerceAtLeast(0.05f)
+        val yawRad = Math.toRadians(shot.yawDeg.toDouble())
+        val pitchRad = Math.toRadians(shot.pitchDeg.toDouble())
+        val cosPitch = cos(pitchRad).toFloat()
+        val eye = Vec3(
+            targetX + distance * cosPitch * sin(yawRad).toFloat(),
+            targetY + distance * sin(pitchRad).toFloat(),
+            targetZ + distance * cosPitch * cos(yawRad).toFloat(),
+        )
+        return CameraGeometry(eye, Vec3(targetX, targetY, targetZ), aspectNow.toFloat(), distance)
+    }
+
+    fun projectLed(geometry: CameraGeometry): Pair<Float, Float>? {
+        val eye = geometry.eye
+        val target = geometry.target
+        var fx = target.x - eye.x
+        var fy = target.y - eye.y
+        var fz = target.z - eye.z
+        val fl = kotlin.math.sqrt(fx * fx + fy * fy + fz * fz).coerceAtLeast(1e-5f)
+        fx /= fl; fy /= fl; fz /= fl
+        // right = normalize(forward × worldUp), worldUp = (0,1,0)
+        var rx = -fz
+        var ry = 0f
+        var rz = fx
+        val rl = kotlin.math.sqrt(rx * rx + rz * rz).coerceAtLeast(1e-5f)
+        rx /= rl; rz /= rl
+        // up = right × forward
+        val ux = ry * fz - rz * fy
+        val uy = rz * fx - rx * fz
+        val uz = rx * fy - ry * fx
+        val vx = LED_X - eye.x
+        val vy = LED_Y - eye.y
+        val vz = LED_Z - eye.z
+        val z = vx * fx + vy * fy + vz * fz
+        if (z <= 0.001f) return null
+        val x = vx * rx + vy * ry + vz * rz
+        val y = vx * ux + vy * uy + vz * uz
+        val tanHalf = kotlin.math.tan(Math.toRadians(FOV_Y / 2.0)).toFloat()
+        val ndcX = x / (z * tanHalf * geometry.aspect)
+        val ndcY = y / (z * tanHalf)
+        return (ndcX * 0.5f + 0.5f) to (0.5f - ndcY * 0.5f)
+    }
+}
+
+private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private fun onboardingShot(progress: Float): CameraShot {
+    val p = progress.coerceIn(0f, 1f)
+    return when {
+        p < 0.38f -> {
+            val k = smoothstep(0f, 1f, p / 0.38f)
+            CameraShot(
+                yawDeg = lerpFloat(8f, -8f, k),
+                pitchDeg = 8f,
+                zoom = 0.34f,
+                focusX = lerpFloat(-0.52f, 0.50f, k),
+                focusY = 0.018f,
+            )
+        }
+        p < 0.69f -> {
+            val k = smoothstep(0f, 1f, (p - 0.38f) / 0.31f)
+            CameraShot(
+                yawDeg = -8f,
+                pitchDeg = 8f,
+                zoom = lerpFloat(0.34f, 0.31f, k),
+                focusX = 0.50f,
+                focusY = 0.018f,
+            )
+        }
+        else -> {
+            val k = smoothstep(0.69f, 1f, p)
+            CameraShot(
+                yawDeg = lerpFloat(-8f, -22f, k),
+                pitchDeg = lerpFloat(8f, 13f, k),
+                zoom = lerpFloat(0.31f, 1f, k),
+                focusX = lerpFloat(0.50f, 0f, k),
+                focusY = lerpFloat(0.018f, 0.032f, k),
+            )
+        }
+    }
+}
+
+/**
+ * Persistent onboarding 3D stage: cinematic zoom-out from the right-end command LED on the
+ * soundbar, then a settled bottom-of-screen bar with a green LED that blinks on step completion.
+ * [progress] is 0..1 for the intro camera/text move (pass 1f after the intro).
+ */
+@Composable
+fun OnboardingStage(
+    progress: Float,
+    pulseToken: Int,
+    modifier: Modifier = Modifier,
+    height: Dp? = 140.dp,
+    onLedAnchor: ((Float, Float) -> Unit)? = null,
+) {
+    val pal = signalColors(SoundbarState())
+    val reducedMotion = rememberReducedMotion()
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(pulseToken, reducedMotion) {
+        if (reducedMotion || pulseToken <= 0) {
+            pulse.snapTo(0f)
+            return@LaunchedEffect
+        }
+        pulse.snapTo(0f)
+        repeat(2) {
+            pulse.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+            pulse.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+        }
+    }
+    val t = progress.coerceIn(0f, 1f)
+    val shot = onboardingShot(t)
+    val baseLed = when {
+        reducedMotion -> 1f
+        t < 0.36f -> 0f
+        t < 0.385f -> smoothstep(0.36f, 0.385f, t)
+        t < 0.42f -> 1f
+        t < 0.445f -> 1f - smoothstep(0.42f, 0.445f, t)
+        t < 0.47f -> smoothstep(0.445f, 0.47f, t)
+        t < 0.70f -> 1f
+        t < 0.90f -> 1f - 0.65f * smoothstep(0.70f, 0.90f, t)
+        else -> 0.35f
+    }
+    val brightness = if (reducedMotion) 1f else (baseLed + pulse.value * 0.85f).coerceIn(0f, 1f)
+    val stageModifier = modifier.fillMaxWidth()
+        .then(if (height != null) Modifier.height(height) else Modifier.fillMaxSize())
+        .background(pal.bg)
+        .semantics { contentDescription = "BRAVIA Theatre Bar 9 soundbar" }
+    BoxWithConstraints(modifier = stageModifier) {
+        val aspect = if (constraints.maxHeight > 0 && constraints.maxWidth > 0) {
+            constraints.maxWidth.toFloat() / constraints.maxHeight
+        } else {
+            2f
+        }
+        val geometry = SceneCamera.geometry(ConnectedSpeakerSystem.SoundbarOnly, aspect, shot)
+        val led = SceneCamera.projectLed(geometry)
+        LaunchedEffect(led) {
+            if (led != null) onLedAnchor?.invoke(led.first, led.second)
+        }
+        AndroidView(
+            factory = { context -> SoundbarSceneView(context) },
+            update = { view ->
+                view.setSystem(ConnectedSpeakerSystem.SoundbarOnly)
+                view.setSceneBackgroundColor(pal.bg.toArgb())
+                view.setShot(shot.yawDeg, shot.pitchDeg, shot.zoom, shot.focusX, shot.focusY)
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (led != null && brightness > 0.01f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val cx = led.first * size.width
+                val cy = led.second * size.height
+                if (cx > -size.width * 0.1f && cx < size.width * 1.1f &&
+                    cy > -size.height * 0.1f && cy < size.height * 1.1f
+                ) {
+                    val scale = (1f / shot.zoom.coerceAtLeast(0.2f)).coerceIn(0.8f, 2.4f)
+                    val r = 6.dp.toPx() * scale
+                    drawCircle(Color(0xFF2FE05A).copy(alpha = 0.15f * brightness), radius = r * 3.6f, center = Offset(cx, cy))
+                    drawCircle(Color(0xFF48F573).copy(alpha = 0.42f * brightness), radius = r * 1.9f, center = Offset(cx, cy))
+                    drawCircle(Color(0xFFD9FFE2).copy(alpha = 0.96f * brightness), radius = r * 0.68f, center = Offset(cx, cy))
+                }
+            }
+        }
     }
 }
 
@@ -179,8 +398,7 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
     private val assets = mutableListOf<FilamentAsset>()
     private val lightEntities = mutableListOf<Int>()
     private var system = ConnectedSpeakerSystem.SoundbarOnly
-    private var yawDeg = -22f
-    private var pitchDeg = 13f
+    private var shot = CameraShot(-22f, 13f, 1f, 0f, 0.032f)
     private var aspect = 1f
     private var backgroundColor = 0xFFECEAE3.toInt()
     private var attached = false
@@ -211,9 +429,23 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
     }
 
     fun setOrbit(yaw: Float, pitch: Float) {
-        if (yawDeg == yaw && pitchDeg == pitch) return
-        yawDeg = yaw
-        pitchDeg = pitch
+        val next = CameraShot(
+            yawDeg = yaw,
+            pitchDeg = pitch,
+            zoom = 1f,
+            focusX = 0f,
+            focusY = if (system.hasAccessories) 0.16f else 0.032f,
+        )
+        if (shot == next) return
+        shot = next
+        updateCamera()
+        requestRender()
+    }
+
+    fun setShot(yaw: Float, pitch: Float, zoom: Float, focusX: Float, focusY: Float) {
+        val next = CameraShot(yaw, pitch, zoom, focusX, focusY)
+        if (shot == next) return
+        shot = next
         updateCamera()
         requestRender()
     }
@@ -357,26 +589,11 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
 
     private fun updateCamera() {
         val cam = camera ?: return
-        val aspectNow = aspect.coerceAtLeast(0.1f)
-        val fovY = 30.0
-        val horizontalFov = Math.toDegrees(
-            2.0 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(fovY / 2.0)) * aspectNow),
-        )
-        val limitingFov = minOf(fovY, horizontalFov)
-        val targetY = if (system.hasAccessories) 0.16f else 0.032f
-        val targetZ = if (system.hasAccessories) -0.27f else 0f
-        val radius = if (system.hasAccessories) 1.13f else 0.68f
-        val distance = (radius / sin(Math.toRadians(limitingFov / 2.0))).toFloat() * (if (system.hasAccessories) 0.84f else 0.78f)
-        val yawRad = Math.toRadians(yawDeg.toDouble())
-        val pitchRad = Math.toRadians(pitchDeg.toDouble())
-        val cosPitch = cos(pitchRad).toFloat()
-        val eyeX = targetZ * 0f + distance * cosPitch * sin(yawRad).toFloat()
-        val eyeY = targetY + distance * sin(pitchRad).toFloat()
-        val eyeZ = targetZ + distance * cosPitch * cos(yawRad).toFloat()
-        cam.setProjection(fovY, aspectNow.toDouble(), 0.05, 20.0, Camera.Fov.VERTICAL)
+        val geom = SceneCamera.geometry(system, aspect, shot)
+        cam.setProjection(SceneCamera.FOV_Y, geom.aspect.toDouble(), 0.05, 20.0, Camera.Fov.VERTICAL)
         cam.lookAt(
-            eyeX.toDouble(), eyeY.toDouble(), eyeZ.toDouble(),
-            0.0, targetY.toDouble(), targetZ.toDouble(),
+            geom.eye.x.toDouble(), geom.eye.y.toDouble(), geom.eye.z.toDouble(),
+            geom.target.x.toDouble(), geom.target.y.toDouble(), geom.target.z.toDouble(),
             0.0, 1.0, 0.0,
         )
     }
@@ -384,9 +601,9 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
     private fun applyClearColor() {
         // ACES tone mapping compresses even the clear colour; pre-compensate so the
         // swap chain matches the Compose surface behind it.
-        val r = srgbToLinear(((backgroundColor shr 16) and 0xFF) / 255f) * 1.42f
-        val g = srgbToLinear(((backgroundColor shr 8) and 0xFF) / 255f) * 1.48f
-        val b = srgbToLinear((backgroundColor and 0xFF) / 255f) * 1.61f
+        val r = srgbToLinear(((backgroundColor shr 16) and 0xFF) / 255f) * 1.46f
+        val g = srgbToLinear(((backgroundColor shr 8) and 0xFF) / 255f) * 1.60f
+        val b = srgbToLinear((backgroundColor and 0xFF) / 255f) * 1.76f
         val rend = renderer ?: return
         val options = rend.clearOptions
         options.setClearColor(r.toDouble(), g.toDouble(), b.toDouble(), 1.0)

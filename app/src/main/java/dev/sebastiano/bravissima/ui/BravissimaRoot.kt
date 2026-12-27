@@ -18,7 +18,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +41,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -52,15 +50,30 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import dev.sebastiano.bravissima.ui.components.OnboardingStage
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import dev.sebastiano.bravissima.ui.components.ConsolePanel
-import dev.sebastiano.bravissima.ui.components.SetupWordmark
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
@@ -89,12 +102,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -158,6 +167,7 @@ import dev.sebastiano.bravissima.ui.screens.SettingsScreen
 import dev.sebastiano.bravissima.ui.screens.SettingsState
 import dev.sebastiano.bravissima.ui.screens.SoundScreen
 import dev.sebastiano.bravissima.ui.screens.rememberSettingsState
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import android.os.SystemClock
@@ -212,26 +222,97 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
 
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
+    var onboardingStageBounds by remember { mutableStateOf<Rect?>(null) }
+    var remoteSceneBounds by remember { mutableStateOf<Rect?>(null) }
+    var sharedFrom by remember { mutableStateOf<Rect?>(null) }
+    var sharedTo by remember { mutableStateOf<Rect?>(null) }
+    var wasOnboarding by remember { mutableStateOf<Boolean?>(null) }
+    val sharedProgress = remember { Animatable(1f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        when {
-            !hasLocalNetwork -> LocalNetworkPermissionScreen(
-                denied = permissionDenied,
-                onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
-                onOpenSettings = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}"),
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-            )
-            !loaded -> LoadingScreen()
-            stored == null -> OnboardingScreen(vm)
-            else -> MainShell(vm)
+    LaunchedEffect(stored) {
+        val wasNull = wasOnboarding
+        if (wasNull == true && stored != null) {
+            val start = onboardingStageBounds
+            if (start != null && !sharedProgress.isRunning) {
+                sharedFrom = start
+                sharedTo = null
+                remoteSceneBounds = null
+                sharedProgress.snapTo(0f)
+            }
+        }
+        wasOnboarding = stored == null
+        if (stored == null) remoteSceneBounds = null
+    }
+    LaunchedEffect(remoteSceneBounds, sharedFrom) {
+        val from = sharedFrom ?: return@LaunchedEffect
+        val to = remoteSceneBounds ?: return@LaunchedEffect
+        if (sharedProgress.value >= 1f) return@LaunchedEffect
+        sharedTo = to
+        sharedProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        sharedFrom = null
+        sharedTo = null
+    }
+    LaunchedEffect(sharedFrom) {
+        if (sharedFrom != null) {
+            delay(1100)
+            if (sharedFrom != null && sharedProgress.value < 1f) {
+                sharedFrom = null
+                sharedTo = null
+                sharedProgress.snapTo(1f)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            when {
+                !hasLocalNetwork -> LocalNetworkPermissionScreen(
+                    denied = permissionDenied,
+                    onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+                    onOpenSettings = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+                !loaded -> LoadingScreen()
+                stored == null -> OnboardingScreen(
+                    vm = vm,
+                    onStageBounds = { onboardingStageBounds = it },
+                )
+                else -> MainShell(
+                    vm = vm,
+                    onRemoteSceneBounds = { remoteSceneBounds = it },
+                )
+            }
+        }
+        val from = sharedFrom
+        val to = sharedTo
+        if (from != null && to != null && sharedProgress.value < 1f) {
+            val t = sharedProgress.value
+            val left = from.left + (to.left - from.left) * t
+            val top = from.top + (to.top - from.top) * t
+            val width = from.width + (to.width - from.width) * t
+            val height = from.height + (to.height - from.height) * t
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                    .size(with(density) { width.toDp() }, with(density) { height.toDp() })
+                    .zIndex(20f),
+            ) {
+                OnboardingStage(
+                    progress = 1f,
+                    pulseToken = 0,
+                    modifier = Modifier.fillMaxSize(),
+                    height = null,
+                )
+            }
         }
     }
 }
@@ -265,101 +346,239 @@ private fun LocalNetworkPermissionScreen(
     onOpenSettings: () -> Unit,
 ) {
     val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
-    Column(
-        modifier = Modifier.fillMaxSize().background(pal.bg).safeDrawingPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+    val reducedMotion = rememberReducedMotion()
+    val intro = remember { Animatable(if (denied || reducedMotion) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!denied && !reducedMotion) {
+            intro.animateTo(1f, tween(3200, easing = LinearEasing))
+        }
+    }
+    val p = intro.value
+    val titleAlpha = onboardingSmooth(0.03f, 0.20f, p)
+    val taglineAlpha = onboardingSmooth(0.14f, 0.32f, p)
+    val settle = onboardingSmooth(0.69f, 1f, p)
+    val contentAlpha = onboardingSmooth(0.80f, 0.99f, p)
+    val burst = if (p < 0.50f || p > 0.74f) 0f else (p - 0.50f) / 0.24f
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var stageOrigin by remember { mutableStateOf(Offset.Zero) }
+    var stageSize by remember { mutableStateOf(IntSize.Zero) }
+    var ledAnchor by remember { mutableStateOf(Offset(0.62f, 0.65f)) }
+
+    Box(
+        modifier = Modifier.fillMaxSize().background(pal.bg)
+            .onGloballyPositioned { rootOrigin = it.boundsInRoot().topLeft },
     ) {
-        SetupWordmark(pal = pal, trailing = "SETUP / LOCAL NETWORK")
-        Spacer(Modifier.height(18.dp))
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp),
         ) {
-            SignalSectionLabel("Local access", pal)
-            Spacer(Modifier.height(8.dp))
-            SignalText(
-                if (denied) "Local access is off" else "Connect to your soundbar",
-                pal.ink,
-                32.sp,
-                FontWeight.Bold,
-                lineHeight = 34.sp,
-                maxLines = 2,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(10.dp))
-            SignalText(
-                if (denied) {
-                    "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
-                } else {
-                    "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
-                },
-                pal.sub,
-                15.sp,
-                FontWeight.Normal,
-                maxLines = 5,
-                lineHeight = 21.sp,
-            )
             Spacer(Modifier.height(18.dp))
-            ConsolePanel(colors = pal, padding = 0.dp) {
-                Column(Modifier.fillMaxWidth()) {
-                    PermissionScopeRow(
-                        title = "LOCAL NETWORK",
-                        detail = "Find and control the soundbar on this network.",
-                        needed = true,
-                        pal = pal,
+            SignalText(
+                "Bravissima",
+                pal.ink,
+                42.sp,
+                FontWeight.Bold,
+                lineHeight = 44.sp,
+                maxLines = 1,
+                modifier = Modifier.graphicsLayer {
+                    alpha = titleAlpha
+                    translationY = (1f - titleAlpha) * with(density) { 16.dp.toPx() }
+                }.semantics { heading() },
+            )
+            Spacer(Modifier.height(2.dp))
+            SignalText(
+                "Free your soundbar",
+                pal.accentInk,
+                17.sp,
+                FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.graphicsLayer {
+                    alpha = taglineAlpha
+                    translationY = (1f - taglineAlpha) * with(density) { 10.dp.toPx() }
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val stageHeight = maxHeight * (1f - settle) + 136.dp * settle
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(bottom = 142.dp)
+                        .graphicsLayer { alpha = contentAlpha },
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    ) {
+                        SignalSectionLabel("Local access", pal)
+                        Spacer(Modifier.height(8.dp))
+                        SignalText(
+                            if (denied) "Local access is off" else "Allow local network",
+                            pal.ink,
+                            24.sp,
+                            FontWeight.SemiBold,
+                            lineHeight = 28.sp,
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SignalText(
+                            if (denied) {
+                                "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
+                            } else {
+                                "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
+                            },
+                            pal.sub,
+                            15.sp,
+                            FontWeight.Normal,
+                            maxLines = 5,
+                            lineHeight = 21.sp,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        ConsolePanel(colors = pal, padding = 0.dp) {
+                            Column(Modifier.fillMaxWidth()) {
+                                PermissionScopeRow(
+                                    title = "LOCAL NETWORK",
+                                    detail = "Find and control the soundbar on this network.",
+                                    needed = true,
+                                    pal = pal,
+                                )
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                                PermissionScopeRow(
+                                    title = "SONY ACCOUNT",
+                                    detail = "Not required to control the soundbar.",
+                                    needed = false,
+                                    pal = pal,
+                                )
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                                PermissionScopeRow(
+                                    title = "INTERNET",
+                                    detail = "Commands stay on your home network.",
+                                    needed = false,
+                                    pal = pal,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        SignalText(
+                            if (denied) {
+                                "Open the system settings page for Bravissima and allow Nearby devices, then return here."
+                            } else {
+                                "Android will show its standard nearby-device prompt next. Choose Allow to continue."
+                            },
+                            pal.sub,
+                            13.sp,
+                            FontWeight.Normal,
+                            maxLines = 3,
+                            lineHeight = 18.sp,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    ConsoleKey(
+                        label = if (denied) "OPEN APP SETTINGS" else "ALLOW LOCAL ACCESS",
+                        sublabel = if (denied) null else "NEARBY DEVICES",
+                        active = true,
+                        enabled = contentAlpha > 0.75f,
+                        colors = pal,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        semanticLabel = if (denied) "Open app settings" else "Allow local network access",
+                        onClick = if (denied) onOpenSettings else onRequest,
                     )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                    PermissionScopeRow(
-                        title = "SONY ACCOUNT",
-                        detail = "Not required to control the soundbar.",
-                        needed = false,
-                        pal = pal,
-                    )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                    PermissionScopeRow(
-                        title = "INTERNET",
-                        detail = "Commands stay on your home network.",
-                        needed = false,
-                        pal = pal,
+                    if (denied) {
+                        Spacer(Modifier.height(8.dp))
+                        ConsoleActionKey(
+                            label = "Try again",
+                            enabled = true,
+                            colors = pal,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onRequest,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(stageHeight)
+                        .onGloballyPositioned {
+                            stageOrigin = it.boundsInRoot().topLeft
+                            stageSize = it.size
+                        },
+                ) {
+                    OnboardingStage(
+                        progress = p,
+                        pulseToken = 0,
+                        modifier = Modifier.fillMaxSize(),
+                        height = null,
+                        onLedAnchor = { x, y -> ledAnchor = Offset(x, y) },
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            SignalText(
-                if (denied) {
-                    "Open the system settings page for Bravissima and allow Nearby devices, then return here."
-                } else {
-                    "Android will show its standard nearby-device prompt next. Choose Allow to continue."
-                },
-                pal.sub,
-                13.sp,
-                FontWeight.Normal,
-                maxLines = 3,
-                lineHeight = 18.sp,
-            )
         }
-        Spacer(Modifier.height(14.dp))
-        ConsoleKey(
-            label = if (denied) "OPEN APP SETTINGS" else "ALLOW LOCAL ACCESS",
-            sublabel = if (denied) null else "NEARBY DEVICES",
-            active = true,
-            enabled = true,
-            colors = pal,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            semanticLabel = if (denied) "Open app settings" else "Allow local network access",
-            onClick = if (denied) onOpenSettings else onRequest,
-        )
-        if (denied) {
-            Spacer(Modifier.height(8.dp))
-            ConsoleActionKey(
-                label = "Try again",
-                enabled = true,
-                colors = pal,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRequest,
-            )
+        if (burst > 0f) {
+            val center = if (stageSize != IntSize.Zero) {
+                Offset(
+                    stageOrigin.x - rootOrigin.x + ledAnchor.x * stageSize.width,
+                    stageOrigin.y - rootOrigin.y + ledAnchor.y * stageSize.height,
+                )
+            } else {
+                Offset(stageOrigin.x - rootOrigin.x + 220.dp.value, stageOrigin.y - rootOrigin.y + 260.dp.value)
+            }
+            MagicBurstOverlay(progress = burst, center = center, modifier = Modifier.fillMaxSize())
         }
     }
 }
+
+@Composable
+private fun MagicBurstOverlay(
+    progress: Float,
+    center: Offset,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val b = progress.coerceIn(0f, 1f)
+        val env = sin(Math.PI * b).toFloat().coerceIn(0f, 1f)
+        if (env <= 0.01f) return@Canvas
+        val c = center
+        val maxR = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat()
+        val grow = 0.18f + 0.82f * b
+        drawRect(Color(0xFFFFF3DD).copy(alpha = 0.15f * env))
+        val rays = 18
+        val colors = listOf(Color(0xFFE35514), Color(0xFFF2A64B), Color(0xFF6BFF8D), Color(0xFFFFF7EE))
+        for (i in 0 until rays) {
+            val angle = (i.toFloat() / rays) * 2 * Math.PI + b * 0.5
+            val len = maxR * grow * (0.62f + 0.38f * ((i * 37) % 10) / 10f)
+            val stroke = (if (i % 3 == 0) 5.dp else 3.dp).toPx() * (1.1f - 0.4f * b)
+            drawLine(
+                colors[i % colors.size].copy(alpha = 0.42f * env),
+                c,
+                Offset(c.x + kotlin.math.cos(angle).toFloat() * len, c.y + kotlin.math.sin(angle).toFloat() * len),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        for (j in 0..2) {
+            val rr = maxR * grow * (0.14f + j * 0.16f)
+            drawCircle(
+                Color(0xFFFFD79C).copy(alpha = 0.34f * env / (j + 1)),
+                radius = rr,
+                center = c,
+                style = Stroke(width = 2.5.dp.toPx() * (1f - j * 0.15f)),
+            )
+        }
+        val sparks = 28
+        for (i in 0 until sparks) {
+            val ang = i * 2.39996f + b * 1.2f
+            val rad = maxR * grow * (0.25f + 0.75f * ((i * 0.618f) % 1f))
+            val pt = Offset(c.x + kotlin.math.cos(ang.toDouble()).toFloat() * rad, c.y + kotlin.math.sin(ang.toDouble()).toFloat() * rad)
+            val col = if (i % 4 == 0) Color(0xFF6BFF8D) else Color(0xFFFFC785)
+            drawCircle(col.copy(alpha = 0.7f * env), radius = 2.2.dp.toPx() * (1.2f - 0.5f * b), center = pt)
+        }
+        drawCircle(Color(0xFFFFF4DC).copy(alpha = 0.4f * env), radius = 40.dp.toPx() * (0.8f + 0.6f * b), center = c)
+    }
+}
+
+private fun onboardingSmooth(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+
 
 @Composable
 private fun PermissionScopeRow(
@@ -387,7 +606,10 @@ private fun PermissionScopeRow(
 }
 
 @Composable
-private fun MainShell(vm: BravissimaViewModel) {
+private fun MainShell(
+    vm: BravissimaViewModel,
+    onRemoteSceneBounds: (Rect) -> Unit = {},
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
     val dynamicColor by vm.dynamicColor.collectAsStateWithLifecycle(initialValue = false)
@@ -562,6 +784,7 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,
                                 onSetChoice = vm::setChoice,
+                                onSceneBounds = onRemoteSceneBounds,
                             )
                             }
                         }

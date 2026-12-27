@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="onboarding_illus_body">#8C8475</color>
+    <color name="onboarding_illus_detail">#12110F</color>
+    <color name="onboarding_illus_accent">#F2A64B</color>
+</resources>
