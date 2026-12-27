@@ -24,23 +24,46 @@ data class ScannedSoundbar(val host: String, val modelName: String) {
 
 /**
  * Cross-VLAN discovery fallback: mDNS multicast does not cross VLANs, so when the user
- * supplies a /24 subnet prefix (e.g. `192.168.0` or `192.168.0.0/24`) we probe port 33336
+ * supplies an IPv4 subnet and prefix (e.g. `192.168.0.0/24`) we probe port 33336
  * on each host and identify soundbars by their unauthenticated `system.modeltype` reply.
  *
  * Calls are user-initiated only, run concurrently off the main thread, and are bounded by
  * a short per-host timeout. Default scan is ~1 s on the reference network.
  */
 object SubnetScanner {
-    private val prefixRegex = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\.0)?(?:/24)?$""")
+    const val MIN_PREFIX = 22
+    const val MAX_PREFIX = 30
+    const val DEFAULT_PREFIX = 24
 
-    /** Returns the 254 host addresses for a /24 prefix, or null if [rawPrefix] is invalid. */
-    fun hostsFor(rawPrefix: String): List<String>? {
-        val match = prefixRegex.matchEntire(rawPrefix.trim()) ?: return null
-        val octets = (1..3).map { match.groupValues[it].toIntOrNull() ?: return null }
+    private val prefixRegex = Regex(
+        """^(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\.(\d{1,3}))?(?:/(\d{1,2}))?$""",
+    )
+
+    /**
+     * Returns the host addresses for an IPv4 subnet, or null if [raw] is invalid or its
+     * prefix length is unsupported. Accepts a full dotted IPv4 address with an optional
+     * `/prefix` and defaults to /24; the legacy three-octet shorthand also implies /24.
+     * Host bits are masked off, and very large ranges are intentionally capped at /22.
+     */
+    fun hostsFor(raw: String): List<String>? {
+        val match = prefixRegex.matchEntire(raw.trim()) ?: return null
+        val octets = (1..4).map { index ->
+            val group = match.groupValues[index]
+            if (group.isEmpty()) 0 else group.toIntOrNull() ?: return null
+        }
         if (octets.any { it !in 0..255 }) return null
-        val base = octets.joinToString(".")
-        return (1..254).map { "$base.$it" }
+        val prefix = match.groupValues[5].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: DEFAULT_PREFIX
+        if (prefix !in MIN_PREFIX..MAX_PREFIX) return null
+        val address = octets.fold(0L) { acc, octet -> (acc shl 8) or octet.toLong() }
+        val mask = ((1L shl 32) - 1) xor ((1L shl (32 - prefix)) - 1)
+        val network = address and mask
+        val broadcast = network or mask.inv().and((1L shl 32) - 1)
+        if (broadcast - network < 2) return emptyList()
+        return (network + 1 until broadcast).map(::formatIpv4)
     }
+
+    private fun formatIpv4(value: Long): String =
+        "${(value shr 24) and 0xFF}.${(value shr 16) and 0xFF}.${(value shr 8) and 0xFF}.${value and 0xFF}"
 
     suspend fun scan(
         rawPrefix: String,

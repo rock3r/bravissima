@@ -161,6 +161,9 @@ and blink the RGB command LED green when a step completes; a tiny white power LE
 roughly 2 cm to its right. The RGB command LED is prepared for white normal commands, green
 paired, red errors and blue Bluetooth pairing. The final handoff to Remote is a lightweight
 Canvas silhouette travelling from the onboarding slot to the live Remote scene (never a
-second opaque Filament surface). Discovery uses one stateful LOCAL LINK panel with a looping
-scan rule; the searching magnifier is drawn over the live 3D soundbar instead of a separate
-soundbar illustration.
+second opaque Filament surface). Discovery is just the title, a split **Search again | gear**
+control, a looping scan rule/status and the live result list; the gear opens a console bottom
+sheet with direct IPv4 and subnet-range modes (numeric segmented IPv4 fields and a `/22`–`/30`
+range picker, `/24` default). The searching magnifier is drawn over the live 3D soundbar
+instead of a separate soundbar illustration, and the RGB command LED sits off at rest beside
+the dim white power LED.

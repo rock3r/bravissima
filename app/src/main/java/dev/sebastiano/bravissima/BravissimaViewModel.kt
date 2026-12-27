@@ -125,12 +125,21 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun clearScanResults() {
+        _scanResults.value = emptyList()
+        _scanError.value = null
+    }
+
+    fun dismissScanError() {
+        _scanError.value = null
+    }
+
     fun scanSubnet(prefix: String) {
         if (_scanRunning.value) return
         _scanError.value = null
         if (SubnetScanner.hostsFor(prefix) == null) {
             _scanResults.value = emptyList()
-            _scanError.value = "Enter a /24 network like 192.168.0"
+            _scanError.value = "Enter a valid IPv4 address and range (/${SubnetScanner.MIN_PREFIX}–/${SubnetScanner.MAX_PREFIX})"
             return
         }
         viewModelScope.launch {

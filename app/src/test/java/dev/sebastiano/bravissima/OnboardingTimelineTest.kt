@@ -27,13 +27,13 @@ class OnboardingTimelineTest {
     }
 
     @Test
-    fun restingFrameShowsTheHeroPermissionContentAndLed() {
+    fun restingFrameShowsTheHeroPermissionContentWithCommandLedOff() {
         with(OnboardingTimeline) {
             assertEquals(1f, title(1f), 0f)
             assertEquals(1f, tagline(1f), 0f)
             assertEquals(1f, settle(1f), 0f)
             assertEquals(1f, reveal(1f), 0f)
-            assertTrue(led(1f) > 0f)
+            assertEquals(0f, led(1f), 0f)
         }
     }
 

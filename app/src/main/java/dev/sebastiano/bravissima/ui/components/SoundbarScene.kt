@@ -216,7 +216,7 @@ internal object OnboardingTimeline {
     fun settle(t: Float) = settleTrack(t)
     fun reveal(t: Float) = smooth(0.90f, 1f, t)
     fun led(t: Float) = smooth(0.46f, 0.48f, t) - smooth(0.50f, 0.52f, t) +
-        smooth(0.53f, 0.56f, t) - 0.65f * settle(t)
+        smooth(0.53f, 0.56f, t) - settle(t)
 }
 
 private data class TrackKey(val t: Float, val value: Float)
@@ -361,21 +361,21 @@ internal fun OnboardingStage(
             val localSize = Size(rect.width, rect.height)
             clipRect(rect.left, rect.top, rect.right, rect.bottom) {
                 val settle = OnboardingTimeline.settle(t)
-                val radius = 1.8.dp.toPx() * lerpFloat(2.0f, 1f, settle)
+                val radius = 1.7.dp.toPx() * lerpFloat(2.0f, 1f, settle)
                 onboardingPowerLedPosition(t, localSize)?.let { p ->
                     val c = Offset(rect.left + p.x, rect.top + p.y)
-                    drawCircle(SoundbarPowerLed, radius * 2.6f, c, alpha = 0.12f)
-                    drawCircle(SoundbarPowerLed, radius * 0.9f, c, alpha = 0.85f)
-                    drawCircle(SoundbarPowerLedCore, radius * 0.45f, c, alpha = 0.95f)
+                    drawCircle(SoundbarPowerLed, radius * 2.2f, c, alpha = 0.05f)
+                    drawCircle(SoundbarPowerLed, radius * 0.85f, c, alpha = 0.52f)
+                    drawCircle(SoundbarPowerLedCore, radius * 0.42f, c, alpha = 0.72f)
                 }
-                val brightness = if (reduced) 1f else
-                    (OnboardingTimeline.led(t) + pulse.value * 0.85f).coerceIn(0f, 1f)
+                val brightness = if (reduced) 0f else
+                    (OnboardingTimeline.led(t) + pulse.value * 0.8f).coerceIn(0f, 1f)
                 if (brightness > 0f) {
                     onboardingLedPosition(t, localSize)?.let { p ->
                         val c = Offset(rect.left + p.x, rect.top + p.y)
-                        drawCircle(pulseTone.glow, radius * 2.6f, c, alpha = 0.18f * brightness)
-                        drawCircle(pulseTone.glow, radius, c, alpha = brightness)
-                        drawCircle(pulseTone.core, radius * 0.55f, c, alpha = brightness)
+                        drawCircle(pulseTone.glow, radius * 2.2f, c, alpha = 0.10f * brightness)
+                        drawCircle(pulseTone.glow, radius, c, alpha = 0.88f * brightness)
+                        drawCircle(pulseTone.core, radius * 0.55f, c, alpha = 0.78f * brightness)
                     }
                 }
                 if (searchMotif != SearchMotif.NONE) {
