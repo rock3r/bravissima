@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **3D display model library (Astra 6.3):** 29 independently modelled, validated GLB units covering all supported BRAVIA Connect bars/systems (HT-A9000, HT-A8000, HT-A7100, HT-A9M2 + control, HT-A8 + front speakers, HT-B500 + sub, HT-B600 + sub, HT-S60 five-piece system, HT-S2000, HT-AX7 + rears, HT-A9 + control) and the optional subs/rears (SA-SW3, SA-SW5, SA-SW7/8/9, SA-RS3S, SA-RS5, SA-RS8/9). Adds generator/validator/lineup tooling, Blender previews and a dimensions/source manifest in `docs/3d-models.md`; runtime selection is not wired yet and the original three GLBs remain byte-identical.
 - **Experimental multi-model support (post-2.0.0, on main):** added a public BRAVIA Connect model catalogue (Sony's compatible-model list + community transport data) and removed the HT-A9000-only connection gate. TCP-capable models (HT-A8000 / Bar 8, HT-A7100 / Bar 7, HT-A9M2 / Quad, and HT-A9) are now discoverable/scannable and connect through the same capability-probed accountless TCP path, clearly labelled **Experimental**; Bluetooth-only models (Bar 5/6, System 6, HT-S2000, HT-AX7) and the gRPC-only Trio (HT-A8) show why they cannot connect yet. Non-Bar 9 models get a neutral generic stage instead of the Bar 9 3D model. See `docs/hardware.md` for the compatibility matrix and sources.
 
 ## 2.0.0 — 2026-12-27

@@ -73,7 +73,8 @@ targets soundbars and home-theatre systems only; TV control is out of scope.
 
 - Bluetooth LE (Tandem) control for Bar 5/6, System 6, HT-S2000, HT-AX7.
 - gRPC-only connections for HT-A8 (Trio).
-- Model-specific 3D models and speaker accessory layouts.
+- Runtime wiring of the new clean-room 3D unit models (the model library lives in
+  [`docs/3d-models.md`](3d-models.md); selection currently still uses only the Bar 9 assets).
 - Older Sony soundbars outside the official BRAVIA Connect list (HT-A3000/A5000/A7000 etc.),
   although some may expose TCP 33336; use **Search options → IP address** to try one and report
   what the probe finds.

@@ -47,7 +47,8 @@ Trio, System 6, HT-S2000 and HT-AX7. Bravissima **verifies** the HT-A9000 (BRAVI
 and now carries **experimental** accountless TCP support for the Wi-Fi models that expose
 TCP 33336 (Bar 8 / HT-A8000, Bar 7 / HT-A7100, Quad / HT-A9M2, and community-verified HT-A9).
 Bluetooth-only models and the gRPC-only Trio are listed with their status in
-[`docs/hardware.md`](docs/hardware.md).
+[`docs/hardware.md`](docs/hardware.md). Clean-room 3D unit models for the supported systems
+and accessories are catalogued in [`docs/3d-models.md`](docs/3d-models.md).
 
 ## Hard requirements
 
