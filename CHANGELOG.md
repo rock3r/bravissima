@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — bold redesign (branch `bold-redesign`, not yet released)
+## 2.0.0 — 2026-12-27
 
 - **Skeleton alignment:** the Remote loading skeleton now uses the same 118 dp disabled fader panel (border, background, tick scale and thumb) as the connected Remote and drops the extra progress rule that shifted everything down, so the Mute/−/+ row, input grid, shortcuts and Now playing card line up with the real layout. Removed the same top progress shift from the Sound and Quick Controls skeletons.
 - **Power key:** the hold-to-turn-off interaction now drains live orange down the key as a visible countdown (full orange at press → panel revealed as the 650 ms elapses → long-press haptic and power command). Gesture handling was hardened to track the pointer directly, and diagnostic `BravissimaPower` logs record tap/hold completion, early release and command results (state, link, pending, error — no secrets) to diagnose intermittent power failures.
@@ -14,18 +14,19 @@
 - **New adaptive icon:** Nano Banana 3 (Gemini image model) explored the mark in SVG; the chosen direction is a live-orange field orb emitting two bold sound waves over a cream anodised soundbar slab with a burnt-orange slot, on flat warm graphite. Replaces the detailed orb/pill/waves icon with a bolder, 48 dp-legible mark, adds Android 13+ monochrome themed-icon support, and keeps the artwork inside the adaptive safe zone. Source SVG is in `docs/ux/bold-redesign/app-icon.svg`.
 - **New visual world — Signal Console:** warm anodised aluminium + burnt signal orange (light),
   warm graphite + amber lamp (dark); brand palette is now the default and wallpaper colours
-  are opt-in. State is atmosphere: mute desaturates, night warms the room, standby drops the
-  whole interface to near-black with a single warm power key.
+  are opt-in. State is atmosphere: mute desaturates, night warms the room, standby keeps the
+  normal theme with non-power controls ghosted and Power as a filled WAKE key.
 - **Foundation rewritten:** `SignalKit` (flat hairline plates, console keys with 6→18 dp
   shape morph, hold-to-power 650 ms, vertical fader with direct relative drag and ±1 keys,
   console step keys, section labels, original volume-driven field artwork), Mono instrument
   typography, 3–12 dp console shapes, custom rocker switches, custom console bottom bank/rail
   (`LISTEN / TUNE / SYSTEM`).
-- **Every surface:** Remote rebuilt around the volume instrument and thumb-zone key matrix;
-  Sound restyled with console trims and labels; Settings landing/details/list-detail flattened
-  and de-iconised; onboarding hero/field/console cards; Quick Controls sheet rebuilt with
-  console keys; notices/loading/permission/connecting screens restyled; generated app icon
-  and widget preview colours brought into the new palette.
+- **Every surface:** Remote rebuilt around the volume instrument, connected 3D speaker stage
+  and thumb-zone key matrix; Sound restyled with console trims and labels; Settings
+  landing/details/list-detail flattened and de-iconised; onboarding rebuilt as a cinematic
+  Filament intro plus console setup pages; Quick Controls sheet rebuilt with console keys;
+  notices/loading/permission/connecting screens restyled; launcher icon and widget preview
+  colours brought into the new palette.
 - **Safety & accessibility:** hold-to-power prevents accidental power changes; fader keeps
   relative drag after touch slop, no track-tap jump, haptics and accessibility setProgress /
   custom actions; 200% text and reduced motion pass; new contrast/state token tests.
