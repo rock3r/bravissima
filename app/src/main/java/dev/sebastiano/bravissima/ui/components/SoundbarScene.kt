@@ -200,26 +200,91 @@ internal object OnboardingTimeline {
     const val HERO = 0.15f
     fun title(t: Float) = smooth(0f, 0.10f, t)
     fun tagline(t: Float) = smooth(0.05f, HERO, t)
-    fun pan(t: Float) = smooth(HERO, 0.45f, t)
     fun burst(t: Float) = ((t - 0.56f) / 0.17f).coerceIn(0f, 1f)
-    fun settle(t: Float) = smooth(0.73f, 0.92f, t)
+    fun settle(t: Float) = settleTrack(t)
     fun reveal(t: Float) = smooth(0.90f, 1f, t)
     fun led(t: Float) = smooth(0.46f, 0.48f, t) - smooth(0.50f, 0.52f, t) +
         smooth(0.53f, 0.56f, t) - 0.65f * settle(t)
 }
 
-private fun onboardingShot(progress: Float): CameraShot {
-    val pan = OnboardingTimeline.pan(progress)
-    val settle = OnboardingTimeline.settle(progress)
-    return CameraShot(
-        yawDeg = lerpFloat(8f, -8f, pan) - 14f * settle,
-        pitchDeg = lerpFloat(8f, 13f, settle),
-        zoom = lerpFloat(0.34f, 1f, settle),
-        focusX = lerpFloat(-0.52f, 0.50f, pan) * (1f - settle),
-        focusY = lerpFloat(0.018f, 0.032f, settle),
-        stageFit = settle,
-    )
+private data class TrackKey(val t: Float, val value: Float)
+
+/**
+ * Cubic Hermite camera track. Tangents are C1 across keys and clamp to zero on a held value
+ * (the pause before the burst and the final framing), so the camera floats to a stop instead
+ * of snapping between eased phases. Different parameters use different key spacing and arcs,
+ * which gives the pan a slight dolly/parallax float rather than a rigid rail move.
+ */
+private fun hermiteTrack(progress: Float, keys: List<TrackKey>): Float {
+    if (progress <= keys.first().t) return keys.first().value
+    if (progress >= keys.last().t) return keys.last().value
+    var index = 0
+    while (index < keys.lastIndex - 1 && progress >= keys[index + 1].t) index++
+    val a = keys[index]
+    val b = keys[index + 1]
+    val dt = (b.t - a.t).coerceAtLeast(1e-5f)
+    fun tangent(k: Int): Float {
+        if (k == 0 || k == keys.lastIndex) return 0f
+        if (keys[k - 1].value == keys[k].value || keys[k].value == keys[k + 1].value) return 0f
+        return (keys[k + 1].value - keys[k - 1].value) / (keys[k + 1].t - keys[k - 1].t)
+    }
+    val u = ((progress - a.t) / dt).coerceIn(0f, 1f)
+    val u2 = u * u
+    val u3 = u2 * u
+    val h00 = 2f * u3 - 3f * u2 + 1f
+    val h10 = u3 - 2f * u2 + u
+    val h01 = -2f * u3 + 3f * u2
+    val h11 = u3 - u2
+    return h00 * a.value + h10 * dt * tangent(index) +
+        h01 * b.value + h11 * dt * tangent(index + 1)
 }
+
+private val YawTrack = listOf(
+    TrackKey(0.15f, 12.0f), TrackKey(0.24f, 7.4f), TrackKey(0.34f, 1.3f),
+    TrackKey(0.43f, -5.2f), TrackKey(0.50f, -8.5f), TrackKey(0.73f, -8.5f),
+    TrackKey(0.83f, -14.2f), TrackKey(0.92f, -21.0f), TrackKey(0.975f, -22.0f),
+    TrackKey(1.0f, -22.0f),
+)
+private val PitchTrack = listOf(
+    TrackKey(0.15f, 5.8f), TrackKey(0.24f, 7.1f), TrackKey(0.34f, 8.3f),
+    TrackKey(0.43f, 8.9f), TrackKey(0.50f, 8.5f), TrackKey(0.73f, 8.5f),
+    TrackKey(0.83f, 10.4f), TrackKey(0.92f, 12.5f), TrackKey(0.975f, 13.0f),
+    TrackKey(1.0f, 13.0f),
+)
+private val ZoomTrack = listOf(
+    TrackKey(0.15f, 0.305f), TrackKey(0.24f, 0.314f), TrackKey(0.34f, 0.330f),
+    TrackKey(0.43f, 0.350f), TrackKey(0.50f, 0.342f), TrackKey(0.73f, 0.342f),
+    TrackKey(0.83f, 0.49f), TrackKey(0.92f, 0.87f), TrackKey(0.975f, 1.0f),
+    TrackKey(1.0f, 1.0f),
+)
+private val FocusXTrack = listOf(
+    TrackKey(0.15f, -0.58f), TrackKey(0.24f, -0.34f), TrackKey(0.34f, 0.04f),
+    TrackKey(0.43f, 0.40f), TrackKey(0.50f, 0.52f), TrackKey(0.73f, 0.52f),
+    TrackKey(0.83f, 0.42f), TrackKey(0.92f, 0.12f), TrackKey(0.975f, 0.0f),
+    TrackKey(1.0f, 0.0f),
+)
+private val FocusYTrack = listOf(
+    TrackKey(0.15f, 0.014f), TrackKey(0.24f, 0.016f), TrackKey(0.34f, 0.020f),
+    TrackKey(0.43f, 0.024f), TrackKey(0.50f, 0.024f), TrackKey(0.73f, 0.024f),
+    TrackKey(0.83f, 0.027f), TrackKey(0.92f, 0.031f), TrackKey(0.975f, 0.032f),
+    TrackKey(1.0f, 0.032f),
+)
+private val SettleTrack = listOf(
+    TrackKey(0.15f, 0.0f), TrackKey(0.73f, 0.0f), TrackKey(0.84f, 0.42f),
+    TrackKey(0.93f, 0.94f), TrackKey(0.97f, 1.0f), TrackKey(1.0f, 1.0f),
+)
+
+/** A long ease-in-out settle for the stage move, held at zero through the burst. */
+private fun settleTrack(progress: Float): Float = hermiteTrack(progress, SettleTrack).coerceIn(0f, 1f)
+
+private fun onboardingShot(progress: Float): CameraShot = CameraShot(
+    yawDeg = hermiteTrack(progress, YawTrack),
+    pitchDeg = hermiteTrack(progress, PitchTrack),
+    zoom = hermiteTrack(progress, ZoomTrack),
+    focusX = hermiteTrack(progress, FocusXTrack),
+    focusY = hermiteTrack(progress, FocusYTrack),
+    stageFit = settleTrack(progress),
+)
 
 /** Project from the same camera as Filament, in stage-local pixels, for both light and burst. */
 internal fun onboardingLedPosition(progress: Float, size: Size): Offset? {

@@ -213,7 +213,7 @@ fun OnboardingScreen(
                 }
             }
             ConsoleActionKey(
-                label = if (showNetworkTools) "Hide network tools" else "Connect by IP address",
+                label = if (showNetworkTools) "Hide network tools" else "Connect by IP or subnet",
                 enabled = !connecting,
                 colors = pal,
                 modifier = Modifier.fillMaxWidth(),
@@ -293,7 +293,7 @@ private fun LocalLinkPanel(
                 LinkState.SEARCHING, LinkState.CONNECTING -> key(state) { ConsoleScanRule(pal) }
                 LinkState.NOT_FOUND -> {
                     SignalText(
-                        "Check that your soundbar is on and connected to the same network, or enter its IP address.",
+                        "Check that your soundbar is on the same network. On another VLAN, connect by IP or scan its subnet below.",
                         pal.sub, 15.sp, FontWeight.Normal, lineHeight = 21.sp, maxLines = Int.MAX_VALUE,
                     )
                     ConsoleActionKey(
