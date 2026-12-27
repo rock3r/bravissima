@@ -646,7 +646,7 @@ private fun Ipv4Field(
                             ) {
                                 if (showPlaceholders && placeholderGroup.isNotEmpty()) {
                                     SignalText(
-                                        placeholderGroup, pal.sub, 16.sp, FontWeight.Medium,
+                                        placeholderGroup, pal.sub.copy(alpha = 0.45f), 16.sp, FontWeight.Normal,
                                         mono = true, letterSpacing = 0.sp, maxLines = 1,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.fillMaxWidth(),
