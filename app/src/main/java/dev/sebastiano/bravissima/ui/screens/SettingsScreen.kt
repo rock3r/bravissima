@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
@@ -143,6 +144,7 @@ import dev.sebastiano.bravissima.ui.components.FeatureChoiceRow
 import dev.sebastiano.bravissima.ui.components.FeatureSlider
 import dev.sebastiano.bravissima.ui.components.FeatureToggleRow
 import dev.sebastiano.bravissima.ui.components.GrpcSettingsGroupCard
+import dev.sebastiano.bravissima.ui.components.GrpcSettingControl
 import dev.sebastiano.bravissima.ui.components.SkeletonBlock
 import dev.sebastiano.bravissima.ui.components.SkeletonChoiceRow
 import dev.sebastiano.bravissima.ui.components.SkeletonFeatureRow
@@ -177,6 +179,7 @@ private val staticSettingsIds = setOf("account", "app", "about", "licenses", "sp
 
 private val destinations = listOf(
     SettingsDestination("soundbar", "Soundbar", iconRes = R.drawable.ic_settings_soundbar),
+    SettingsDestination("speakers", "Wireless speakers", Icons.Outlined.Speaker),
     SettingsDestination("hdmi", "TV & HDMI", Icons.Outlined.Tv),
     SettingsDestination("bluetooth", "Bluetooth", Icons.Outlined.Bluetooth),
     SettingsDestination("power", "Power & standby", Icons.Outlined.PowerSettingsNew),
@@ -225,6 +228,9 @@ fun SettingsScreen(
     onImportGrpcKeys: (String) -> String?,
     onRemoveGrpcKeys: () -> Unit,
     onSetGrpcValue: (String, GrpcValue) -> Unit,
+    onStartSpeakerLink: (String) -> Unit,
+    onCompleteSpeakerLink: () -> Unit,
+    onCancelSpeakerLink: () -> Unit,
     btPairingBusy: Boolean,
     btPairingTcpActive: Boolean,
     btPairingError: String?,
@@ -348,6 +354,14 @@ fun SettingsScreen(
                 onRenameClick = { settingsState.beginRename(deviceName) },
                 onForgetClick = { settingsState.confirmForget = true },
                 onSetToggle = onSetToggle,
+            )
+            "speakers" -> WirelessSpeakersSettings(
+                deviceName = deviceName,
+                grpcState = grpcState,
+                onSetGrpcValue = onSetGrpcValue,
+                onStartSpeakerLink = onStartSpeakerLink,
+                onCompleteSpeakerLink = onCompleteSpeakerLink,
+                onCancelSpeakerLink = onCancelSpeakerLink,
             )
             "hdmi" -> FeatureSettings("TV & HDMI", hdmiFeatures, state, enabled, onSetToggle, onSetLevel, onSetChoice)
             "bluetooth" -> BluetoothSettings(
@@ -620,6 +634,7 @@ private fun SettingsHome(
             subtitle = model,
             onClick = { onOpen("soundbar") },
         )
+        SettingsRow("Wireless speakers", onClick = { onOpen("speakers") })
         SettingsRow("TV & HDMI", onClick = { onOpen("hdmi") })
         SettingsRow("Bluetooth", onClick = { onOpen("bluetooth") })
         SettingsRow("Power & standby", onClick = { onOpen("power") })
@@ -1470,6 +1485,15 @@ private fun SettingsConnectingDetail(
                 }
             }
         }
+        "speakers" -> {
+            SettingsGroup("Wireless speakers") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    SkeletonInfoRow("Subwoofer", pal)
+                    SkeletonInfoRow("Rear left", pal)
+                    SkeletonInfoRow("Rear right", pal)
+                }
+            }
+        }
         "hdmi" -> FeatureSettingsSkeleton(hdmiFeatures, pal)
         "power" -> FeatureSettingsSkeleton(powerFeatures, pal)
         "bluetooth" -> {
@@ -1528,6 +1552,241 @@ private fun FeatureSettingsSkeleton(
         ) {
             features.forEach { feature -> SkeletonFeatureRow(feature, pal) }
         }
+    }
+}
+
+@Composable
+private fun WirelessSpeakersSettings(
+    deviceName: String,
+    grpcState: GrpcUiState,
+    onSetGrpcValue: (String, GrpcValue) -> Unit,
+    onStartSpeakerLink: (String) -> Unit,
+    onCompleteSpeakerLink: () -> Unit,
+    onCancelSpeakerLink: () -> Unit,
+) {
+    val pal = signalColors(SoundbarState())
+    val cs = MaterialTheme.colorScheme
+    val signedIn = grpcState.connected ||
+        (grpcState.configured && grpcState.accountBacked && !grpcState.reauthRequired)
+    var confirmMode by remember { mutableStateOf<String?>(null) }
+    if (confirmMode != null) {
+        val mode = confirmMode!!
+        AlertDialog(
+            onDismissRequest = { confirmMode = null },
+            modifier = Modifier.dismissOnEscape { confirmMode = null },
+            icon = { Icon(Icons.Outlined.Speaker, contentDescription = null) },
+            title = { Text("Link wireless speakers") },
+            text = {
+                Text(
+                    when (mode) {
+                        "replace_sw" -> "The soundbar will enter subwoofer linking mode. Its current subwoofer may stop working until the new one is linked."
+                        "replace_rear" -> "The soundbar will enter rear-speaker linking mode. Its current rear speakers may stop working until new ones are linked."
+                        else -> "The soundbar will enter linking mode for optional speakers. Existing wireless speakers may disconnect until they are linked again."
+                    },
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmMode = null
+                        onStartSpeakerLink(mode)
+                    },
+                ) { Text("Start linking") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmMode = null }) { Text("Cancel") }
+            },
+        )
+    }
+    if (!signedIn) {
+        SettingsGroup("Wireless speakers") {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                LockedGrpcRows(GrpcCatalog.settings.filter { it.group == GrpcCatalog.Group.STATUS })
+            }
+        }
+        return
+    }
+    if (!grpcState.connected) {
+        SettingsGroup("Wireless speakers") {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SignalText("Connecting to soundbar…", pal.sub, 15.sp, FontWeight.Medium)
+                grpcState.error?.let { SignalText(it, cs.error, 13.sp, FontWeight.Normal) }
+            }
+        }
+        return
+    }
+    val values = grpcState.values
+    fun grpcText(path: String): String? =
+        (values[path] as? GrpcValue.Text)?.value?.trim()?.takeIf { it.isNotEmpty() }
+    fun linked(key: String): Boolean {
+        val raw = grpcText(GrpcCatalog.connectionStatusPath(key)) ?: return false
+        return raw == "connected" || raw == "protected"
+    }
+    fun statusLabel(key: String): String = when (grpcText(GrpcCatalog.connectionStatusPath(key))) {
+        "connected" -> "Connected"
+        "protected" -> "Connected"
+        "disconnected" -> "Not connected"
+        else -> "Unknown"
+    }
+    fun detailFor(vararg keys: String): String? {
+        val models = keys.mapNotNull { grpcText(GrpcCatalog.speakerModelPath(it)) }.distinct()
+        val versions = keys.mapNotNull { grpcText(GrpcCatalog.speakerVersionPath(it)) }.distinct()
+        val parts = buildList {
+            if (models.isNotEmpty()) add(models.joinToString(" + "))
+            if (versions.isNotEmpty()) add("Firmware ${versions.joinToString(" / ")}")
+        }
+        return parts.joinToString(" · ").takeIf { it.isNotBlank() }
+    }
+    val linking = (values[GrpcCatalog.SPEAKER_LINK_STATE_PATH] as? GrpcValue.Bool)?.value == true
+    val subKeys = listOf("sw", "sw2")
+    val subLinked = subKeys.any(::linked)
+    val subStatus = if (subLinked) {
+        subKeys.filter(::linked).joinToString(" + ") { statusLabel(it) }
+    } else {
+        statusLabel("sw")
+    }
+    val rearLeftLinked = linked("rl")
+    val rearRightLinked = linked("rr")
+
+    SettingsGroup("Paired system") {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            SpeakerStatusRow(
+                label = "Soundbar",
+                detail = deviceName,
+                status = "Connected",
+                connected = true,
+                pal = pal,
+            )
+            SpeakerStatusRow(
+                label = "Subwoofer",
+                detail = detailFor("sw", "sw2"),
+                status = subStatus,
+                connected = subLinked,
+                pal = pal,
+            )
+            SpeakerStatusRow(
+                label = "Rear left",
+                detail = detailFor("rl"),
+                status = statusLabel("rl"),
+                connected = rearLeftLinked,
+                pal = pal,
+            )
+            SpeakerStatusRow(
+                label = "Rear right",
+                detail = detailFor("rr"),
+                status = statusLabel("rr"),
+                connected = rearRightLinked,
+                pal = pal,
+            )
+        }
+    }
+    grpcState.error?.let { error ->
+        SignalText(error, cs.error, 13.sp, FontWeight.Medium, maxLines = 3)
+    }
+    if (linking) {
+        SettingsGroup("Linking in progress") {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SignalText(
+                    "Put the new speaker(s) into pairing mode. Once they show Connected above, complete linking.",
+                    pal.ink,
+                    15.sp,
+                    FontWeight.Normal,
+                    maxLines = 4,
+                )
+                ConsoleActionKey(
+                    label = "Complete linking",
+                    enabled = true,
+                    colors = pal,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    onClick = onCompleteSpeakerLink,
+                )
+                ConsoleActionKey(
+                    label = "Cancel linking",
+                    enabled = true,
+                    colors = pal,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    onClick = onCancelSpeakerLink,
+                )
+            }
+        }
+    } else {
+        SettingsGroup("Link speakers") {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SignalText(
+                    "Start linking to add or replace a wireless subwoofer or rear speakers. Current speakers may disconnect until linking completes.",
+                    pal.sub,
+                    14.sp,
+                    FontWeight.Normal,
+                    maxLines = 4,
+                )
+                ConsoleActionKey(
+                    label = "Add speakers",
+                    enabled = true,
+                    colors = pal,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    onClick = { confirmMode = "add_all" },
+                )
+                ConsoleActionKey(
+                    label = "Replace subwoofer",
+                    enabled = true,
+                    colors = pal,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    onClick = { confirmMode = "replace_sw" },
+                )
+                ConsoleActionKey(
+                    label = "Replace rear speakers",
+                    enabled = true,
+                    colors = pal,
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    onClick = { confirmMode = "replace_rear" },
+                )
+            }
+        }
+        val band = GrpcCatalog.settings.firstOrNull { it.path == "speaker_connection_setting.wireless_frequency_band" }
+        if (band != null && values.containsKey(band.path)) {
+            SettingsGroup("Wireless connection") {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    val availability = (values[GrpcCatalog.availabilityPath(band.path)] as? GrpcValue.Bool)?.value
+                    val reason = (values[GrpcCatalog.unavailableReasonPath(band.path)] as? GrpcValue.Text)?.value
+                    GrpcSettingControl(
+                        setting = band,
+                        value = values[band.path],
+                        availability = availability,
+                        unavailableReason = reason,
+                    ) { onSetGrpcValue(band.path, it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeakerStatusRow(
+    label: String,
+    detail: String?,
+    status: String,
+    connected: Boolean,
+    pal: SignalColors,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            SignalText(label, pal.ink, 16.sp, FontWeight.Medium, maxLines = 2)
+            if (!detail.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                SignalText(detail, pal.sub, 13.sp, FontWeight.Normal, maxLines = 2)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        SignalText(
+            status,
+            if (connected) pal.accentInk else pal.sub,
+            13.sp,
+            FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

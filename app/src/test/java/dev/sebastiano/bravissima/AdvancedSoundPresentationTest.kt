@@ -1,6 +1,8 @@
 package dev.sebastiano.bravissima
 
 import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
+import dev.sebastiano.bravissima.ui.components.ConnectedSpeakerSystem
 import dev.sebastiano.bravissima.ui.components.grpcUnavailableReasonLabel
 import dev.sebastiano.bravissima.ui.components.virtualizerStatusLabel
 import dev.sebastiano.bravissima.ui.components.voiceZoomUnavailableReasonLabel
@@ -35,6 +37,24 @@ class AdvancedSoundPresentationTest {
             "Not available for this input",
             grpcUnavailableReasonLabel("sound_setting.dual_mono", "unsupported_input"),
         )
+    }
+
+    @Test
+    fun connectedSpeakerSystemComesFromConnectionStatuses() {
+        val values = mapOf(
+            GrpcCatalog.connectionStatusPath("sw") to GrpcValue.Text("connected"),
+            GrpcCatalog.connectionStatusPath("rl") to GrpcValue.Text("protected"),
+            GrpcCatalog.connectionStatusPath("rr") to GrpcValue.Text("disconnected"),
+        )
+        val system = ConnectedSpeakerSystem.fromGrpc(values)
+        assertEquals(true, system.subwoofer)
+        assertEquals(true, system.rearLeft)
+        assertEquals(false, system.rearRight)
+        assertEquals(
+            "3D view of the soundbar with subwoofer, left surround. Drag to rotate, double-tap to reset.",
+            system.description(),
+        )
+        assertEquals(ConnectedSpeakerSystem.SoundbarOnly, ConnectedSpeakerSystem.fromGrpc(emptyMap()))
     }
 
     @Test

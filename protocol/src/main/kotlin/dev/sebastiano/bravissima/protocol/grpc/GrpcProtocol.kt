@@ -16,6 +16,7 @@ sealed interface GrpcValue {
     data class Bool(val value: Boolean) : GrpcValue
     data class Integer(val value: Int) : GrpcValue
     data class Text(val value: String) : GrpcValue
+    data object Void : GrpcValue
 }
 
 /** User-supplied Sony Seeds session credentials; never persisted by this module. */
@@ -344,6 +345,8 @@ object GrpcProtocol {
         is GrpcValue.Integer -> bytesField(4, varintField(1, v.value.toLong()))
         is GrpcValue.Bool -> bytesField(5, varintField(1, if (v.value) 1L else 0L))
         is GrpcValue.Text -> bytesField(6, stringField(1, v.value))
+        // Void commands (manual-link complete/cancel) carry no value variant.
+        GrpcValue.Void -> ByteArray(0)
     }
 
     fun buildExecPreimage(

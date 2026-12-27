@@ -461,6 +461,47 @@ class GrpcRepository(
         }
     }
 
+    fun startSpeakerLink(mode: String) {
+        runSpeakerLinkCommand(
+            GrpcCatalog.SPEAKER_START_LINK_PATH,
+            GrpcValue.Text(mode),
+            "Couldn't start speaker linking",
+        )
+    }
+
+    fun completeSpeakerLink() {
+        runSpeakerLinkCommand(
+            GrpcCatalog.SPEAKER_COMPLETE_LINK_PATH,
+            GrpcValue.Void,
+            "Couldn't complete speaker linking",
+        )
+    }
+
+    fun cancelSpeakerLink() {
+        runSpeakerLinkCommand(
+            GrpcCatalog.SPEAKER_CANCEL_LINK_PATH,
+            GrpcValue.Void,
+            "Couldn't cancel speaker linking",
+        )
+    }
+
+    private fun runSpeakerLinkCommand(path: String, value: GrpcValue, errorMessage: String) {
+        scope.launch(Dispatchers.IO) {
+            val c = client
+            if (c == null) {
+                _state.update { it.copy(error = "Not connected") }
+                return@launch
+            }
+            val ok = runCatching { c.execCommand(path, value) }.getOrDefault(false)
+            if (!ok) {
+                _state.update { it.copy(error = errorMessage) }
+            } else {
+                runCatching { refreshInternal(c) }
+                _state.update { it.copy(error = null) }
+            }
+        }
+    }
+
     fun sendTransport(command: String) {
         scope.launch(Dispatchers.IO) {
             val c = client ?: return@launch

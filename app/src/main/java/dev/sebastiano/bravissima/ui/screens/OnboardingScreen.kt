@@ -1,15 +1,17 @@
 package dev.sebastiano.bravissima.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,26 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.WifiFind
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,41 +33,42 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
-import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
+import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.DiscoveryHit
 import dev.sebastiano.bravissima.ui.DiscoveryMerger
 import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
 import dev.sebastiano.bravissima.ui.components.ConsoleArrow
+import dev.sebastiano.bravissima.ui.components.ConsoleKey
 import dev.sebastiano.bravissima.ui.components.ConsolePanel
-import dev.sebastiano.bravissima.ui.components.OrbStyle
-import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
+import dev.sebastiano.bravissima.ui.components.ConsoleScanRule
+import dev.sebastiano.bravissima.ui.components.ConsoleTextField
+import dev.sebastiano.bravissima.ui.components.SetupWordmark
 import dev.sebastiano.bravissima.ui.components.SignalFieldArt
 import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
 import dev.sebastiano.bravissima.ui.components.SignalText
-import dev.sebastiano.bravissima.ui.components.SoundbarHero
+import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
 import dev.sebastiano.bravissima.ui.components.signalColors
-import dev.sebastiano.bravissima.ui.components.dismissOnEscape
-import dev.sebastiano.bravissima.ui.motion.AppMotion
+import kotlinx.coroutines.delay
 
 private data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingScreen(vm: BravissimaViewModel) {
     val discovered by vm.discovered.collectAsStateWithLifecycle()
@@ -101,17 +84,12 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     val pal = signalColors(state)
 
     var manualIp by rememberSaveable { mutableStateOf("") }
-    var discoveryStarted by rememberSaveable { mutableStateOf(false) }
     var showNetworkTools by rememberSaveable { mutableStateOf(false) }
     var subnetPrefix by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
-    // Setup always searches; mDNS multicast does not cross VLANs, so stop after a short
-    // window and keep manual IP entry and subnet scan available on their own screens.
-    val searchAllowed = true
     LaunchedEffect(searchTick) {
-        discoveryStarted = true
         vm.startDiscovery()
         delay(8_000)
         vm.stopDiscovery()
@@ -122,9 +100,6 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
 
     val connecting = busy || state.link == LinkPhase.CONNECTING
     val hits = DiscoveryMerger.merge(discovered, scanResults)
-    // Keep failure recovery user-driven: do not auto-expand both manual tools; the
-    // "Connect by IP" affordance is always available below.
-    val revealNetworkTools = showNetworkTools
     val hasSupportedHit = hits.any { it.supported }
 
     LaunchedEffect(hasSupportedHit) {
@@ -141,41 +116,15 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     }
 
     pending?.let { request ->
-        val target = request.host.ifBlank { "your soundbar" }
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            modifier = Modifier.dismissOnEscape { pending = null },
-            icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-            title = { Text("Allow local remote control?") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        "Bravissima needs to enable External Control on $target.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    listOf(
-                        "Commands aren't encrypted. Other devices that can reach $target may also control it without a password.",
-                        "Only enable this on a trusted network.",
-                        "You can turn External Control off in the soundbar's settings or when you forget the soundbar here.",
-                    ).forEach { bullet ->
-                        Row(Modifier.padding(vertical = 3.dp)) {
-                            Text("•  ", style = MaterialTheme.typography.bodyMedium)
-                            Text(bullet, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    pending = null
-                    // Persist the consent only after the connection actually succeeds, so a
-                    // failed probe can never bypass the disclosure on the next device.
-                    vm.connect(request.host, request.device, acceptNoticeOnSuccess = true)
-                }) { Text("Enable and connect") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pending = null }) { Text("Cancel") }
+        ConsentDialog(
+            target = request.host.ifBlank { "your soundbar" },
+            pal = pal,
+            onDismiss = { pending = null },
+            onConfirm = {
+                pending = null
+                // Persist consent only after a successful connection, so a failed probe can
+                // never bypass the disclosure on the next device.
+                vm.connect(request.host, request.device, acceptNoticeOnSuccess = true)
             },
         )
     }
@@ -183,319 +132,306 @@ fun OnboardingScreen(vm: BravissimaViewModel) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(pal.bg),
     ) {
-        val wide = maxWidth >= 840.dp
-        if (wide) {
-            Row(
-                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
+        val contentMax = 640.dp
+        Box(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = contentMax).fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                HeroPane(Modifier.weight(1f))
-                Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                ) {
-                    DiscoveryPane(
-                        hits = hits,
-                        searchEnabled = searchAllowed,
-                        scanning = scanning,
-                        connecting = connecting,
-                        error = state.lastError,
-                        forgetNotice = forgetNotice,
-                        addressNotice = addressNotice,
-                        onDismissNotice = vm::dismissForgetNotice,
-                        onDismissAddressNotice = vm::dismissAddressNotice,
+                SetupWordmark(
+                    pal = pal,
+                    trailing = when {
+                        connecting -> "CONNECTING"
+                        scanning -> "SEARCHING"
+                        else -> "NO ACCOUNT REQUIRED"
+                    },
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SignalSectionLabel("SETUP / 01", pal)
+                    SignalText(
+                        "Find your soundbar",
+                        pal.ink,
+                        32.sp,
+                        FontWeight.Bold,
+                        lineHeight = 34.sp,
+                        maxLines = 2,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    SignalText(
+                        "Bravissima talks to your BRAVIA Theatre soundbar directly on your home network.",
+                        pal.sub,
+                        15.sp,
+                        FontWeight.Normal,
+                        maxLines = 3,
+                        lineHeight = 20.sp,
+                    )
+                }
+                LocalLinkPanel(scanning = scanning, connecting = connecting, hitCount = hits.size, pal = pal)
+                if (scanning && hits.isEmpty() && !connecting) {
+                    SignalText("Searching this network for compatible soundbars…", pal.sub, 13.sp, FontWeight.Normal, maxLines = 2)
+                }
+                forgetNotice?.let { notice ->
+                    ConsoleNoticePanel(
+                        title = "External Control may still be on",
+                        body = notice,
+                        pal = pal,
+                        accent = pal.accent,
+                        actionLabel = "Dismiss",
+                        onAction = { vm.dismissForgetNotice() },
+                    )
+                }
+                addressNotice?.let { notice ->
+                    ConsoleNoticePanel(
+                        title = "Connection notice",
+                        body = notice,
+                        pal = pal,
+                        accent = pal.hot,
+                        actionLabel = "Dismiss",
+                        onAction = { vm.dismissAddressNotice() },
+                    )
+                }
+                if (!state.lastError.isNullOrBlank() && !connecting) {
+                    ConsoleNoticePanel(
+                        title = "Connection failed",
+                        body = state.lastError.orEmpty(),
+                        pal = pal,
+                        accent = pal.hot,
+                        actionLabel = "Dismiss",
+                        onAction = vm::dismissError,
+                    )
+                }
+                if (hits.isNotEmpty()) {
+                    SignalSectionLabel("Soundbars on this network", pal)
+                    hits.forEach { hit ->
+                        DiscoveryHitCard(hit = hit, pal = pal, enabled = !connecting) {
+                            if (hit.supported) startConnect(hit.address, hit.mdnsDevice)
+                        }
+                    }
+                }
+                if (!scanning && !connecting && hits.isEmpty()) {
+                    ConsolePanel(colors = pal, padding = 0.dp) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SignalText("NO SOUNDBAR FOUND", pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.5.sp)
+                            SignalText(
+                                "Make sure the soundbar is on and on the same network. Search again, or connect by IP address below.",
+                                pal.sub,
+                                14.sp,
+                                FontWeight.Normal,
+                                maxLines = 4,
+                                lineHeight = 19.sp,
+                            )
+                            ConsoleActionKey(
+                                label = "Search again",
+                                enabled = true,
+                                colors = pal,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { searchTick += 1 },
+                            )
+                        }
+                    }
+                }
+                if (hits.isNotEmpty() && !scanning) {
+                    ConsoleActionKey(
+                        label = "Search again",
+                        enabled = !connecting,
+                        colors = pal,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { searchTick += 1 },
+                    )
+                }
+                if (connecting) {
+                    ConsolePanel(colors = pal, padding = 0.dp) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SignalText("CONNECTING", pal.accentInk, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.5.sp)
+                            SignalText("Tuning in to the soundbar on your local network…", pal.ink, 15.sp, FontWeight.Medium, maxLines = 2)
+                            ConsoleScanRule(active = true, pal = pal)
+                        }
+                    }
+                }
+                if (!showNetworkTools) {
+                    ConsoleActionKey(
+                        label = "Connect by IP address",
+                        enabled = !connecting,
+                        colors = pal,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showNetworkTools = true },
+                    )
+                } else {
+                    NetworkToolsPanel(
+                        pal = pal,
                         manualIp = manualIp,
                         onManualIpChange = { manualIp = it },
-                        onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
                         onManualConnect = { startConnect(manualIp.trim(), null) },
-                        onRetrySearch = { searchTick += 1 },
-                        onDismissError = vm::dismissError,
                         subnetPrefix = subnetPrefix,
                         onSubnetPrefixChange = { subnetPrefix = it },
                         scanRunning = scanRunning,
                         scanError = scanError,
+                        connecting = connecting,
                         onScanSubnet = { vm.scanSubnet(subnetPrefix) },
-                        showNetworkTools = revealNetworkTools,
-                        onShowNetworkTools = { showNetworkTools = true },
                     )
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize().safeDrawingPadding()
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                HeroPane()
-                DiscoveryPane(
-                    hits = hits,
-                    searchEnabled = searchAllowed,
-                    scanning = scanning,
-                    connecting = connecting,
-                    error = state.lastError,
-                    forgetNotice = forgetNotice,
-                    addressNotice = addressNotice,
-                    onDismissNotice = vm::dismissForgetNotice,
-                    onDismissAddressNotice = vm::dismissAddressNotice,
-                    manualIp = manualIp,
-                    onManualIpChange = { manualIp = it },
-                    onPick = { hit -> startConnect(hit.address, hit.mdnsDevice) },
-                    onManualConnect = { startConnect(manualIp.trim(), null) },
-                    onRetrySearch = { searchTick += 1 },
-                    onDismissError = vm::dismissError,
-                    subnetPrefix = subnetPrefix,
-                    onSubnetPrefixChange = { subnetPrefix = it },
-                    scanRunning = scanRunning,
-                    scanError = scanError,
-                    onScanSubnet = { vm.scanSubnet(subnetPrefix) },
-                    showNetworkTools = revealNetworkTools,
-                    onShowNetworkTools = { showNetworkTools = true },
-                )
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HeroPane(modifier: Modifier = Modifier) {
-    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(pal.hot))
-            Spacer(Modifier.width(8.dp))
-            SignalText("BRAVISSIMA", pal.ink, 12.sp, FontWeight.Black, mono = true, letterSpacing = 2.2.sp)
-            Spacer(Modifier.weight(1f))
-            SignalText("NO ACCOUNT REQUIRED", pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(pal.panel).border(1.dp, pal.line, RoundedCornerShape(5.dp)).padding(10.dp)) {
-            SignalFieldArt(volume = 58, colors = pal, modifier = Modifier.fillMaxWidth().height(150.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        SignalText("Bravissima", pal.ink, 44.sp, FontWeight.Bold, lineHeight = 46.sp, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(6.dp))
-        SignalText(
-            "Control your BRAVIA Theatre soundbar directly over your home network.",
-            pal.sub,
-            15.sp,
-            FontWeight.Normal,
-            maxLines = 3,
-        )
-    }
-}
-
-@Composable
-private fun DiscoveryPane(
-    hits: List<DiscoveryHit>,
-    searchEnabled: Boolean,
+private fun LocalLinkPanel(
     scanning: Boolean,
     connecting: Boolean,
-    error: String?,
-    forgetNotice: String?,
-    addressNotice: String?,
-    onDismissNotice: () -> Unit,
-    onDismissAddressNotice: () -> Unit,
+    hitCount: Int,
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
+) {
+    val active = scanning || connecting
+    val status = when {
+        connecting -> "CONNECTING"
+        scanning -> "SEARCHING"
+        hitCount > 0 -> "$hitCount FOUND"
+        else -> "IDLE"
+    }
+    ConsolePanel(colors = pal, padding = 0.dp) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalText("LOCAL LINK", pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.5.sp)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(8.dp).background(if (active || hitCount > 0) pal.accent else pal.line))
+                Spacer(Modifier.width(8.dp))
+                SignalText(
+                    status,
+                    if (active) pal.accentInk else pal.sub,
+                    11.sp,
+                    FontWeight.Bold,
+                    mono = true,
+                    letterSpacing = 1.1.sp,
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SignalFieldArt(
+                volume = if (active) 44 else if (hitCount > 0) 68 else 4,
+                colors = pal,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).height(112.dp),
+            )
+            if (active) {
+                ConsoleScanRule(
+                    active = true,
+                    pal = pal,
+                    modifier = Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp),
+                )
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryHitCard(
+    hit: DiscoveryHit,
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
+    enabled: Boolean,
+    onPick: () -> Unit,
+) {
+    val supported = hit.supported
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val shape = RoundedCornerShape(if (pressed && supported) 14.dp else 5.dp)
+    val details = buildList {
+        (hit.identifiedModel ?: hit.modelName).takeIf { it.isNotBlank() }?.let(::add)
+        hit.firmware?.let { add("Firmware $it") }
+        hit.address.takeIf { it.isNotBlank() }?.let(::add)
+    }.distinct().joinToString(" · ")
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .bravissimaFocusRing(source, 5.dp)
+            .clip(shape)
+            .background(if (pressed && supported) pal.panelHigh else pal.panel)
+            .border(1.dp, if (supported) pal.line else pal.line.copy(alpha = 0.5f), shape)
+            .clickable(
+                enabled = enabled && supported,
+                role = Role.Button,
+                interactionSource = source,
+                onClick = onPick,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(4.dp))
+                    .background(pal.bg)
+                    .border(1.dp, if (supported) pal.line else pal.line.copy(alpha = 0.5f), RoundedCornerShape(4.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                SignalText("SB", if (supported) pal.accent else pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                SignalText(
+                    if (supported) "BRAVIA Theatre Bar 9" else hit.displayName,
+                    if (supported) pal.ink else pal.sub,
+                    16.sp,
+                    FontWeight.SemiBold,
+                    maxLines = 2,
+                )
+                if (details.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    SignalText(details, if (supported) pal.sub else pal.sub.copy(alpha = 0.7f), 12.sp, FontWeight.Normal, maxLines = 2)
+                }
+                if (!supported) {
+                    Spacer(Modifier.height(2.dp))
+                    SignalText("Not supported yet — HT-A9000 only", pal.sub.copy(alpha = 0.7f), 12.sp, FontWeight.Normal, maxLines = 2)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            if (supported) {
+                ConsoleArrow(pal.ink)
+            } else {
+                SignalText("LOCKED", pal.sub, 10.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkToolsPanel(
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
     manualIp: String,
     onManualIpChange: (String) -> Unit,
-    onPick: (DiscoveryHit) -> Unit,
     onManualConnect: () -> Unit,
-    onRetrySearch: () -> Unit,
-    onDismissError: () -> Unit,
     subnetPrefix: String,
     onSubnetPrefixChange: (String) -> Unit,
     scanRunning: Boolean,
     scanError: String?,
+    connecting: Boolean,
     onScanSubnet: () -> Unit,
-    showNetworkTools: Boolean,
-    onShowNetworkTools: () -> Unit,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (forgetNotice != null) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = pal.panelHigh,
-                modifier = Modifier.fillMaxWidth().border(1.dp, pal.accent, RoundedCornerShape(5.dp)),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text("External Control may still be on", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
-                    Spacer(Modifier.height(4.dp))
-                    Text(forgetNotice, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer)
-                    TextButton(onClick = onDismissNotice) { Text("Dismiss", color = cs.onErrorContainer) }
-                }
-            }
-        }
-        if (addressNotice != null) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = pal.panel,
-                modifier = Modifier.fillMaxWidth().border(1.dp, pal.line, RoundedCornerShape(5.dp)),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(addressNotice, style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer)
-                    TextButton(onClick = onDismissAddressNotice) { Text("Dismiss", color = cs.onSecondaryContainer) }
-                }
-            }
-        }
-        SignalSectionLabel("SETUP / NEARBY", pal)
-        SignalText("Find your soundbar", pal.ink, 28.sp, FontWeight.Bold, lineHeight = 30.sp, maxLines = 2, modifier = Modifier.semantics { heading() })
-        val subtitle = when {
-            scanning -> "Searching your network…"
-            searchEnabled && hits.isNotEmpty() -> "Pick your soundbar, or connect another address."
-            else -> null
-        }
-        if (subtitle != null) {
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-        }
-        if (!searchEnabled && hits.isEmpty() && !scanning) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = cs.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SignalFieldArt(volume = 20, colors = pal, modifier = Modifier.height(72.dp).fillMaxWidth())
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Search is off",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "You can still connect with an IP address or scan below.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    TextButton(onClick = onRetrySearch) { Text("Search nearby soundbars") }
-                }
-            }
-        }
-        if (searchEnabled && scanning && hits.isEmpty()) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        hits.forEach { hit ->
-            val supported = hit.supported
-            Surface(
-                onClick = { if (supported) onPick(hit) },
-                enabled = supported,
-                shape = RoundedCornerShape(5.dp),
-                color = pal.panel,
-                modifier = Modifier.fillMaxWidth().border(1.dp, if (supported) pal.line else pal.line.copy(alpha = .5f), RoundedCornerShape(5.dp)),
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SignalText(if (supported) "SB" else "—", if (supported) pal.accent else pal.sub, 13.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = if (supported) "BRAVIA Theatre Bar 9" else hit.displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (supported) pal.ink else pal.sub,
-                        )
-                        val subtitle = buildList {
-                            (hit.identifiedModel ?: hit.modelName).takeIf { it.isNotBlank() }?.let(::add)
-                            hit.firmware?.let { add("Firmware $it") }
-                            hit.address.takeIf { it.isNotBlank() }?.let(::add)
-                        }.joinToString(" · ")
-                        if (subtitle.isNotBlank()) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (supported) pal.sub else pal.sub.copy(alpha = 0.7f),
-                            )
-                        }
-                        if (!supported) {
-                            Text(
-                                text = "Not supported yet — only HT-A9000 / Theatre Bar 9 is enabled",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = cs.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (supported) {
-                        ConsoleArrow(pal.accent)
-                    }
-                }
-            }
-        }
-        if (searchEnabled && hits.isEmpty() && !scanning) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = cs.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SignalFieldArt(volume = 0, colors = pal, modifier = Modifier.height(72.dp).fillMaxWidth())
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "No soundbar found",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = cs.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Check that your soundbar is on and connected to your network.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    TextButton(onClick = onRetrySearch) { Text("Search again") }
-                }
-            }
-        }
-        if (connecting) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(12.dp))
-                Text("Connecting…", style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
-            }
-        }
-        if (!error.isNullOrBlank() && !connecting) {
-            Surface(
-                shape = RoundedCornerShape(5.dp),
-                color = cs.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SoundFieldOrb(OrbStyle.ERROR, Modifier.size(52.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Couldn't connect", style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
-                        Text(error, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer)
-                        TextButton(onClick = onDismissError) { Text("Dismiss", color = cs.onErrorContainer) }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        if (!showNetworkTools) {
-            TextButton(onClick = onShowNetworkTools) {
-                Text("Connect by IP address")
-            }
-        } else {
-            Text("Connect by IP address", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
-            OutlinedTextField(
+    ConsolePanel(colors = pal, padding = 0.dp) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SignalSectionLabel("Direct connection", pal)
+            ConsoleTextField(
                 value = manualIp,
                 onValueChange = onManualIpChange,
-                label = { Text("IP address") },
-                placeholder = { Text("192.168.2.236") },
-                singleLine = true,
+                label = "IP address",
+                placeholder = "192.168.2.236",
+                pal = pal,
+                enabled = !connecting,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
             )
             ConsoleActionKey(
                 label = "Connect by address",
@@ -504,42 +440,136 @@ private fun DiscoveryPane(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onManualConnect,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Scan another network",
-                style = MaterialTheme.typography.titleMedium,
-                color = cs.onSurface,
+            Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+            SignalSectionLabel("Scan another network", pal)
+            SignalText(
+                "Search an address range for compatible soundbars. Only scan networks you manage.",
+                pal.sub,
+                13.sp,
+                FontWeight.Normal,
+                maxLines = 3,
+                lineHeight = 18.sp,
             )
-            Text(
-                "Search this address range for compatible soundbars. Only scan networks you manage.",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
-            OutlinedTextField(
+            ConsoleTextField(
                 value = subnetPrefix,
                 onValueChange = onSubnetPrefixChange,
-                label = { Text("Subnet") },
-                placeholder = { Text("192.168.2") },
-                singleLine = true,
+                label = "Subnet",
+                placeholder = "192.168.2",
+                pal = pal,
+                enabled = !scanRunning && !connecting,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
             )
-            FilledTonalButton(
-                onClick = onScanSubnet,
+            ConsoleActionKey(
+                label = if (scanRunning) "Scanning…" else "Scan network",
                 enabled = subnetPrefix.isNotBlank() && !scanRunning && !connecting,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    disabledContainerColor = cs.surfaceContainerHighest,
-                    disabledContentColor = cs.onSurfaceVariant,
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
-                Text(if (scanRunning) "Scanning…" else "Scan network")
-            }
+                colors = pal,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onScanSubnet,
+            )
             if (scanRunning) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                ConsoleScanRule(active = true, pal = pal)
             }
             if (!scanError.isNullOrBlank()) {
-                Text(scanError, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                SignalText(scanError, pal.accentInk, 13.sp, FontWeight.Medium, maxLines = 3)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsoleNoticePanel(
+    title: String,
+    body: String,
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
+    accent: Color,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    ConsolePanel(colors = pal, padding = 0.dp) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(accent))
+                Spacer(Modifier.width(8.dp))
+                SignalText(title.uppercase(), accent, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.4.sp, maxLines = 2)
+            }
+            SignalText(body, pal.ink, 14.sp, FontWeight.Normal, maxLines = 5, lineHeight = 19.sp)
+            ConsoleActionKey(
+                label = actionLabel,
+                enabled = true,
+                colors = pal,
+                modifier = Modifier.widthIn(max = 220.dp).fillMaxWidth(),
+                onClick = onAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConsentDialog(
+    target: String,
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            ConsolePanel(colors = pal, padding = 0.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SetupWordmark(pal, trailing = "LOCAL CONTROL")
+                    SignalText(
+                        "Allow local remote control?",
+                        pal.ink,
+                        24.sp,
+                        FontWeight.Bold,
+                        lineHeight = 27.sp,
+                        maxLines = 2,
+                    )
+                    SignalText(
+                        "Bravissima needs to enable External Control on $target.",
+                        pal.ink,
+                        15.sp,
+                        FontWeight.Normal,
+                        maxLines = 3,
+                        lineHeight = 20.sp,
+                    )
+                    listOf(
+                        "Commands aren't encrypted. Other devices that can reach $target may also control it without a password.",
+                        "Only enable this on a trusted network.",
+                        "You can turn External Control off in the soundbar's settings or when you forget the soundbar here.",
+                    ).forEach { bullet ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Box(Modifier.padding(top = 6.dp).size(5.dp).background(pal.accent))
+                            Spacer(Modifier.width(10.dp))
+                            SignalText(bullet, pal.sub, 13.sp, FontWeight.Normal, maxLines = 5, lineHeight = 18.sp)
+                        }
+                    }
+                    ConsoleKey(
+                        label = "Enable and connect",
+                        active = true,
+                        enabled = true,
+                        colors = pal,
+                        modifier = Modifier.fillMaxWidth(),
+                        semanticLabel = "Enable External Control and connect",
+                        onClick = onConfirm,
+                    )
+                    ConsoleActionKey(
+                        label = "Cancel",
+                        enabled = true,
+                        colors = pal,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onDismiss,
+                    )
+                }
             }
         }
     }

@@ -174,6 +174,12 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun dismissError() = repository.dismissError()
 
+    fun startSpeakerLink(mode: String) = grpcRepository.startSpeakerLink(mode)
+
+    fun completeSpeakerLink() = grpcRepository.completeSpeakerLink()
+
+    fun cancelSpeakerLink() = grpcRepository.cancelSpeakerLink()
+
     fun forgetDevice(turnOffExternalControl: Boolean = true) {
         viewModelScope.launch {
             repository.forgetDevice(turnOffExternalControl)

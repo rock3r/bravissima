@@ -89,6 +89,14 @@ class GrpcProtocolTest {
             hmacBytes,
         )
         assertTrue(exec.isNotEmpty())
+        val voidCommand = GrpcProtocol.execCommandWithAuthRequest(
+            "speaker_connection_setting.cancel_manuallink",
+            GrpcValue.Void,
+            random,
+            "key-1",
+            hmacBytes,
+        )
+        assertTrue(voidCommand.isNotEmpty())
         assertTrue(GrpcProtocol.parseExecResponse(byteArrayOf(0x08, 0x01)))
         assertFalse(GrpcProtocol.parseExecResponse(byteArrayOf(0x08, 0x00)))
     }

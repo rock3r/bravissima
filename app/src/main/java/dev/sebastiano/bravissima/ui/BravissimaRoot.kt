@@ -52,6 +52,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import dev.sebastiano.bravissima.ui.components.ConsolePanel
+import dev.sebastiano.bravissima.ui.components.SetupWordmark
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -108,6 +113,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -260,33 +266,122 @@ private fun LocalNetworkPermissionScreen(
 ) {
     val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
     Column(
-        modifier = Modifier.fillMaxSize().background(pal.bg).padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxSize().background(pal.bg).safeDrawingPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        SignalSectionLabel("LOCAL NETWORK / PERMISSION", pal)
-        Spacer(Modifier.height(22.dp))
-        SignalText("Connect to your soundbar", pal.ink, 32.sp, FontWeight.Bold, maxLines = 2)
-        Spacer(Modifier.height(12.dp))
-        SignalText(
-            if (denied) {
-                "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
-            } else {
-                "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
-            },
-            pal.sub, 15.sp, FontWeight.Normal, maxLines = 5,
-        )
-        Spacer(Modifier.height(24.dp))
-        ConsoleActionKey(
-            label = if (denied) "Open app settings" else "Continue",
+        SetupWordmark(pal = pal, trailing = "SETUP / LOCAL NETWORK")
+        Spacer(Modifier.height(18.dp))
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+        ) {
+            SignalSectionLabel("Local access", pal)
+            Spacer(Modifier.height(8.dp))
+            SignalText(
+                if (denied) "Local access is off" else "Connect to your soundbar",
+                pal.ink,
+                32.sp,
+                FontWeight.Bold,
+                lineHeight = 34.sp,
+                maxLines = 2,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(10.dp))
+            SignalText(
+                if (denied) {
+                    "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
+                } else {
+                    "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
+                },
+                pal.sub,
+                15.sp,
+                FontWeight.Normal,
+                maxLines = 5,
+                lineHeight = 21.sp,
+            )
+            Spacer(Modifier.height(18.dp))
+            ConsolePanel(colors = pal, padding = 0.dp) {
+                Column(Modifier.fillMaxWidth()) {
+                    PermissionScopeRow(
+                        title = "LOCAL NETWORK",
+                        detail = "Find and control the soundbar on this network.",
+                        needed = true,
+                        pal = pal,
+                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    PermissionScopeRow(
+                        title = "SONY ACCOUNT",
+                        detail = "Not required to control the soundbar.",
+                        needed = false,
+                        pal = pal,
+                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
+                    PermissionScopeRow(
+                        title = "INTERNET",
+                        detail = "Commands stay on your home network.",
+                        needed = false,
+                        pal = pal,
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            SignalText(
+                if (denied) {
+                    "Open the system settings page for Bravissima and allow Nearby devices, then return here."
+                } else {
+                    "Android will show its standard nearby-device prompt next. Choose Allow to continue."
+                },
+                pal.sub,
+                13.sp,
+                FontWeight.Normal,
+                maxLines = 3,
+                lineHeight = 18.sp,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        ConsoleKey(
+            label = if (denied) "OPEN APP SETTINGS" else "ALLOW LOCAL ACCESS",
+            sublabel = if (denied) null else "NEARBY DEVICES",
+            active = true,
             enabled = true,
             colors = pal,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            semanticLabel = if (denied) "Open app settings" else "Allow local network access",
             onClick = if (denied) onOpenSettings else onRequest,
         )
         if (denied) {
-            Spacer(Modifier.height(10.dp))
-            SignalText("TAP TO TRY AGAIN", pal.accent, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, modifier = Modifier.clickable(onClick = onRequest).padding(12.dp))
+            Spacer(Modifier.height(8.dp))
+            ConsoleActionKey(
+                label = "Try again",
+                enabled = true,
+                colors = pal,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onRequest,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionScopeRow(
+    title: String,
+    detail: String,
+    needed: Boolean,
+    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).background(if (needed) pal.accent else pal.line))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            SignalText(title, if (needed) pal.ink else pal.sub, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.3.sp, maxLines = 1)
+            Spacer(Modifier.height(3.dp))
+            SignalText(detail, pal.sub, 13.sp, FontWeight.Normal, maxLines = 2, lineHeight = 18.sp)
+        }
+        if (needed) {
+            Spacer(Modifier.width(8.dp))
+            SignalText("NEEDED", pal.accentInk, 10.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp, maxLines = 1)
         }
     }
 }
@@ -521,6 +616,9 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
                                 onSetGrpcValue = vm::setGrpcValue,
+                                onStartSpeakerLink = vm::startSpeakerLink,
+                                onCompleteSpeakerLink = vm::completeSpeakerLink,
+                                onCancelSpeakerLink = vm::cancelSpeakerLink,
                                 btPairingBusy = btPairingBusy,
                                 btPairingTcpActive = btPairingTcpActive,
                                 btPairingError = btPairingError,
@@ -562,6 +660,9 @@ private fun MainShell(vm: BravissimaViewModel) {
                                 onImportGrpcKeys = vm::importGrpcKeys,
                                 onRemoveGrpcKeys = vm::removeGrpcKeys,
                                 onSetGrpcValue = vm::setGrpcValue,
+                                onStartSpeakerLink = vm::startSpeakerLink,
+                                onCompleteSpeakerLink = vm::completeSpeakerLink,
+                                onCancelSpeakerLink = vm::cancelSpeakerLink,
                                 btPairingBusy = btPairingBusy,
                                 btPairingTcpActive = btPairingTcpActive,
                                 btPairingError = btPairingError,

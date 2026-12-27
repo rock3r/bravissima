@@ -131,3 +131,21 @@ transport) are never hidden silently when signed out: they stay in place, grayed
 and read-only, with a bold accent-ink **Requires login** label. Accent-ink in the light
 theme is deep signal orange `#9F340D` and in dark `#F2A64B`, maintaining at least 4.5:1
 contrast on panels.
+
+## Interactive 3D system
+
+The Remote tab renders the connected hardware above the volume readout with Filament:
+the HT-A9000 soundbar alone, plus the SA-SW5 subwoofer and SA-RS5 rear speakers when the
+signed-in gRPC `speaker_connection_setting.connection_status.*` values report them linked.
+The scene uses real metres, a three-quarter orbit camera (drag to rotate, double-tap or
+accessibility "Reset view"), neutral studio lighting and the same graphite/cream palette as
+the console. It is one accessibility image node describing the rendered system; the model
+assets and their generation notes live in `docs/3d-models.md`.
+
+## Wireless speakers
+
+Settings › Wireless speakers lists the soundbar, subwoofer(s), rear left and rear right with
+connection status, model and firmware (signed-in gRPC only; grayed "Requires login" rows when
+signed out). Linking uses `start_manuallink_enum` (`add_all` / `replace_sw` / `replace_rear`)
+behind a destructive-action confirmation, then `complete_manuallink` / `cancel_manuallink`
+while `manuallink_state` is active; the wireless frequency band stays editable there.

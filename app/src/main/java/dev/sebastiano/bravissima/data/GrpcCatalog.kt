@@ -25,6 +25,10 @@ object GrpcCatalog {
     const val VOICE_ZOOM_UNAVAILABLE_REASON_PATH = "sound_setting.voice_zoom.unavailable_reason"
     const val VIRTUALIZER_PATH = "playback_control.virtualizer"
     const val AV_SYNC_HDMI_AUTO_PATH = "sound_setting.av_sync.hdmi_auto"
+    const val SPEAKER_LINK_STATE_PATH = "speaker_connection_setting.manuallink_state"
+    const val SPEAKER_START_LINK_PATH = "speaker_connection_setting.start_manuallink_enum"
+    const val SPEAKER_COMPLETE_LINK_PATH = "speaker_connection_setting.complete_manuallink"
+    const val SPEAKER_CANCEL_LINK_PATH = "speaker_connection_setting.cancel_manuallink"
 
     data class Setting(
         val path: String,
@@ -138,6 +142,7 @@ object GrpcCatalog {
         Setting("speaker_connection_setting.connection_status.sw", "Subwoofer", kind = Kind.READONLY, group = Group.STATUS),
         Setting("speaker_connection_setting.connection_status.rr", "Rear right", kind = Kind.READONLY, group = Group.STATUS),
         Setting("speaker_connection_setting.connection_status.rl", "Rear left", kind = Kind.READONLY, group = Group.STATUS),
+        Setting("speaker_connection_setting.connection_status.sw2", "Second subwoofer", kind = Kind.READONLY, group = Group.STATUS),
     )
 
     /** Voice zoom has its own Dialogue control in Sound, so keep it out of generic groups. */
@@ -157,6 +162,15 @@ object GrpcCatalog {
         VIRTUALIZER_PATH,
         availabilityPath(AV_SYNC_HDMI_AUTO_PATH),
         unavailableReasonPath(AV_SYNC_HDMI_AUTO_PATH),
+        SPEAKER_LINK_STATE_PATH,
+        "speaker_connection_setting.modelname.sw",
+        "speaker_connection_setting.modelname.sw2",
+        "speaker_connection_setting.modelname.rl",
+        "speaker_connection_setting.modelname.rr",
+        "speaker_connection_setting.version.sw",
+        "speaker_connection_setting.version.sw2",
+        "speaker_connection_setting.version.rl",
+        "speaker_connection_setting.version.rr",
     )
 
     val allPaths: List<String> = ((nowPlaying + settings).map { it.path } + auxiliaryPaths).distinct()
@@ -165,6 +179,10 @@ object GrpcCatalog {
 
     fun groupSettings(group: Group): List<Setting> =
         settings.filter { it.group == group && it.path !in VOICE_ZOOM_PATHS }
+
+    fun connectionStatusPath(key: String): String = "speaker_connection_setting.connection_status.$key"
+    fun speakerModelPath(key: String): String = "speaker_connection_setting.modelname.$key"
+    fun speakerVersionPath(key: String): String = "speaker_connection_setting.version.$key"
 
     fun setting(path: String): Setting? =
         settings.firstOrNull { it.path == path } ?: nowPlaying.firstOrNull { it.path == path }
@@ -180,5 +198,6 @@ object GrpcCatalog {
         is GrpcValue.Bool -> if (value.value) "On" else "Off"
         is GrpcValue.Integer -> value.value.toString()
         is GrpcValue.Text -> setting.labelFor(value.value)
+        GrpcValue.Void -> "—"
     }
 }

@@ -52,6 +52,8 @@ import dev.sebastiano.bravissima.ui.components.ConsoleKey
 import dev.sebastiano.bravissima.ui.components.SkeletonBlock
 import dev.sebastiano.bravissima.ui.components.SkeletonKey
 import dev.sebastiano.bravissima.ui.components.SkeletonNowPlayingCard
+import dev.sebastiano.bravissima.ui.components.ConnectedSpeakerSystem
+import dev.sebastiano.bravissima.ui.components.SoundSystemScene
 import dev.sebastiano.bravissima.ui.components.ConsoleStepKey
 import dev.sebastiano.bravissima.ui.components.GrpcNowPlayingCard
 import dev.sebastiano.bravissima.ui.components.HoldPowerKey
@@ -112,6 +114,7 @@ fun RemoteScreen(
         else -> "ON · ${inputLabel.uppercase()}"
     }
     val bottomInset = LocalBottomContentInset.current
+    val connectedSystem = remember(grpcState.values) { ConnectedSpeakerSystem.fromGrpc(grpcState.values) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -155,6 +158,7 @@ fun RemoteScreen(
                     ) {
                         VolumeStage(
                             state = state,
+                            system = connectedSystem,
                             volume = volume,
                             status = status,
                             muted = muted == true,
@@ -222,6 +226,7 @@ fun RemoteScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
                             VolumeStage(
                                 state = state,
+                                system = connectedSystem,
                                 volume = volume,
                                 status = status,
                                 muted = muted == true,
@@ -283,6 +288,7 @@ private fun RemoteHeader(
 @Composable
 private fun VolumeStage(
     state: SoundbarState,
+    system: ConnectedSpeakerSystem,
     volume: Int?,
     status: String,
     muted: Boolean,
@@ -311,8 +317,12 @@ private fun VolumeStage(
         ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.Center,
             ) {
+                SoundSystemScene(
+                    system = system,
+                    background = pal.bg,
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp),
+                )
                 SignalText(
                     text = shownVolume?.toString() ?: "—",
                     color = if (dim) pal.sub else pal.ink,
@@ -500,8 +510,17 @@ private fun RemoteVolumeSkeleton(
         ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.Center,
             ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SkeletonBlock(
+                        Modifier.fillMaxWidth(0.78f).height(58.dp),
+                        pal.line.copy(alpha = 0.22f),
+                        RoundedCornerShape(6.dp),
+                    )
+                }
                 SkeletonBlock(Modifier.width(164.dp).height(86.dp), pal.line.copy(alpha = 0.34f), RoundedCornerShape(6.dp))
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
