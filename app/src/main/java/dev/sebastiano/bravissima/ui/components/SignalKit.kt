@@ -1,5 +1,6 @@
 package dev.sebastiano.bravissima.ui.components
 
+import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.focusable
@@ -49,12 +52,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -92,6 +97,7 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -422,7 +428,7 @@ fun ConsoleActionKey(
     }
 }
 
-/** Power: one tap wakes in standby; turning off requires a 650 ms hold with charge fill. */
+/** Power: one tap wakes in standby; turning off requires a 650 ms hold that visibly drains. */
 @Composable
 fun HoldPowerKey(
     description: String,
@@ -435,26 +441,27 @@ fun HoldPowerKey(
 ) {
     val holdRequired = !standby
     var progress by remember { mutableFloatStateOf(0f) }
+    var holding by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val latestTrigger by rememberUpdatedState(onTrigger)
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(if (progress > 0f) 18.dp else 6.dp)
+    val gestureScope = rememberCoroutineScope()
+    val corner by animateDpAsState(
+        targetValue = if (holding && holdRequired) 18.dp else 6.dp,
+        animationSpec = AppMotion.fastSpatial(),
+        label = "power-corner",
+    )
+    val shape = RoundedCornerShape(corner)
     val powerFilled = standby && enabled
-    val charging = progress > 0f
-    val bg = when {
-        charging -> colors.accent
-        powerFilled -> colors.hot
-        else -> colors.panel
-    }
+    val draining = holding && holdRequired && enabled
+    val bg = if (powerFilled) colors.hot else colors.panel
     val fg = when {
         !enabled -> colors.sub.copy(alpha = 0.45f)
-        charging -> colors.onAccent
         powerFilled -> colors.onHot
         else -> colors.ink
     }
     val subFg = when {
         !enabled -> colors.sub.copy(alpha = 0.45f)
-        charging -> colors.onAccent
         powerFilled -> colors.onHot
         else -> colors.sub
     }
@@ -466,7 +473,7 @@ fun HoldPowerKey(
             .bravissimaFocusRing(interaction, 6.dp)
             .graphicsLayer { this.shape = shape; clip = true }
             .background(bg)
-            .border(1.dp, if (powerFilled || charging) Color.Transparent else colors.line, shape)
+            .border(1.dp, if (powerFilled || draining) Color.Transparent else colors.line, shape)
             .focusable(enabled = enabled, interactionSource = interaction)
             .onKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -485,42 +492,95 @@ fun HoldPowerKey(
             }
             .pointerInput(enabled, holdRequired) {
                 if (!enabled) return@pointerInput
-                if (!holdRequired) {
-                    detectTapGestures(onTap = { latestTrigger() })
-                } else {
-                    detectTapGestures(
-                        onPress = {
-                            coroutineScope {
-                                progress = 0f
-                                val start = System.nanoTime()
-                                val job = launch {
-                                    while (true) {
-                                        val p = ((System.nanoTime() - start) / 1_000_000f / 650f).coerceIn(0f, 1f)
-                                        progress = p
-                                        if (p >= 1f) {
-                                            latestTrigger()
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            break
-                                        }
-                                        withFrameNanos { }
-                                    }
-                                }
-                                tryAwaitRelease()
-                                job.cancel()
-                                progress = 0f
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!holdRequired) {
+                        var cancelled = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed) {
+                                cancelled = true
+                                break
                             }
-                        },
-                    )
+                            if (!change.pressed) break
+                        }
+                        if (!cancelled) {
+                            Log.i("BravissimaPower", "tap wake")
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestTrigger()
+                        }
+                    } else {
+                        holding = true
+                        progress = 0f
+                        var fired = false
+                        val start = System.nanoTime()
+                        val timer = gestureScope.launch {
+                            while (isActive) {
+                                val p = ((System.nanoTime() - start) / 1_000_000f / 650f).coerceIn(0f, 1f)
+                                progress = p
+                                if (p >= 1f) {
+                                    fired = true
+                                    Log.i("BravissimaPower", "hold complete")
+                                    latestTrigger()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    break
+                                }
+                                withFrameNanos { }
+                            }
+                        }
+                        var cancelled = false
+                        while (!fired) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed) {
+                                cancelled = true
+                                break
+                            }
+                            if (!change.pressed) break
+                        }
+                        timer.cancel()
+                        if (!fired) {
+                            Log.i("BravissimaPower", "hold released early at ${(progress * 1000).toInt()} ms")
+                        } else if (cancelled) {
+                            Log.i("BravissimaPower", "hold completed, gesture cancelled")
+                        }
+                        holding = false
+                        progress = 0f
+                    }
                 }
-            }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SignalText("POWER", fg, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, lineHeight = 14.sp)
-            Spacer(Modifier.height(2.dp))
-            SignalText(latestLabel, subFg, 11.sp, FontWeight.Medium, mono = true, letterSpacing = 0.6.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+        PowerKeyLabel(latestLabel, fg, subFg)
+        if (draining) {
+            // At press the key is filled with live orange; as the hold progresses the
+            // orange drains downward, revealing the neutral key and counting down.
+            Box(
+                modifier = Modifier.matchParentSize()
+                    .drawWithContent {
+                        clipRect(top = size.height * progress.coerceIn(0f, 1f)) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                    .background(colors.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                PowerKeyLabel(latestLabel, colors.onAccent, colors.onAccent)
+            }
         }
+    }
+}
+
+@Composable
+private fun PowerKeyLabel(label: String, fg: Color, subFg: Color) {
+    Column(
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SignalText("POWER", fg, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, lineHeight = 14.sp)
+        Spacer(Modifier.height(2.dp))
+        SignalText(label, subFg, 11.sp, FontWeight.Medium, mono = true, letterSpacing = 0.6.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 

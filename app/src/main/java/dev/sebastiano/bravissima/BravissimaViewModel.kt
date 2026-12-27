@@ -1,6 +1,7 @@
 package dev.sebastiano.bravissima
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sebastiano.bravissima.data.GrpcUiState
@@ -292,7 +293,18 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setToggle(feature: SoundbarFeature, on: Boolean) {
-        viewModelScope.launch { repository.set(feature, FeatureValue.Toggle(on)) }
+        viewModelScope.launch {
+            val before = state.value
+            val ok = repository.set(feature, FeatureValue.Toggle(on))
+            if (feature == SoundbarFeature.POWER) {
+                val after = state.value
+                Log.i(
+                    "BravissimaPower",
+                    "set power=$on ok=$ok before=${before.powerOn} after=${after.powerOn} " +
+                        "link=${after.link} pending=${after.pendingWrites.contains(SoundbarFeature.POWER)} error=${after.lastError}",
+                )
+            }
+        }
     }
 
     fun setLevel(feature: SoundbarFeature, level: Int) {
