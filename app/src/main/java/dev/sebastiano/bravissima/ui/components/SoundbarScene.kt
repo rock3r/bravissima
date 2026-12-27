@@ -67,6 +67,7 @@ import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.protocol.discovery.SoundbarModels
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.motion.AppMotion
@@ -81,17 +82,38 @@ import kotlin.math.sin
 
 /** Wireless speakers the soundbar reports as linked in the signed-in gRPC state. */
 data class ConnectedSpeakerSystem(
+    val soundbarModel: String? = null,
     val subwoofer: Boolean = false,
+    val subwoofer2: Boolean = false,
     val rearLeft: Boolean = false,
     val rearRight: Boolean = false,
+    val subwooferModel: String? = null,
+    val subwoofer2Model: String? = null,
+    val rearLeftModel: String? = null,
+    val rearRightModel: String? = null,
 ) {
-    val hasAccessories: Boolean get() = subwoofer || rearLeft || rearRight
+    val hasAccessories: Boolean get() = subwoofer || subwoofer2 || rearLeft || rearRight
 
     /** Short accessible summary of the rendered system. */
     fun description(): String = buildString {
-        append("3D view of the soundbar")
+        val modelName = soundbarModel?.let { SoundbarModels.identify(it) }
+        append("3D view of the ")
+        when (modelName?.code) {
+            null -> append("soundbar")
+            "HT-A9M2", "HT-A9", "HT-A8", "HT-S60", "HT-AX7" -> append(modelName.marketingName)
+            else -> append(modelName.marketingName)
+        }
         val parts = buildList {
+            when (modelName?.code) {
+                "HT-A9M2" -> { add("four speakers"); add("control box") }
+                "HT-A9" -> { add("four speakers"); add("control box") }
+                "HT-A8" -> { add("center speaker"); add("front speakers") }
+                "HT-B500", "HT-B600" -> add("subwoofer")
+                "HT-S60" -> { add("subwoofer"); add("rear speakers"); add("amplifier") }
+                "HT-AX7" -> add("rear speakers")
+            }
             if (subwoofer) add("subwoofer")
+            if (subwoofer2) add("second subwoofer")
             if (rearLeft) add("left surround")
             if (rearRight) add("right surround")
         }
@@ -108,10 +130,23 @@ data class ConnectedSpeakerSystem(
             return raw == "connected" || raw == "protected"
         }
 
-        fun fromGrpc(values: Map<String, GrpcValue>): ConnectedSpeakerSystem = ConnectedSpeakerSystem(
-            subwoofer = connected(values, "sw") || connected(values, "sw2"),
+        private fun modelText(values: Map<String, GrpcValue>, key: String): String? =
+            (values[GrpcCatalog.speakerModelPath(key)] as? GrpcValue.Text)?.value
+                ?.trim()?.takeIf { it.isNotEmpty() }
+
+        fun fromGrpc(
+            values: Map<String, GrpcValue>,
+            soundbarModel: String? = null,
+        ): ConnectedSpeakerSystem = ConnectedSpeakerSystem(
+            soundbarModel = soundbarModel,
+            subwoofer = connected(values, "sw"),
+            subwoofer2 = connected(values, "sw2"),
             rearLeft = connected(values, "rl"),
             rearRight = connected(values, "rr"),
+            subwooferModel = modelText(values, "sw"),
+            subwoofer2Model = modelText(values, "sw2"),
+            rearLeftModel = modelText(values, "rl"),
+            rearRightModel = modelText(values, "rr"),
         )
 
         val SoundbarOnly = ConnectedSpeakerSystem()
@@ -168,6 +203,26 @@ private object SceneCamera {
             targetZ + distance * cosPitch * cos(yawRad).toFloat(),
         )
         return CameraGeometry(eye, Vec3(targetX, targetY, targetZ), aspectNow.toFloat(), distance)
+    }
+
+    fun geometry(rig: SceneRig, aspect: Float, shot: CameraShot): CameraGeometry {
+        rig.classicSystem?.let { return geometry(it, aspect, shot) }
+        val aspectNow = aspect.coerceAtLeast(0.1f).toDouble()
+        val horizontalFov = Math.toDegrees(
+            2.0 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(FOV_Y / 2.0)) * aspectNow),
+        )
+        val limitingFov = minOf(FOV_Y, horizontalFov)
+        val distance = (rig.radius / sin(Math.toRadians(limitingFov / 2.0))).toFloat() *
+            rig.fit * shot.zoom.coerceAtLeast(0.05f)
+        val yawRad = Math.toRadians(shot.yawDeg.toDouble())
+        val pitchRad = Math.toRadians(shot.pitchDeg.toDouble())
+        val cosPitch = cos(pitchRad).toFloat()
+        val eye = Vec3(
+            rig.targetX + distance * cosPitch * sin(yawRad).toFloat(),
+            rig.targetY + distance * sin(pitchRad).toFloat(),
+            rig.targetZ + distance * cosPitch * cos(yawRad).toFloat(),
+        )
+        return CameraGeometry(eye, Vec3(rig.targetX, rig.targetY, rig.targetZ), aspectNow.toFloat(), distance)
     }
 
     fun projectPoint(geometry: CameraGeometry, point: Vec3): Pair<Float, Float>? {
@@ -570,6 +625,7 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
     private val assets = mutableListOf<FilamentAsset>()
     private val lightEntities = mutableListOf<Int>()
     private var system = ConnectedSpeakerSystem.SoundbarOnly
+    private var rig: SceneRig = checkNotNull(SceneRigs.build(system))
     private var shot = CameraShot(-22f, 13f, 1f, 0f, 0.032f)
     private var aspect = 1f
     private var viewport: Rect? = null
@@ -599,18 +655,20 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
     fun setSystem(value: ConnectedSpeakerSystem) {
         if (system == value) return
         system = value
+        rig = SceneRigs.build(value) ?: checkNotNull(SceneRigs.build(ConnectedSpeakerSystem.SoundbarOnly))
         reloadModels()
         updateCamera()
         requestRender()
     }
 
     fun setOrbit(yaw: Float, pitch: Float) {
+        val hasAccessories = rig.classicSystem?.hasAccessories ?: system.hasAccessories
         val next = CameraShot(
             yawDeg = yaw,
             pitchDeg = pitch,
             zoom = 1f,
             focusX = 0f,
-            focusY = if (system.hasAccessories) 0.16f else 0.032f,
+            focusY = if (hasAccessories) 0.16f else 0.032f,
         )
         if (shot == next && viewport == null) return
         shot = next
@@ -711,15 +769,8 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
         destroyAssets()
         if (engine == null || assetLoader == null || resourceLoader == null || scene == null) return
         // All assets are metres, +Y up, +Z forward, origin at footprint centre on the support plane.
-        loadModel("ht-a9000.glb", x = 0f, y = 0f, z = 0f, yaw = 0f)
-        if (system.subwoofer) {
-            loadModel("sa-sw5.glb", x = 0f, y = 0f, z = -0.46f, yaw = 0f)
-        }
-        if (system.rearLeft) {
-            loadModel("sa-rs5.glb", x = -0.94f, y = 0f, z = -0.22f, yaw = 18f)
-        }
-        if (system.rearRight) {
-            loadModel("sa-rs5.glb", x = 0.94f, y = 0f, z = -0.22f, yaw = -18f)
+        rig.units.forEach { unit ->
+            loadModel(unit.asset, x = unit.x, y = unit.y, z = unit.z, yaw = unit.yawDeg)
         }
         dirty = true
     }
@@ -767,7 +818,7 @@ private class SoundbarSceneView(context: Context, private var onFirstFrame: (() 
         val effectiveAspect = rect?.let {
             if (it.width > 0f && it.height > 0f) it.width / it.height else aspect
         } ?: aspect
-        val geom = SceneCamera.geometry(system, effectiveAspect, shot)
+        val geom = SceneCamera.geometry(rig, effectiveAspect, shot)
         if (rect != null && surfaceWidth > 0 && surfaceHeight > 0) {
             // Render into a sub-rectangle via an off-centre custom projection while keeping
             // Filament's viewport full-screen, so its clear colour fills the whole surface.

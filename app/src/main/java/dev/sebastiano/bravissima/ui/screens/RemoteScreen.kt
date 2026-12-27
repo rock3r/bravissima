@@ -52,6 +52,7 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.components.SceneRigs
 import dev.sebastiano.bravissima.ui.components.GenericSoundbarScene
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
 import dev.sebastiano.bravissima.ui.components.SkeletonBlock
@@ -120,7 +121,10 @@ fun RemoteScreen(
         else -> "ON · ${inputLabel.uppercase()}"
     }
     val bottomInset = LocalBottomContentInset.current
-    val connectedSystem = remember(grpcState.values) { ConnectedSpeakerSystem.fromGrpc(grpcState.values) }
+    val soundbarModel = state.text(SoundbarFeature.MODEL)
+    val connectedSystem = remember(grpcState.values, soundbarModel) {
+        ConnectedSpeakerSystem.fromGrpc(grpcState.values, soundbarModel)
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -328,10 +332,9 @@ private fun VolumeStage(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
                 val modelCode = state.text(SoundbarFeature.MODEL)
-                val showBar9Scene = SoundbarModels.identify(modelCode)?.code == "HT-A9000"
                 val sceneModifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 4.dp)
                     .onGloballyPositioned { onSceneBounds(it.boundsInRoot()) }
-                if (showBar9Scene) {
+                if (SceneRigs.supports(modelCode)) {
                     SoundSystemScene(
                         system = system,
                         background = pal.bg,
@@ -342,7 +345,7 @@ private fun VolumeStage(
                     GenericSoundbarScene(
                         foreground = pal.ink,
                         accent = pal.accent,
-                        description = "Hardware preview for $modelLabel. A 3D model is only available for the BRAVIA Theatre Bar 9.",
+                        description = "Hardware preview for $modelLabel. No 3D model is available for this model yet.",
                         modifier = sceneModifier,
                     )
                 }
