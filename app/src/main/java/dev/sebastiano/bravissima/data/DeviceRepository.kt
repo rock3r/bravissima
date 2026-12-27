@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+enum class OnboardingConnectProbe { CONNECTED, NEEDS_CONSENT, FAILED }
+
 /**
  * App-facing owner of the soundbar session: stored device, connection bootstrap, optimistic
  * actions and automatic reconnect with bounded backoff while the process is alive.
@@ -136,20 +138,61 @@ class DeviceRepository(
             val ok = controller.connect(DeviceEndpoint(trimmed), enableExternalControl = true)
             val snapshot = controller.state.value
             if (snapshot.link == LinkPhase.CONNECTED && snapshot.lastError == null) {
-                val model = snapshot.text(SoundbarFeature.MODEL) ?: discovered?.identifiedModelName
-                val friendly = snapshot.text(SoundbarFeature.DEVICE_NAME) ?: discovered?.friendlyName
-                store.saveDevice(
-                    StoredDevice(
-                        host = trimmed,
-                        uniqueId = discovered?.uniqueId,
-                        modelName = model ?: discovered?.modelName,
-                        displayName = friendly?.takeIf { it.isNotBlank() } ?: discovered?.displayName,
-                    ),
-                )
-                if (acceptNoticeOnSuccess) store.setNoticeAccepted(true)
+                saveConnectedDevice(trimmed, discovered, snapshot, acceptNoticeOnSuccess)
             }
             ok
         }
+    }
+
+    /**
+     * First-connect probe for onboarding. Reads External Control without changing it:
+     * already-on bars connect and save immediately; off bars return NEEDS_CONSENT so the
+     * enable disclosure is only shown when enabling actually changes the soundbar.
+     */
+    suspend fun probeOnboardingConnect(
+        host: String,
+        discovered: DiscoveredSoundbar? = null,
+    ): OnboardingConnectProbe {
+        val trimmed = host.trim()
+        if (trimmed.isEmpty()) return OnboardingConnectProbe.FAILED
+        manualDisconnect = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        return connectMutex.withLock {
+            controller.connect(DeviceEndpoint(trimmed), enableExternalControl = false)
+            val snapshot = controller.state.value
+            when {
+                snapshot.link == LinkPhase.CONNECTED && snapshot.lastError == null -> {
+                    saveConnectedDevice(trimmed, discovered, snapshot, acceptNoticeOnSuccess = false)
+                    OnboardingConnectProbe.CONNECTED
+                }
+                snapshot.externalControlOn == false -> {
+                    controller.disconnect()
+                    controller.clearError()
+                    OnboardingConnectProbe.NEEDS_CONSENT
+                }
+                else -> OnboardingConnectProbe.FAILED
+            }
+        }
+    }
+
+    private suspend fun saveConnectedDevice(
+        host: String,
+        discovered: DiscoveredSoundbar?,
+        snapshot: SoundbarState,
+        acceptNoticeOnSuccess: Boolean,
+    ) {
+        val model = snapshot.text(SoundbarFeature.MODEL) ?: discovered?.identifiedModelName
+        val friendly = snapshot.text(SoundbarFeature.DEVICE_NAME) ?: discovered?.friendlyName
+        store.saveDevice(
+            StoredDevice(
+                host = host,
+                uniqueId = discovered?.uniqueId,
+                modelName = model ?: discovered?.modelName,
+                displayName = friendly?.takeIf { it.isNotBlank() } ?: discovered?.displayName,
+            ),
+        )
+        if (acceptNoticeOnSuccess) store.setNoticeAccepted(true)
     }
 
     suspend fun connectStored(allowHeal: Boolean = true) {

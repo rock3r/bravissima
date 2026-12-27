@@ -45,7 +45,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,8 +78,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sebastiano.bravissima.BravissimaViewModel
-import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.SubnetScanner
+import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.ui.DiscoveryHit
 import dev.sebastiano.bravissima.ui.DiscoveryMerger
@@ -98,8 +97,6 @@ import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.theme.MonoFontFamily
 import kotlinx.coroutines.delay
-
-private data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
 
 private enum class ManualEntryMode { IP, SUBNET }
 
@@ -139,7 +136,7 @@ internal fun OnboardingScreen(
 ) {
     val discovered by vm.discovered.collectAsStateWithLifecycle()
     val scanning by vm.discoveryActive.collectAsStateWithLifecycle()
-    val noticeAccepted by vm.noticeAccepted.collectAsStateWithLifecycle()
+    val pendingConsent by vm.pendingConsent.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val scanRunning by vm.scanRunning.collectAsStateWithLifecycle()
@@ -154,7 +151,6 @@ internal fun OnboardingScreen(
     var subnetIp by rememberSaveable { mutableStateOf("") }
     var subnetPrefix by rememberSaveable { mutableIntStateOf(SubnetScanner.DEFAULT_PREFIX) }
     var showOptions by rememberSaveable { mutableStateOf(false) }
-    var pending by retain { mutableStateOf<PendingConnection?>(null) }
     var searchTick by rememberSaveable { mutableStateOf(0) }
 
     // DiscoveryManager reports active only once Android acknowledges the request.
@@ -189,24 +185,15 @@ internal fun OnboardingScreen(
 
     fun startConnect(host: String, device: DiscoveredSoundbar?) {
         if (host.isBlank() || connecting) return
-        if (noticeAccepted) {
-            vm.connect(host, device)
-        } else {
-            pending = PendingConnection(host, device)
-        }
+        vm.connectFromOnboarding(host, device)
     }
 
-    pending?.let { request ->
+    pendingConsent?.let { request ->
         ConsentDialog(
             target = request.host.ifBlank { "your soundbar" },
             pal = pal,
-            onDismiss = { pending = null },
-            onConfirm = {
-                pending = null
-                // Persist consent only after a successful connection, so a failed probe can
-                // never bypass the disclosure on the next device.
-                vm.connect(request.host, request.device, acceptNoticeOnSuccess = true)
-            },
+            onDismiss = vm::cancelPendingConnect,
+            onConfirm = vm::confirmPendingConnect,
         )
     }
 

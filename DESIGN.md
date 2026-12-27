@@ -159,8 +159,9 @@ full-screen burst, then an animated camera projection settles the scene into a p
 bottom slot while the permission page fades in. Later steps keep the stage at the bottom
 and blink the RGB command LED green when a step completes; a tiny white power LED sits
 roughly 2 cm to its right. The RGB command LED is prepared for white normal commands, green
-paired, red errors and blue Bluetooth pairing. The final handoff to Remote is a lightweight
-Canvas silhouette travelling from the onboarding slot to the live Remote scene (never a
+paired, red errors and blue Bluetooth pairing. First connects probe External Control read-only, so the consent dialog only appears when
+enabling it would actually change the bar; if it is already on, onboarding goes straight to
+Remote. The final handoff to Remote is a lightweight Canvas silhouette travelling from the onboarding slot to the live Remote scene (never a
 second opaque Filament surface). Discovery is just the title, a split **Search again | gear**
 control, a looping scan rule/status and the live result list; the gear opens a console bottom
 sheet with direct IPv4 and subnet-range modes (numeric segmented IPv4 fields and a `/22`–`/30`

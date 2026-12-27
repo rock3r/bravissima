@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sebastiano.bravissima.data.GrpcUiState
+import dev.sebastiano.bravissima.data.OnboardingConnectProbe
 import dev.sebastiano.bravissima.data.StoredDevice
 import dev.sebastiano.bravissima.protocol.discovery.DiscoveredSoundbar
 import dev.sebastiano.bravissima.protocol.discovery.ScannedSoundbar
@@ -40,6 +41,11 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    data class PendingConnection(val host: String, val device: DiscoveredSoundbar?)
+
+    private val _pendingConsent = MutableStateFlow<PendingConnection?>(null)
+    val pendingConsent: StateFlow<PendingConnection?> = _pendingConsent.asStateFlow()
 
     private val _scanRunning = MutableStateFlow(false)
     val scanRunning: StateFlow<Boolean> = _scanRunning.asStateFlow()
@@ -123,6 +129,42 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
                 _busy.value = false
             }
         }
+    }
+
+    /**
+     * Onboarding connect: if the user already accepted the External Control disclosure,
+     * connect directly. Otherwise probe read-only first and only ask to enable when the bar
+     * actually reports External Control off.
+     */
+    fun connectFromOnboarding(host: String, discovered: DiscoveredSoundbar?) {
+        if (noticeAccepted.value) {
+            connect(host, discovered, acceptNoticeOnSuccess = false)
+            return
+        }
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                when (repository.probeOnboardingConnect(host, discovered)) {
+                    OnboardingConnectProbe.CONNECTED -> Unit
+                    OnboardingConnectProbe.NEEDS_CONSENT -> {
+                        _pendingConsent.value = PendingConnection(host, discovered)
+                    }
+                    OnboardingConnectProbe.FAILED -> Unit
+                }
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun confirmPendingConnect() {
+        val pending = _pendingConsent.value ?: return
+        _pendingConsent.value = null
+        connect(pending.host, pending.device, acceptNoticeOnSuccess = true)
+    }
+
+    fun cancelPendingConnect() {
+        _pendingConsent.value = null
     }
 
     fun clearScanResults() {
