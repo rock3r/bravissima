@@ -296,15 +296,53 @@ fun SignalSectionLabel(
 }
 
 private val consoleKeyGrain: ShaderBrush by lazy {
-    val size = 64
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val random = Random(0x51A1)
-    val pixels = IntArray(size * size) {
-        val v = random.nextInt(256)
-        val alpha = (kotlin.math.abs(v - 128) * 0.24f).toInt().coerceIn(0, 30)
-        val rgb = if (v < 128) 0 else 0xFFFFFF
-        (alpha shl 24) or rgb
+    // A tileable height field lit from the top-left: the resulting normal-lit pebble
+    // texture is real surface relief rather than a gloss gradient.
+    val size = 96
+    val octaves = listOf(
+        Triple(24, 0x1A2B, 0.18f),
+        Triple(48, 0x3C4D, 0.42f),
+        Triple(96, 0x5E6F, 0.40f),
+    )
+    fun lattice(period: Int, seed: Int): Array<FloatArray> {
+        val random = Random(seed)
+        return Array(period) { FloatArray(period) { random.nextFloat() } }
     }
+    val grids = octaves.map { (period, seed, weight) -> Triple(period, weight, lattice(period, seed)) }
+    fun smooth(t: Float): Float = t * t * (3f - 2f * t)
+    fun sample(grid: Array<FloatArray>, period: Int, u: Float, v: Float): Float {
+        val fx = ((u * period) % period + period) % period
+        val fy = ((v * period) % period + period) % period
+        val x0 = fx.toInt() % period
+        val y0 = fy.toInt() % period
+        val x1 = (x0 + 1) % period
+        val y1 = (y0 + 1) % period
+        val tx = smooth(fx - fx.toInt())
+        val ty = smooth(fy - fy.toInt())
+        val a = grid[y0][x0] + (grid[y0][x1] - grid[y0][x0]) * tx
+        val b = grid[y1][x0] + (grid[y1][x1] - grid[y1][x0]) * tx
+        return a + (b - a) * ty
+    }
+    fun height(x: Int, y: Int): Float {
+        val u = x.toFloat() / size
+        val v = y.toFloat() / size
+        var total = 0f
+        for ((period, weight, grid) in grids) total += sample(grid, period, u, v) * weight
+        return total
+    }
+    val pixels = IntArray(size * size)
+    for (y in 0 until size) {
+        for (x in 0 until size) {
+            val dx = height((x + 1) % size, y) - height((x - 1 + size) % size, y)
+            val dy = height(x, (y + 1) % size) - height(x, (y - 1 + size) % size)
+            val lit = (-0.55f * dx - 0.72f * dy) * 3.4f
+            val delta = lit.coerceIn(-1f, 1f)
+            val alpha = (kotlin.math.abs(delta) * 22f).toInt().coerceIn(0, 22)
+            val rgb = if (delta >= 0f) 0xFFFFFF else 0x000000
+            pixels[y * size + x] = (alpha shl 24) or rgb
+        }
+    }
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
     ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
 }
@@ -320,8 +358,9 @@ private fun Color.mixWith(other: Color, fraction: Float): Color {
 }
 
 /**
- * Console key face: matte moulded surface with top light, bottom shade, a soft physical
- * drop shadow and fine grain. Filled keys get the same lighting over their accent/hot fill.
+ * Console key face: a matte moulded keycap with a raised top face over a darker rim/skirt,
+ * normal-lit pebble microtexture, crisp rim lighting from above, a soft contact shadow and a
+ * pressed state that sinks into the panel. No specular gradient or gloss.
  */
 @Suppress("LongParameterList")
 internal fun Modifier.consoleKeySurface(
@@ -341,19 +380,42 @@ internal fun Modifier.consoleKeySurface(
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) return@drawBehind
-    val lift = when {
+    val inset = if (drawShadow) {
+        when {
+            !enabled -> 0.5.dp.toPx()
+            pressed -> 1.dp.toPx()
+            else -> 0f
+        }
+    } else 0f
+    val shadowLift = when {
         !drawShadow -> 0f
-        !enabled -> 0.5.dp.toPx()
+        !enabled -> 0.75.dp.toPx()
         pressed -> 1.dp.toPx()
         else -> 2.dp.toPx()
     }
-    val baseH = (h - lift).coerceAtLeast(1f)
-    fun radii(shrink: Float = 0f): Array<CornerRadius> = arrayOf(
-        CornerRadius((topStart.toPx() - shrink).coerceAtLeast(0f), (topStart.toPx() - shrink).coerceAtLeast(0f)),
-        CornerRadius((topEnd.toPx() - shrink).coerceAtLeast(0f), (topEnd.toPx() - shrink).coerceAtLeast(0f)),
-        CornerRadius((bottomEnd.toPx() - shrink).coerceAtLeast(0f), (bottomEnd.toPx() - shrink).coerceAtLeast(0f)),
-        CornerRadius((bottomStart.toPx() - shrink).coerceAtLeast(0f), (bottomStart.toPx() - shrink).coerceAtLeast(0f)),
-    )
+    val bodyTop = inset
+    val bodyBottom = h - shadowLift
+    if (bodyBottom - bodyTop <= 2f) return@drawBehind
+    val faceInset = 0.6.dp.toPx()
+    val skirt = when {
+        !enabled -> 0.7.dp.toPx()
+        pressed -> 0.75.dp.toPx()
+        else -> 1.35.dp.toPx()
+    }
+    val faceLeft = faceInset
+    val faceTop = bodyTop + faceInset
+    val faceRight = w - faceInset
+    val faceBottom = (bodyBottom - skirt).coerceAtLeast(faceTop + 1f)
+    val faceHeight = faceBottom - faceTop
+    fun radii(shrink: Float): Array<CornerRadius> {
+        fun value(dp: Dp) = (dp.toPx() - shrink).coerceAtLeast(0f)
+        return arrayOf(
+            CornerRadius(value(topStart), value(topStart)),
+            CornerRadius(value(topEnd), value(topEnd)),
+            CornerRadius(value(bottomEnd), value(bottomEnd)),
+            CornerRadius(value(bottomStart), value(bottomStart)),
+        )
+    }
     fun keyPath(left: Float, top: Float, right: Float, bottom: Float, shrink: Float = 0f): Path {
         val r = radii(shrink)
         return Path().apply {
@@ -366,92 +428,97 @@ internal fun Modifier.consoleKeySurface(
         }
     }
     if (drawShadow && enabled) {
-        val shadowA = if (colors.dark) 1f else 0.70f
+        val shade = if (colors.dark) 0.48f else 0.26f
         drawPath(
-            keyPath(0f, lift * 0.55f, w, h),
-            color = Color.Black.copy(alpha = 0.22f * shadowA),
+            keyPath(0.5.dp.toPx(), bodyTop + shadowLift * 0.35f, w - 0.5.dp.toPx(), h),
+            color = Color.Black.copy(alpha = shade),
         )
         drawPath(
-            keyPath(0.5.dp.toPx(), lift * 0.85f, w - 0.5.dp.toPx(), h),
-            color = Color.Black.copy(alpha = 0.20f * shadowA),
+            keyPath(1.dp.toPx(), bodyTop + shadowLift * 0.70f, w - 1.dp.toPx(), h),
+            color = Color.Black.copy(alpha = shade * 0.72f),
         )
     }
-    val basePath = keyPath(0f, 0f, w, baseH)
-    clipPath(basePath) {
-        val light = when {
-            !enabled -> 0.02f
-            pressed -> 0.05f
-            colors.dark -> 0.11f
-            else -> 0.26f
-        }
-        val shade = when {
-            !enabled -> 0.02f
-            pressed -> 0.03f
-            colors.dark -> 0.26f
-            else -> 0.10f
-        }
+    val bodyPath = keyPath(0f, bodyTop, w, bodyBottom)
+    val rimColor = fill.mixWith(
+        Color.Black,
+        when {
+            !enabled -> 0.10f
+            colors.dark -> 0.42f
+            else -> 0.22f
+        },
+    )
+    drawPath(bodyPath, color = rimColor)
+
+    val facePath = keyPath(faceLeft, faceTop, faceRight, faceBottom, shrink = faceInset)
+    val faceFill = if (pressed && enabled) {
+        fill.mixWith(Color.Black, if (colors.dark) 0.09f else 0.05f)
+    } else {
+        fill
+    }
+    drawPath(facePath, color = faceFill)
+    clipPath(facePath) {
         drawRect(
-            brush = Brush.verticalGradient(
-                0f to fill.mixWith(Color.White, light),
-                0.42f to fill,
-                1f to fill.mixWith(Color.Black, shade),
-                startY = 0f,
-                endY = baseH,
-            ),
-            size = Size(w, baseH),
+            brush = consoleKeyGrain,
+            topLeft = Offset(0f, faceTop),
+            size = Size(w, faceHeight),
+            alpha = when {
+                !enabled -> 0.12f
+                colors.dark -> 0.74f
+                else -> 0.66f
+            },
         )
-        drawRect(
-            brush = Brush.linearGradient(
-                0f to Color.White.copy(
-                    alpha = when {
-                        !enabled -> 0.015f
-                        pressed -> 0.025f
-                        colors.dark -> 0.05f
-                        else -> 0.11f
-                    },
-                ),
-                0.38f to Color.Transparent,
-                1f to Color.Black.copy(alpha = if (colors.dark) 0.09f else 0.03f),
-                start = Offset(0f, 0f),
-                end = Offset(w, baseH * 0.9f),
-            ),
-            size = Size(w, baseH),
-        )
-        if (enabled) {
-            drawRect(
-                brush = consoleKeyGrain,
-                alpha = if (colors.dark) 0.26f else 0.22f,
-                size = Size(w, baseH),
-            )
-        }
         if (pressed && enabled) {
             drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.16f),
-                    1f to Color.Transparent,
-                    startY = 0f,
-                    endY = baseH * 0.45f,
+                color = Color.Black.copy(alpha = if (colors.dark) 0.12f else 0.06f),
+                topLeft = Offset(faceLeft, faceTop),
+                size = Size(faceRight - faceLeft, faceHeight),
+            )
+        }
+        val rimStroke = 1.dp.toPx()
+        clipRect(
+            left = faceLeft - rimStroke,
+            top = faceTop - rimStroke,
+            right = faceRight + rimStroke,
+            bottom = faceTop + faceHeight * 0.54f,
+        ) {
+            drawPath(
+                facePath,
+                color = Color.White.copy(
+                    alpha = when {
+                        !enabled -> 0.08f
+                        pressed -> if (colors.dark) 0.16f else 0.28f
+                        colors.dark -> 0.34f
+                        else -> 0.58f
+                    },
                 ),
-                size = Size(w, baseH * 0.45f),
+                style = Stroke(width = rimStroke),
+            )
+        }
+        clipRect(
+            left = faceLeft - rimStroke,
+            top = faceTop + faceHeight * 0.46f,
+            right = faceRight + rimStroke,
+            bottom = faceBottom + rimStroke,
+        ) {
+            drawPath(
+                facePath,
+                color = Color.Black.copy(
+                    alpha = when {
+                        !enabled -> 0.10f
+                        pressed -> if (colors.dark) 0.46f else 0.22f
+                        colors.dark -> 0.42f
+                        else -> 0.20f
+                    },
+                ),
+                style = Stroke(width = rimStroke),
             )
         }
     }
-    val bevel = 1.dp.toPx()
-    drawPath(
-        keyPath(bevel * 0.5f, bevel * 0.5f, w - bevel * 0.5f, baseH - bevel * 0.5f, shrink = bevel * 0.5f),
-        brush = Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (!enabled) 0.05f else if (colors.dark) 0.20f else 0.46f),
-            0.42f to Color.White.copy(alpha = if (colors.dark) 0.04f else 0.07f),
-            1f to Color.Black.copy(alpha = if (colors.dark) 0.46f else 0.18f),
-            startY = 0f,
-            endY = baseH,
-        ),
-        style = Stroke(width = bevel),
-    )
     if (borderColor != null && borderColor != Color.Transparent) {
         val bw = borderWidth.toPx().coerceAtLeast(1f)
+        val half = bw * 0.5f
         drawPath(
-            keyPath(bw * 0.5f, bw * 0.5f, w - bw * 0.5f, baseH - bw * 0.5f, shrink = bw * 0.5f),
+            keyPath(half, bodyTop + half, w - half, bodyBottom - half, shrink = half),
             color = borderColor,
             style = Stroke(width = bw),
         )

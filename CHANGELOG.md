@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Tactile console keys:** console keys, action keys, power, step keys, bottom tabs and onboarding split/range keys now have a moulded key face instead of a flat fill — top light, bottom shade, a soft drop shadow, an inset bevel rim and a fine matte grain, with pressed keys compressing and dimming their shadow. Applies across light/dark and accent/hot fills while keeping text, focus rings and accessibility semantics unchanged.
+- **Tactile console keys:** console keys, action keys, power, step keys, bottom tabs and onboarding split/range keys are now rendered as matte moulded keycaps — a raised, flat top face over a darker rim/skirt, a tileable normal-lit pebble microtexture, crisp top rim light and lower rim shade, a contact shadow, and a pressed state that sinks into the panel. No gloss gradients; applies across light/dark and accent/hot fills while keeping text, focus rings and accessibility semantics unchanged.
 
 ## 2.1.0 — 2026-12-27
 
