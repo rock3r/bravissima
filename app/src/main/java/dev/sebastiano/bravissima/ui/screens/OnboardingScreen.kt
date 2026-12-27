@@ -495,7 +495,7 @@ private fun SearchOptionsSheet(
                             value = subnetValue,
                             onValueChange = onSubnetChange,
                             label = "Subnet address",
-                            placeholder = "192.168.2.0",
+                            placeholder = "192.0.2.0",
                             pal = pal,
                             enabled = enabled,
                         )

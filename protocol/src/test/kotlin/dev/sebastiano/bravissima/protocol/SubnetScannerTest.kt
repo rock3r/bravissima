@@ -80,12 +80,12 @@ class SubnetScannerTest {
 
     @Test
     fun masksHostBitsAndSupportsPrefixSelection() {
-        val slash24 = SubnetScanner.hostsFor("192.168.2.99/24")!!
+        val slash24 = SubnetScanner.hostsFor("192.0.2.99/24")!!
         assertEquals(254, slash24.size)
-        assertEquals("192.168.2.1", slash24.first())
-        assertEquals("192.168.2.254", slash24.last())
-        val slash30 = SubnetScanner.hostsFor("192.168.2.6/30")!!
-        assertEquals(listOf("192.168.2.5", "192.168.2.6"), slash30)
+        assertEquals("192.0.2.1", slash24.first())
+        assertEquals("192.0.2.254", slash24.last())
+        val slash30 = SubnetScanner.hostsFor("192.0.2.6/30")!!
+        assertEquals(listOf("192.0.2.5", "192.0.2.6"), slash30)
         val slash22 = SubnetScanner.hostsFor("192.168.0.0/22")!!
         assertEquals(1022, slash22.size)
         assertNull(SubnetScanner.hostsFor("192.168.0.0/16"))
@@ -94,9 +94,9 @@ class SubnetScannerTest {
 
     @Test
     fun scanAcceptsCidrWithSelectedPrefix() = runBlocking {
-        val found = SubnetScanner.scan("192.168.2.4/30", probe = { host ->
-            if (host == "192.168.2.6") "HT-A9000" else null
+        val found = SubnetScanner.scan("192.0.2.4/30", probe = { host ->
+            if (host == "192.0.2.6") "HT-A9000" else null
         })
-        assertEquals(listOf("192.168.2.6"), found.map { it.host })
+        assertEquals(listOf("192.0.2.6"), found.map { it.host })
     }
 }

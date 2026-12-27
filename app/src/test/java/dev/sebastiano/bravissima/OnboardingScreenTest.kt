@@ -26,14 +26,14 @@ class OnboardingScreenTest {
 
     @Test
     fun ipv4FieldKeepsFourOctetsAndRejectsOutOfRangeValues() {
-        assertEquals(listOf("192", "168", "2", "236"), ipv4Groups("192.168.2.236"))
+        assertEquals(listOf("192", "0", "2", "25"), ipv4Groups("192.0.2.25"))
         assertEquals("192...", updateIpv4Group("", 0, "192"))
-        assertEquals("192.168.2.236", updateIpv4Group("192.168.2.236", 2, "2"))
+        assertEquals("192.0.2.25", updateIpv4Group("192.0.2.25", 2, "2"))
         assertEquals("192.255..", updateIpv4Group("192...", 1, "255"))
         assertEquals("192.25..", updateIpv4Group("192.25...", 1, "256"))
-        assertEquals(true, isValidIpv4("192.168.2.236"))
-        assertEquals(false, isValidIpv4("192.168.2"))
-        assertEquals(false, isValidIpv4("192.168.2."))
+        assertEquals(true, isValidIpv4("192.0.2.25"))
+        assertEquals(false, isValidIpv4("192.0.2"))
+        assertEquals(false, isValidIpv4("192.0.2."))
         assertEquals(false, isValidIpv4("256.168.2.1"))
         assertEquals(254, subnetHostCount(24))
         assertEquals(1022, subnetHostCount(22))
