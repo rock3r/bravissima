@@ -2,7 +2,7 @@
 
 Bravissima's accountless control path is Sony's local LAN interface (mDNS `_sonysmarthome._tcp`,
 TCP 33336 External Control, optional HTTP 54545 management). **HT-A9000 / BRAVIA Theatre Bar 9**
-is the verified reference device. Since v2.0.0, main also includes **experimental** probing for
+is the verified reference device. Since v2.1.0, Bravissima also includes **experimental** probing for
 other BRAVIA Connect soundbars and home-theatre systems that expose TCP 33336.
 
 ## What Sony's official app supports

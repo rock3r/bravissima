@@ -6,18 +6,21 @@ phone on any VLAN as long as it can route to the soundbar's LAN address.
 Built first for the **BRAVIA Theatre Bar 9 (`HT-A9000`, model type `0x2602`, firmware
 `001.441`)**, capability-driven so the same app can cover other BRAVIA Connect soundbars.
 
-> Status: **v2.0.0 — Signal Console**. A bold redesign of Bravissima in warm anodised
+> Status: **v2.1.0 — Signal Console**. A bold redesign of Bravissima in warm anodised
 > aluminium and signal orange: a rebuilt Remote with a live Filament 3D speaker scene, a
-> cinematic 3D onboarding intro, a new discovery flow with direct IPv4 and subnet-range
+> cinematic 3D onboarding intro, a discovery flow with direct IPv4 and subnet-range
 > scanning, Wireless speakers management, updated adaptive icon, and the full accountless
 > feature set (all TCP 33336 controls/settings, HTTP 54545 diagnostics, mDNS + manual
 > discovery, External Control consent/revocation, Quick Settings tiles, popup sheet and
-> Glance widgets). Verified on the BRAVIA Theatre Bar 9 and Android 16/17 emulators. The
-> authenticated gRPC plane (Sony Seeds keys) adds now-playing/transport and extended
-> sound/speaker settings (Voice Zoom, HDMI A/V sync, speaker link management); credentials
-> are Keystore-encrypted and the default accountless mode never calls Sony cloud services.
-> Sound Field Optimization, firmware update flow and TV control remain phase 2 / out of
-> scope. See `docs/protocol/grpc.md`, [`docs/scoping.md`](docs/scoping.md),
+> Glance widgets). **v2.1** adds experimental multi-model support for BRAVIA Connect
+> Wi-Fi soundbars/home-theatre systems and a 29-unit clean-room 3D model library with
+> runtime rig/accessory selection. Verified on the BRAVIA Theatre Bar 9 and Android
+> 16/17 emulators. The authenticated gRPC plane (Sony Seeds keys) adds now-playing/transport
+> and extended sound/speaker settings (Voice Zoom, HDMI A/V sync, speaker link management);
+> credentials are Keystore-encrypted and the default accountless mode never calls Sony
+> cloud services. Sound Field Optimization, firmware update flow and TV control remain
+> phase 2 / out of scope. See `docs/protocol/grpc.md`, [`docs/scoping.md`](docs/scoping.md),
+> [`docs/hardware.md`](docs/hardware.md), [`docs/3d-models.md`](docs/3d-models.md),
 > [`docs/roadmap.md`](docs/roadmap.md), [`docs/ux/panel-2026-12-18.md`](docs/ux/panel-2026-12-18.md),
 > and [`docs/ux/uxd-panel-2026-12-19.md`](docs/ux/uxd-panel-2026-12-19.md).
 
@@ -49,6 +52,10 @@ TCP 33336 (Bar 8 / HT-A8000, Bar 7 / HT-A7100, Quad / HT-A9M2, and community-ver
 Bluetooth-only models and the gRPC-only Trio are listed with their status in
 [`docs/hardware.md`](docs/hardware.md). Clean-room 3D unit models for the supported systems
 and accessories are catalogued in [`docs/3d-models.md`](docs/3d-models.md).
+
+<p align="center">
+  <img src="https://static.sebastiano.dev/public/7da3082d-fa44-4507-95fe-7db6de66806b.png" width="82%" alt="Clean-room 3D model lineup of supported BRAVIA Theatre systems and accessories">
+</p>
 
 ## Hard requirements
 
