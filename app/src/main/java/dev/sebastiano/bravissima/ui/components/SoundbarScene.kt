@@ -8,30 +8,25 @@ import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceView
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -41,11 +36,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
-import com.google.android.filament.Filament
 import com.google.android.filament.EntityManager
+import com.google.android.filament.Fence
+import com.google.android.filament.Filament
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
@@ -62,6 +60,9 @@ import com.google.android.filament.gltfio.UbershaderProvider
 import dev.sebastiano.bravissima.data.GrpcCatalog
 import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
+import dev.sebastiano.bravissima.ui.motion.AppMotion
+import dev.sebastiano.bravissima.ui.theme.SoundbarLed
+import dev.sebastiano.bravissima.ui.theme.SoundbarLedCore
 import java.nio.ByteBuffer
 import kotlin.math.cos
 import kotlin.math.pow
@@ -113,6 +114,7 @@ private data class CameraShot(
     val zoom: Float,
     val focusX: Float,
     val focusY: Float,
+    val stageFit: Float = 0f,
 )
 private data class CameraGeometry(
     val eye: Vec3,
@@ -134,13 +136,15 @@ private object SceneCamera {
         )
         val limitingFov = minOf(fovY, horizontalFov)
         val hasAccessories = system.hasAccessories
-        val targetX = if (hasAccessories) 0f else shot.focusX
+        val targetX = if (hasAccessories) 0f else shot.focusX - 0.075f * shot.stageFit
         val targetY = if (hasAccessories) 0.16f else shot.focusY
         val targetZ = if (hasAccessories) -0.27f else 0f
         val radius = if (hasAccessories) 1.13f else 0.68f
         val fit = if (hasAccessories) 0.84f else 0.78f
+        // A short, wide setup slot should frame the bar by width, not shrink it to a dot.
+        val stageZoom = (1.55f / aspect.coerceAtLeast(1f)).coerceAtLeast(0.42f)
         val distance = (radius / sin(Math.toRadians(limitingFov / 2.0))).toFloat() *
-            fit * shot.zoom.coerceAtLeast(0.05f)
+            fit * shot.zoom.coerceAtLeast(0.05f) * lerpFloat(1f, stageZoom, shot.stageFit)
         val yawRad = Math.toRadians(shot.yawDeg.toDouble())
         val pitchRad = Math.toRadians(shot.pitchDeg.toDouble())
         val cosPitch = cos(pitchRad).toFloat()
@@ -186,127 +190,79 @@ private object SceneCamera {
 
 private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
-private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
-    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
+/** Fractions of AppMotion.onboardingIntro. Hold the camera still while the LED fires. */
+internal object OnboardingTimeline {
+    private fun smooth(start: Float, end: Float, progress: Float): Float {
+        val t = ((progress - start) / (end - start)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    const val HERO = 0.15f
+    fun title(t: Float) = smooth(0f, 0.10f, t)
+    fun tagline(t: Float) = smooth(0.05f, HERO, t)
+    fun pan(t: Float) = smooth(HERO, 0.45f, t)
+    fun burst(t: Float) = ((t - 0.56f) / 0.17f).coerceIn(0f, 1f)
+    fun settle(t: Float) = smooth(0.73f, 0.92f, t)
+    fun reveal(t: Float) = smooth(0.90f, 1f, t)
+    fun led(t: Float) = smooth(0.46f, 0.48f, t) - smooth(0.50f, 0.52f, t) +
+        smooth(0.53f, 0.56f, t) - 0.65f * settle(t)
 }
 
 private fun onboardingShot(progress: Float): CameraShot {
-    val p = progress.coerceIn(0f, 1f)
-    return when {
-        p < 0.38f -> {
-            val k = smoothstep(0f, 1f, p / 0.38f)
-            CameraShot(
-                yawDeg = lerpFloat(8f, -8f, k),
-                pitchDeg = 8f,
-                zoom = 0.34f,
-                focusX = lerpFloat(-0.52f, 0.50f, k),
-                focusY = 0.018f,
-            )
-        }
-        p < 0.69f -> {
-            val k = smoothstep(0f, 1f, (p - 0.38f) / 0.31f)
-            CameraShot(
-                yawDeg = -8f,
-                pitchDeg = 8f,
-                zoom = lerpFloat(0.34f, 0.31f, k),
-                focusX = 0.50f,
-                focusY = 0.018f,
-            )
-        }
-        else -> {
-            val k = smoothstep(0.69f, 1f, p)
-            CameraShot(
-                yawDeg = lerpFloat(-8f, -22f, k),
-                pitchDeg = lerpFloat(8f, 13f, k),
-                zoom = lerpFloat(0.31f, 1f, k),
-                focusX = lerpFloat(0.50f, 0f, k),
-                focusY = lerpFloat(0.018f, 0.032f, k),
-            )
-        }
-    }
+    val pan = OnboardingTimeline.pan(progress)
+    val settle = OnboardingTimeline.settle(progress)
+    return CameraShot(
+        yawDeg = lerpFloat(8f, -8f, pan) - 14f * settle,
+        pitchDeg = lerpFloat(8f, 13f, settle),
+        zoom = lerpFloat(0.34f, 1f, settle),
+        focusX = lerpFloat(-0.52f, 0.50f, pan) * (1f - settle),
+        focusY = lerpFloat(0.018f, 0.032f, settle),
+        stageFit = settle,
+    )
 }
 
-/**
- * Persistent onboarding 3D stage: cinematic zoom-out from the right-end command LED on the
- * soundbar, then a settled bottom-of-screen bar with a green LED that blinks on step completion.
- * [progress] is 0..1 for the intro camera/text move (pass 1f after the intro).
- */
+/** Project from the same camera as Filament, in stage-local pixels, for both light and burst. */
+internal fun onboardingLedPosition(progress: Float, size: Size): Offset? {
+    if (size.isEmpty()) return null
+    val geometry = SceneCamera.geometry(
+        ConnectedSpeakerSystem.SoundbarOnly, size.width / size.height, onboardingShot(progress),
+    )
+    val (x, y) = SceneCamera.projectLed(geometry) ?: return null
+    return Offset(x * size.width, y * size.height)
+}
+
 @Composable
-fun OnboardingStage(
-    progress: Float,
+internal fun OnboardingStage(
+    progress: () -> Float,
     pulseToken: Int,
+    onReady: () -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp? = 140.dp,
-    onLedAnchor: ((Float, Float) -> Unit)? = null,
 ) {
     val pal = signalColors(SoundbarState())
-    val reducedMotion = rememberReducedMotion()
+    val reduced = rememberReducedMotion()
     val pulse = remember { Animatable(0f) }
-    LaunchedEffect(pulseToken, reducedMotion) {
-        if (reducedMotion || pulseToken <= 0) {
+    val blink = AppMotion.fastEffects<Float>()
+    LaunchedEffect(pulseToken, reduced) {
+        if (reduced || pulseToken == 0) {
             pulse.snapTo(0f)
-            return@LaunchedEffect
-        }
-        pulse.snapTo(0f)
-        repeat(2) {
-            pulse.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
-            pulse.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
-        }
-    }
-    val t = progress.coerceIn(0f, 1f)
-    val shot = onboardingShot(t)
-    val baseLed = when {
-        reducedMotion -> 1f
-        t < 0.36f -> 0f
-        t < 0.385f -> smoothstep(0.36f, 0.385f, t)
-        t < 0.42f -> 1f
-        t < 0.445f -> 1f - smoothstep(0.42f, 0.445f, t)
-        t < 0.47f -> smoothstep(0.445f, 0.47f, t)
-        t < 0.70f -> 1f
-        t < 0.90f -> 1f - 0.65f * smoothstep(0.70f, 0.90f, t)
-        else -> 0.35f
-    }
-    val brightness = if (reducedMotion) 1f else (baseLed + pulse.value * 0.85f).coerceIn(0f, 1f)
-    val stageModifier = modifier.fillMaxWidth()
-        .then(if (height != null) Modifier.height(height) else Modifier.fillMaxSize())
-        .background(pal.bg)
-        .semantics { contentDescription = "BRAVIA Theatre Bar 9 soundbar" }
-    BoxWithConstraints(modifier = stageModifier) {
-        val aspect = if (constraints.maxHeight > 0 && constraints.maxWidth > 0) {
-            constraints.maxWidth.toFloat() / constraints.maxHeight
         } else {
-            2f
+            pulse.animateTo(1f, blink)
+            pulse.animateTo(0f, blink)
         }
-        val geometry = SceneCamera.geometry(ConnectedSpeakerSystem.SoundbarOnly, aspect, shot)
-        val led = SceneCamera.projectLed(geometry)
-        LaunchedEffect(led) {
-            if (led != null) onLedAnchor?.invoke(led.first, led.second)
-        }
-        AndroidView(
-            factory = { context -> SoundbarSceneView(context) },
-            update = { view ->
-                view.setSystem(ConnectedSpeakerSystem.SoundbarOnly)
-                view.setSceneBackgroundColor(pal.bg.toArgb())
-                view.setShot(shot.yawDeg, shot.pitchDeg, shot.zoom, shot.focusX, shot.focusY)
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (led != null && brightness > 0.01f) {
-            Canvas(Modifier.fillMaxSize()) {
-                val cx = led.first * size.width
-                val cy = led.second * size.height
-                if (cx > -size.width * 0.1f && cx < size.width * 1.1f &&
-                    cy > -size.height * 0.1f && cy < size.height * 1.1f
-                ) {
-                    val scale = (1f / shot.zoom.coerceAtLeast(0.2f)).coerceIn(0.8f, 2.4f)
-                    val r = 6.dp.toPx() * scale
-                    drawCircle(Color(0xFF2FE05A).copy(alpha = 0.15f * brightness), radius = r * 3.6f, center = Offset(cx, cy))
-                    drawCircle(Color(0xFF48F573).copy(alpha = 0.42f * brightness), radius = r * 1.9f, center = Offset(cx, cy))
-                    drawCircle(Color(0xFFD9FFE2).copy(alpha = 0.96f * brightness), radius = r * 0.68f, center = Offset(cx, cy))
-                }
-            }
+    }
+    Box(modifier.background(pal.bg)) {
+        SceneSurface(pal.bg, onReady) { view -> view.setShot(onboardingShot(progress())) }
+        Canvas(Modifier.fillMaxSize()) {
+            val t = progress()
+            // The producer and Compose can be a frame apart as SurfaceView changes size.
+            if (OnboardingTimeline.settle(t) in 0.001f..0.999f) return@Canvas
+            val brightness = if (reduced) 1f else OnboardingTimeline.led(t) + pulse.value * 0.65f
+            if (brightness <= 0f) return@Canvas
+            val center = onboardingLedPosition(t, size) ?: return@Canvas
+            val radius = 4.dp.toPx() * lerpFloat(2.2f, 1f, OnboardingTimeline.settle(t))
+            drawCircle(SoundbarLed, radius * 2.5f, center, alpha = 0.18f * brightness)
+            drawCircle(SoundbarLed, radius, center, alpha = brightness)
+            drawCircle(SoundbarLedCore, radius * 0.55f, center, alpha = brightness)
         }
     }
 }
@@ -370,19 +326,39 @@ fun SoundSystemScene(
                 }
             },
     ) {
-        AndroidView(
-            factory = { context -> SoundbarSceneView(context) },
-            update = { view ->
-                view.setSystem(system)
-                view.setSceneBackgroundColor(background.toArgb())
-                view.setOrbit(yaw, pitch)
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        SceneSurface(background) { view ->
+            view.setSystem(system)
+            view.setOrbit(yaw, pitch)
+        }
     }
 }
 
-private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelper.RendererCallback {
+/** An opaque SurfaceView is black until Filament submits its first frame. */
+@Composable
+private fun SceneSurface(
+    background: Color,
+    onReady: () -> Unit = {},
+    update: (SoundbarSceneView) -> Unit,
+) {
+    var ready by remember { mutableStateOf(false) }
+    AndroidView(
+        factory = { context ->
+            SoundbarSceneView(context) {
+                ready = true
+                onReady()
+            }
+        },
+        update = { view ->
+            view.setSceneBackgroundColor(background.toArgb())
+            update(view)
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+    if (!ready) Box(Modifier.fillMaxSize().zIndex(1f).background(background))
+}
+
+private class SoundbarSceneView(context: Context, private var onFirstFrame: (() -> Unit)?) :
+    SurfaceView(context), UiHelper.RendererCallback {
     private var engine: Engine? = null
     private var renderer: Renderer? = null
     private var scene: Scene? = null
@@ -404,6 +380,7 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
     private var attached = false
     private var dirty = true
     private var frameScheduled = false
+    private var firstFrameFence: Fence? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val choreographer = Choreographer.getInstance()
 
@@ -442,8 +419,7 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
         requestRender()
     }
 
-    fun setShot(yaw: Float, pitch: Float, zoom: Float, focusX: Float, focusY: Float) {
-        val next = CameraShot(yaw, pitch, zoom, focusX, focusY)
+    fun setShot(next: CameraShot) {
         if (shot == next) return
         shot = next
         updateCamera()
@@ -530,10 +506,7 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
 
     private fun reloadModels() {
         destroyAssets()
-        val eng = engine ?: return
-        val loader = assetLoader ?: return
-        val resource = resourceLoader ?: return
-        val sc = scene ?: return
+        if (engine == null || assetLoader == null || resourceLoader == null || scene == null) return
         // All assets are metres, +Y up, +Z forward, origin at footprint centre on the support plane.
         loadModel("ht-a9000.glb", x = 0f, y = 0f, z = 0f, yaw = 0f)
         if (system.subwoofer) {
@@ -545,8 +518,6 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
         if (system.rearRight) {
             loadModel("sa-rs5.glb", x = 0.94f, y = 0f, z = -0.22f, yaw = -18f)
         }
-        // Keep compiler quiet about unused locals in some code paths.
-        if (eng === null || loader === null || resource === null || sc === null) return
         dirty = true
     }
 
@@ -630,9 +601,27 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
         if (rend.beginFrame(sc, frameTimeNanos)) {
             rend.render(v)
             rend.endFrame()
+            if (onFirstFrame != null && firstFrameFence == null) {
+                // endFrame only submits work. The GL backend may still be compiling shaders.
+                firstFrameFence = engine?.createFence()
+                engine?.flush()
+                checkFirstFrame()
+            }
             return true
         }
         return false
+    }
+
+    private fun checkFirstFrame() {
+        val fence = firstFrameFence ?: return
+        if (fence.wait(Fence.Mode.DONT_FLUSH, 0) == Fence.FenceStatus.TIMEOUT_EXPIRED) {
+            mainHandler.postDelayed(::checkFirstFrame, 16L)
+            return
+        }
+        engine?.destroyFence(fence)
+        firstFrameFence = null
+        onFirstFrame?.invoke()
+        onFirstFrame = null
     }
 
     override fun onAttachedToWindow() {
@@ -653,6 +642,8 @@ private class SoundbarSceneView(context: Context) : SurfaceView(context), UiHelp
 
     private fun cleanup() {
         val eng = engine ?: return
+        firstFrameFence?.let { eng.destroyFence(it) }
+        firstFrameFence = null
         uiHelper?.let { runCatching { it.detach() } }
         uiHelper = null
         swapChain?.let { runCatching { eng.destroySwapChain(it) } }

@@ -1,98 +1,94 @@
 package dev.sebastiano.bravissima.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.theme.MonoFontFamily
-import kotlinx.coroutines.delay
 
-/** Shared onboarding wordmark row, identical on permission, discovery and setup steps. */
+/** Keep the explanation and its controls reachable even in a short window with the IME open. */
 @Composable
-fun SetupWordmark(
-    pal: SignalColors,
-    trailing: String = "NO ACCOUNT REQUIRED",
-    modifier: Modifier = Modifier,
+internal fun SetupPanes(
+    overview: @Composable () -> Unit,
+    controls: @Composable () -> Unit,
 ) {
-    val stacked = LocalDensity.current.fontScale >= 1.5f
-    if (stacked) {
-        Column(modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).background(pal.hot))
-                Spacer(Modifier.width(8.dp))
-                SignalText("BRAVISSIMA", pal.ink, 12.sp, FontWeight.Black, mono = true, letterSpacing = 2.2.sp)
+    val overviewScroll = rememberScrollState()
+    val controlsScroll = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val spaced = Arrangement.spacedBy(14.dp)
+        if (maxWidth >= 600.dp) {
+            Row(
+                Modifier.widthIn(max = 1080.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f).verticalScroll(overviewScroll).padding(8.dp, 20.dp), spaced) {
+                    overview()
+                }
+                Column(Modifier.weight(1f).verticalScroll(controlsScroll).padding(8.dp, 20.dp), spaced) {
+                    controls()
+                }
             }
-            Spacer(Modifier.height(3.dp))
-            SignalText(trailing, pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, maxLines = 2)
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(8.dp).background(pal.hot))
-            Spacer(Modifier.width(8.dp))
-            SignalText("BRAVISSIMA", pal.ink, 12.sp, FontWeight.Black, mono = true, letterSpacing = 2.2.sp)
-            Spacer(Modifier.weight(1f))
-            SignalText(trailing, pal.sub, 11.sp, FontWeight.Bold, mono = true, letterSpacing = 1.2.sp, maxLines = 1)
+        } else {
+            Column(Modifier.fillMaxWidth().verticalScroll(overviewScroll).padding(20.dp, 16.dp), spaced) {
+                overview()
+                controls()
+            }
         }
     }
 }
 
-/** Console-framed text field used by discovery's IP and subnet forms. */
 @Composable
-fun ConsoleTextField(
+internal fun ConsoleTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
     placeholder: String,
     pal: SignalColors,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    mono: Boolean = true,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    enabled: Boolean,
+    keyboardOptions: KeyboardOptions,
 ) {
     var focused by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
         SignalText(
-            label.uppercase(),
-            pal.sub,
-            11.sp,
-            FontWeight.Bold,
-            mono = true,
-            letterSpacing = 1.4.sp,
+            label.uppercase(), pal.sub, 11.sp, FontWeight.Bold, mono = true, maxLines = Int.MAX_VALUE,
+            modifier = Modifier.clearAndSetSemantics { },
         )
         Spacer(Modifier.height(6.dp))
         BasicTextField(
@@ -102,37 +98,29 @@ fun ConsoleTextField(
             singleLine = true,
             textStyle = TextStyle(
                 color = if (enabled) pal.ink else pal.sub,
-                fontSize = 17.sp,
-                fontFamily = if (mono) MonoFontFamily else null,
+                fontSize = 16.sp,
+                fontFamily = MonoFontFamily,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = if (mono) 0.6.sp else 0.sp,
             ),
-            cursorBrush = SolidColor(pal.accent),
+            cursorBrush = SolidColor(pal.accentInk),
             keyboardOptions = keyboardOptions,
             modifier = Modifier.fillMaxWidth()
+                .bravissimaFocusRing(focused, 5.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = label },
             decorationBox = { innerTextField ->
+                val shape = RoundedCornerShape(5.dp)
                 Box(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(pal.panel)
-                        .border(
-                            if (focused) 2.dp else 1.dp,
-                            if (focused) pal.accent else pal.line,
-                            RoundedCornerShape(5.dp),
-                        )
-                        .padding(horizontal = 14.dp),
+                        .background(pal.bg, shape)
+                        .border(1.dp, if (focused) pal.accentInk else pal.line, shape)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty()) {
                         SignalText(
-                            placeholder,
-                            pal.sub.copy(alpha = 0.55f),
-                            16.sp,
-                            FontWeight.Normal,
-                            mono = mono,
-                            letterSpacing = if (mono) 0.4.sp else 0.sp,
+                            placeholder, pal.sub, 15.sp, FontWeight.Normal,
+                            mono = true, letterSpacing = 0.sp, maxLines = Int.MAX_VALUE,
                         )
                     }
                     innerTextField()
@@ -142,33 +130,18 @@ fun ConsoleTextField(
     }
 }
 
-/** Calm stepped progress rule for nearby search and subnet scan; no Material spinner. */
+/** A short scan settles to a lit rule. The adjacent status, not its motion, indicates work. */
 @Composable
-fun ConsoleScanRule(
-    active: Boolean,
-    pal: SignalColors,
-    modifier: Modifier = Modifier,
-) {
-    val reducedMotion = rememberReducedMotion()
-    var phase by remember { mutableIntStateOf(0) }
-    LaunchedEffect(active, reducedMotion) {
-        phase = 0
-        if (active && !reducedMotion) {
-            while (true) {
-                delay(320L)
-                phase = (phase + 1) % 3
-            }
-        }
+internal fun ConsoleScanRule(pal: SignalColors) {
+    val reduced = rememberReducedMotion()
+    val sweep = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) sweep.snapTo(1f) else sweep.animateTo(1f, AppMotion.scanSweep)
     }
-    Row(
-        modifier = modifier.fillMaxWidth().height(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        repeat(3) { index ->
-            Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .background(if (active && (reducedMotion || index == phase)) pal.accent else pal.line),
-            )
-        }
+    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+        val t = sweep.value
+        drawRect(pal.line)
+        val width = size.width * 0.32f
+        drawRect(pal.accent, Offset((size.width - width) * t, 0f), Size(width, size.height))
     }
 }

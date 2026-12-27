@@ -4,6 +4,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
+// Hardware light, independent of the console's theme or wallpaper palette.
+internal val SoundbarLed = Color(0xFF48F573)
+internal val SoundbarLedCore = Color(0xFFD9FFE2)
+
 // Foundation: warm aluminium / graphite instrument.
 // Signal orange is reserved for live state and action; amber is the dark-room lamp.
 val LightColorScheme = lightColorScheme(

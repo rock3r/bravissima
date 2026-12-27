@@ -5,9 +5,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -20,7 +18,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
@@ -99,15 +96,10 @@ data class LevelRange(val min: Int, val max: Int, val step: Int = 1) {
 
 }
 
-/** True when the system animation scale is zero; motion falls back to a plain fade or snap. */
+/** Read the recomposer's observable scale, including changes while this screen is visible. */
 @Composable
-fun rememberReducedMotion(): Boolean {
-    val scale = remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(Unit) {
-        scale.floatValue = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    }
-    return scale.floatValue == 0f
-}
+fun rememberReducedMotion(): Boolean =
+    rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
 
 /** Extra scroll-content bottom padding for content that can scroll behind the bottom bar. */
 val LocalBottomContentInset = compositionLocalOf<Dp> { 0.dp }

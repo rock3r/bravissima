@@ -1,6 +1,8 @@
 package dev.sebastiano.bravissima.ui.motion
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -24,6 +26,11 @@ object AppMotion {
 
     @Composable
     fun <T> fastSpatial(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.fastSpatialSpec()
+
+    // A single linear clock keeps the camera, physical LED and full-screen burst in sync.
+    val onboardingHero = tween<Float>(durationMillis = 480, easing = LinearEasing)
+    val onboardingIntro = tween<Float>(durationMillis = 2_720, easing = LinearEasing)
+    val scanSweep = tween<Float>(durationMillis = 1_200)
 
     /** Fast-tier duration for third-party text morphing (matches Material fast effects tier). */
     val textMorphDuration: Duration = 200.milliseconds

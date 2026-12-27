@@ -397,11 +397,13 @@ fun ConsoleActionKey(
     enabled: Boolean,
     colors: SignalColors,
     modifier: Modifier = Modifier,
+    primary: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val corner by animateDpAsState(if (pressed) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "action-corner")
+    val filled = primary && enabled
+    val corner by animateDpAsState(if (pressed || filled) 18.dp else 6.dp, AppMotion.fastSpatial(), label = "action-corner")
     val latestOnClick by rememberUpdatedState(onClick)
     val haptic = LocalHapticFeedback.current
     Box(
@@ -409,8 +411,8 @@ fun ConsoleActionKey(
             .heightIn(min = 52.dp)
             .bravissimaFocusRing(interaction, corner)
             .graphicsLayer { shape = RoundedCornerShape(corner); clip = true }
-            .background(if (pressed) colors.panelHigh else colors.panel)
-            .border(1.dp, if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line, RoundedCornerShape(corner))
+            .background(if (filled) colors.accent else if (pressed) colors.panelHigh else colors.panel)
+            .border(1.dp, if (filled) colors.accent else if (enabled) colors.ink.copy(alpha = 0.55f) else colors.line, RoundedCornerShape(corner))
             .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = LocalIndication.current, onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
@@ -424,7 +426,14 @@ fun ConsoleActionKey(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        SignalText(label, if (enabled) colors.ink else colors.sub.copy(alpha = 0.45f), 15.sp, FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center)
+        SignalText(
+            label,
+            if (filled) colors.onAccent else if (enabled) colors.ink else colors.sub.copy(alpha = 0.45f),
+            15.sp,
+            FontWeight.SemiBold,
+            maxLines = Int.MAX_VALUE,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

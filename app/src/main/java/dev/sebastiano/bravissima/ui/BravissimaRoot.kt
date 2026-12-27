@@ -2,16 +2,17 @@ package dev.sebastiano.bravissima.ui
 
 import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -19,19 +20,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,137 +36,132 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.zIndex
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import dev.sebastiano.bravissima.ui.components.OnboardingStage
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import dev.sebastiano.bravissima.ui.components.ConsolePanel
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import dev.sebastiano.bravissima.BravissimaViewModel
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
-import dev.sebastiano.bravissima.ui.components.OrbStyle
-import dev.sebastiano.bravissima.ui.components.SoundFieldOrb
-import dev.sebastiano.bravissima.ui.components.SoundbarHero
-import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
-import dev.sebastiano.bravissima.ui.components.ConsoleKey
-import dev.sebastiano.bravissima.ui.components.HoldPowerKey
+import dev.sebastiano.bravissima.ui.components.ConsolePanel
 import dev.sebastiano.bravissima.ui.components.LocalBottomContentInset
+import dev.sebastiano.bravissima.ui.components.OnboardingStage
+import dev.sebastiano.bravissima.ui.components.OnboardingTimeline
+import dev.sebastiano.bravissima.ui.components.SetupPanes
 import dev.sebastiano.bravissima.ui.components.SignalColors
 import dev.sebastiano.bravissima.ui.components.SignalFieldArt
 import dev.sebastiano.bravissima.ui.components.SignalSectionLabel
 import dev.sebastiano.bravissima.ui.components.SignalText
-import dev.sebastiano.bravissima.ui.components.signalColors
+import dev.sebastiano.bravissima.ui.components.StateChangeAnnouncer
 import dev.sebastiano.bravissima.ui.components.animatedSignalColors
-import dev.sebastiano.bravissima.ui.theme.BravissimaSystemBarsEffect
 import dev.sebastiano.bravissima.ui.components.bravissimaFocusRing
+import dev.sebastiano.bravissima.ui.components.onboardingLedPosition
 import dev.sebastiano.bravissima.ui.components.rememberReducedMotion
+import dev.sebastiano.bravissima.ui.components.signalColors
 import dev.sebastiano.bravissima.ui.motion.AppMotion
 import dev.sebastiano.bravissima.ui.screens.OnboardingScreen
 import dev.sebastiano.bravissima.ui.screens.RemoteScreen
 import dev.sebastiano.bravissima.ui.screens.SettingsScreen
-import dev.sebastiano.bravissima.ui.screens.SettingsState
 import dev.sebastiano.bravissima.ui.screens.SoundScreen
 import dev.sebastiano.bravissima.ui.screens.rememberSettingsState
+import dev.sebastiano.bravissima.ui.theme.BravissimaSystemBarsEffect
+import dev.sebastiano.bravissima.ui.theme.SoundbarLed
+import dev.sebastiano.bravissima.ui.theme.SoundbarLedCore
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
-import android.os.SystemClock
-import kotlin.math.roundToInt
 
 @Serializable
 sealed interface AppRoute : NavKey
@@ -222,97 +212,153 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
 
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
-    var onboardingStageBounds by remember { mutableStateOf<Rect?>(null) }
-    var remoteSceneBounds by remember { mutableStateOf<Rect?>(null) }
-    var sharedFrom by remember { mutableStateOf<Rect?>(null) }
-    var sharedTo by remember { mutableStateOf<Rect?>(null) }
-    var wasOnboarding by remember { mutableStateOf<Boolean?>(null) }
-    val sharedProgress = remember { Animatable(1f) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-
-    LaunchedEffect(stored) {
-        val wasNull = wasOnboarding
-        if (wasNull == true && stored != null) {
-            val start = onboardingStageBounds
-            if (start != null && !sharedProgress.isRunning) {
-                sharedFrom = start
-                sharedTo = null
-                remoteSceneBounds = null
-                sharedProgress.snapTo(0f)
+    val setup = !hasLocalNetwork || (loaded && stored == null)
+    val reduced = rememberReducedMotion()
+    var introPlayed by rememberSaveable { mutableStateOf(false) }
+    val intro = remember {
+        Animatable(if (introPlayed || hasLocalNetwork || permissionDenied || reduced) 1f else 0f)
+    }
+    var heroBottom by remember { mutableStateOf<Float?>(null) }
+    var stageBounds by remember { mutableStateOf<Rect?>(null) }
+    var remoteBounds by remember { mutableStateOf<Rect?>(null) }
+    var pulseToken by remember { mutableIntStateOf(0) }
+    var firstFrame by remember { mutableStateOf(false) }
+    val stageReady = stageBounds != null && heroBottom != null
+    LaunchedEffect(stageReady, hasLocalNetwork, permissionDenied, reduced) {
+        if (hasLocalNetwork || permissionDenied || reduced) {
+            introPlayed = true
+            intro.snapTo(1f)
+        } else if (stageReady && !introPlayed) {
+            introPlayed = true
+            // Don’t pan past the left end while the GPU is still loading the model.
+            // A failed renderer must never trap the user on the intro.
+            intro.animateTo(OnboardingTimeline.HERO, AppMotion.onboardingHero)
+            val ready = withTimeoutOrNull(4_000) {
+                snapshotFlow { firstFrame || intro.value == 1f }.first { it }
+            }
+            if (ready == true && intro.value < 1f) {
+                intro.animateTo(1f, AppMotion.onboardingIntro)
+            } else {
+                intro.snapTo(1f)
             }
         }
-        wasOnboarding = stored == null
-        if (stored == null) remoteSceneBounds = null
     }
-    LaunchedEffect(remoteSceneBounds, sharedFrom) {
-        val from = sharedFrom ?: return@LaunchedEffect
-        val to = remoteSceneBounds ?: return@LaunchedEffect
-        if (sharedProgress.value >= 1f) return@LaunchedEffect
-        sharedTo = to
-        sharedProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-        sharedFrom = null
-        sharedTo = null
-    }
-    LaunchedEffect(sharedFrom) {
-        if (sharedFrom != null) {
-            delay(1100)
-            if (sharedFrom != null && sharedProgress.value < 1f) {
-                sharedFrom = null
-                sharedTo = null
-                sharedProgress.snapTo(1f)
+
+    // Compose sharedElement cannot cross a SurfaceView boundary. Move only a silhouette
+    // over Remote, never a second opaque Filament viewport covering its controls.
+    val handoff = !setup && loaded && stageBounds != null && !reduced
+    val travel = remember { Animatable(0f).apply { updateBounds(0f, 1f) } }
+    val travelSpec = AppMotion.defaultSpatial<Float>()
+    LaunchedEffect(setup, handoff) {
+        if (setup) {
+            remoteBounds = null
+            travel.snapTo(0f)
+        } else {
+            // A reconnect skeleton or another destination may never lay out a scene.
+            if (handoff) {
+                val target = withTimeoutOrNull(1_100) { snapshotFlow { remoteBounds }.filterNotNull().first() }
+                if (target != null) travel.animateTo(1f, travelSpec)
             }
+            stageBounds = null
+            remoteBounds = null
+            pulseToken = 0
         }
     }
 
     Box(Modifier.fillMaxSize()) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             when {
-                !hasLocalNetwork -> LocalNetworkPermissionScreen(
-                    denied = permissionDenied,
-                    onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
-                    onOpenSettings = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                setup -> BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val height = minOf(136.dp, maxHeight * 0.22f)
+                    Box(Modifier.fillMaxSize().padding(bottom = height)) {
+                        if (!hasLocalNetwork) {
+                            LocalNetworkPermissionScreen(
+                                denied = permissionDenied,
+                                progress = { intro.value },
+                                onHeroBottom = { heroBottom = it },
+                                onRequest = { permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+                                onOpenSettings = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.parse("package:${context.packageName}"),
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
                             )
+                        } else {
+                            OnboardingScreen(vm = vm, onStepComplete = { pulseToken++ })
                         }
-                    },
-                )
+                    }
+                    Spacer(
+                        Modifier.align(Alignment.BottomCenter).widthIn(max = 640.dp).fillMaxWidth()
+                            .height(height).onGloballyPositioned { stageBounds = it.boundsInRoot() },
+                    )
+                }
                 !loaded -> LoadingScreen()
-                stored == null -> OnboardingScreen(
-                    vm = vm,
-                    onStageBounds = { onboardingStageBounds = it },
-                )
                 else -> MainShell(
                     vm = vm,
-                    onRemoteSceneBounds = { remoteSceneBounds = it },
+                    onRemoteSceneBounds = { if (handoff && !it.isEmpty) remoteBounds = it },
                 )
             }
         }
-        val from = sharedFrom
-        val to = sharedTo
-        if (from != null && to != null && sharedProgress.value < 1f) {
-            val t = sharedProgress.value
-            val left = from.left + (to.left - from.left) * t
-            val top = from.top + (to.top - from.top) * t
-            val width = from.width + (to.width - from.width) * t
-            val height = from.height + (to.height - from.height) * t
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
-                    .size(with(density) { width.toDp() }, with(density) { height.toDp() })
-                    .zIndex(20f),
-            ) {
-                OnboardingStage(
-                    progress = 1f,
-                    pulseToken = 0,
-                    modifier = Modifier.fillMaxSize(),
-                    height = null,
-                )
-            }
+        val rest = stageBounds
+        val target = remoteBounds
+        if (rest != null && setup) {
+            val start = rest.copy(top = minOf(heroBottom ?: rest.top, rest.top))
+            val scope = rememberCoroutineScope()
+            val playing by remember { derivedStateOf { intro.value < 1f } }
+            OnboardingStage(
+                progress = { intro.value },
+                pulseToken = pulseToken,
+                onReady = { firstFrame = true },
+                modifier = Modifier.layout { measurable, constraints ->
+                    // The actual viewport must resize so Filament can update its projection.
+                    val rect = lerp(start, rest, OnboardingTimeline.settle(intro.value))
+                    val scene = measurable.measure(
+                        Constraints.fixed(
+                            rect.width.roundToInt().coerceAtLeast(1),
+                            rect.height.roundToInt().coerceAtLeast(1),
+                        ),
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        scene.place(rect.left.roundToInt(), rect.top.roundToInt())
+                    }
+                }.then(
+                    if (playing) Modifier.clickable(onClickLabel = "Skip introduction") {
+                        scope.launch { intro.snapTo(1f) }
+                    } else Modifier,
+                ).clearAndSetSemantics {
+                    role = Role.Image
+                    contentDescription = "BRAVIA Theatre Bar 9 soundbar"
+                },
+            )
+            if (playing) MagicBurstOverlay(progress = { intro.value }, stage = start)
+        } else if (handoff && rest != null && target != null) {
+            SoundbarHandoff(rest, target) { travel.value }
+        }
+    }
+}
+
+@Composable
+private fun SoundbarHandoff(from: Rect, to: Rect, progress: () -> Float) {
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    Canvas(Modifier.fillMaxSize()) {
+        val t = progress()
+        val center = lerp(from, to, t).center
+        val startWidth = minOf(from.width * 0.76f, from.height * 2.7f)
+        val endWidth = minOf(to.width, to.height * 1.14f)
+        val width = startWidth + (endWidth - startWidth) * t
+        val height = width * 0.066f
+        val opacity = (1f - t * t).coerceIn(0f, 1f)
+        rotate(-5f, center) {
+            drawRoundRect(
+                pal.sub, center - Offset(width, height) * 0.5f, Size(width, height),
+                CornerRadius(height * 0.2f), alpha = opacity,
+            )
+            drawCircle(SoundbarLed, height * 0.14f, center + Offset(width * 0.46f, 0f), alpha = opacity)
         }
     }
 }
@@ -342,265 +388,108 @@ private fun LoadingScreen() {
 @Composable
 private fun LocalNetworkPermissionScreen(
     denied: Boolean,
+    progress: () -> Float,
+    onHeroBottom: (Float) -> Unit,
     onRequest: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
-    val reducedMotion = rememberReducedMotion()
-    val intro = remember { Animatable(if (denied || reducedMotion) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!denied && !reducedMotion) {
-            intro.animateTo(1f, tween(3200, easing = LinearEasing))
-        }
-    }
-    val p = intro.value
-    val titleAlpha = onboardingSmooth(0.03f, 0.20f, p)
-    val taglineAlpha = onboardingSmooth(0.14f, 0.32f, p)
-    val settle = onboardingSmooth(0.69f, 1f, p)
-    val contentAlpha = onboardingSmooth(0.80f, 0.99f, p)
-    val burst = if (p < 0.50f || p > 0.74f) 0f else (p - 0.50f) / 0.24f
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
-    var stageOrigin by remember { mutableStateOf(Offset.Zero) }
-    var stageSize by remember { mutableStateOf(IntSize.Zero) }
-    var ledAnchor by remember { mutableStateOf(Offset(0.62f, 0.65f)) }
-
-    Box(
-        modifier = Modifier.fillMaxSize().background(pal.bg)
-            .onGloballyPositioned { rootOrigin = it.boundsInRoot().topLeft },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp),
-        ) {
-            Spacer(Modifier.height(18.dp))
-            SignalText(
-                "Bravissima",
-                pal.ink,
-                42.sp,
-                FontWeight.Bold,
-                lineHeight = 44.sp,
-                maxLines = 1,
-                modifier = Modifier.graphicsLayer {
-                    alpha = titleAlpha
-                    translationY = (1f - titleAlpha) * with(density) { 16.dp.toPx() }
-                }.semantics { heading() },
-            )
-            Spacer(Modifier.height(2.dp))
-            SignalText(
-                "Free your soundbar",
-                pal.accentInk,
-                17.sp,
-                FontWeight.SemiBold,
-                maxLines = 1,
-                modifier = Modifier.graphicsLayer {
-                    alpha = taglineAlpha
-                    translationY = (1f - taglineAlpha) * with(density) { 10.dp.toPx() }
-                },
-            )
-            Spacer(Modifier.height(12.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val stageHeight = maxHeight * (1f - settle) + 136.dp * settle
+    val revealed by remember(progress) { derivedStateOf { OnboardingTimeline.reveal(progress()) > 0f } }
+    SetupPanes(
+        overview = {
+            Column(Modifier.fillMaxWidth().onGloballyPositioned { onHeroBottom(it.boundsInRoot().bottom) }) {
+                Text(
+                    "Bravissima",
+                    color = pal.ink,
+                    style = MaterialTheme.typography.displaySmall.copy(lineHeight = TextUnit.Unspecified),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 42.sp),
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = OnboardingTimeline.title(progress())
+                        translationY = (1f - alpha) * 16.dp.toPx()
+                    }.semantics { heading() },
+                )
+                SignalText(
+                    "Free your soundbar", pal.sub, 17.sp, FontWeight.SemiBold,
+                    maxLines = Int.MAX_VALUE,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = OnboardingTimeline.tagline(progress())
+                        translationY = (1f - alpha) * 10.dp.toPx()
+                    },
+                )
+            }
+        },
+        controls = {
+            if (revealed) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(bottom = 142.dp)
-                        .graphicsLayer { alpha = contentAlpha },
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = OnboardingTimeline.reveal(progress()) },
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    ) {
-                        SignalSectionLabel("Local access", pal)
-                        Spacer(Modifier.height(8.dp))
-                        SignalText(
-                            if (denied) "Local access is off" else "Allow local network",
-                            pal.ink,
-                            24.sp,
-                            FontWeight.SemiBold,
-                            lineHeight = 28.sp,
-                            maxLines = 2,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        SignalText(
-                            if (denied) {
-                                "Bravissima needs nearby device access to find and control your soundbar on your home network. Allow it in app settings."
-                            } else {
-                                "Allow nearby device access so Bravissima can find and control your soundbar on your home network."
-                            },
-                            pal.sub,
-                            15.sp,
-                            FontWeight.Normal,
-                            maxLines = 5,
-                            lineHeight = 21.sp,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        ConsolePanel(colors = pal, padding = 0.dp) {
-                            Column(Modifier.fillMaxWidth()) {
-                                PermissionScopeRow(
-                                    title = "LOCAL NETWORK",
-                                    detail = "Find and control the soundbar on this network.",
-                                    needed = true,
-                                    pal = pal,
-                                )
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                                PermissionScopeRow(
-                                    title = "SONY ACCOUNT",
-                                    detail = "Not required to control the soundbar.",
-                                    needed = false,
-                                    pal = pal,
-                                )
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))
-                                PermissionScopeRow(
-                                    title = "INTERNET",
-                                    detail = "Commands stay on your home network.",
-                                    needed = false,
-                                    pal = pal,
-                                )
-                            }
+                    SignalText(
+                        if (denied) "Local access is off" else "Find nearby devices",
+                        pal.ink, 24.sp, FontWeight.Bold, maxLines = Int.MAX_VALUE,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    SignalText(
+                        if (denied) "In app settings, allow Nearby devices so Bravissima can find and control your soundbar."
+                        else "Allow Nearby devices so Bravissima can find and control your soundbar on your home network.",
+                        pal.sub, 16.sp, FontWeight.Normal, lineHeight = 22.sp, maxLines = Int.MAX_VALUE,
+                    )
+                    ConsolePanel(colors = pal) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SignalSectionLabel("Local control", pal)
+                            SignalText(
+                                "Commands stay on your network. You don’t need a Sony account or internet access.",
+                                pal.ink, 15.sp, FontWeight.Normal, lineHeight = 21.sp, maxLines = Int.MAX_VALUE,
+                            )
                         }
-                        Spacer(Modifier.height(12.dp))
-                        SignalText(
-                            if (denied) {
-                                "Open the system settings page for Bravissima and allow Nearby devices, then return here."
-                            } else {
-                                "Android will show its standard nearby-device prompt next. Choose Allow to continue."
-                            },
-                            pal.sub,
-                            13.sp,
-                            FontWeight.Normal,
-                            maxLines = 3,
-                            lineHeight = 18.sp,
-                        )
-                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(6.dp))
-                    ConsoleKey(
-                        label = if (denied) "OPEN APP SETTINGS" else "ALLOW LOCAL ACCESS",
-                        sublabel = if (denied) null else "NEARBY DEVICES",
-                        active = true,
-                        enabled = contentAlpha > 0.75f,
+                    ConsoleActionKey(
+                        label = if (denied) "Open app settings" else "Allow local access",
+                        enabled = true,
+                        primary = true,
                         colors = pal,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        semanticLabel = if (denied) "Open app settings" else "Allow local network access",
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = if (denied) onOpenSettings else onRequest,
                     )
                     if (denied) {
-                        Spacer(Modifier.height(8.dp))
                         ConsoleActionKey(
-                            label = "Try again",
-                            enabled = true,
-                            colors = pal,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onRequest,
+                            label = "Try again", enabled = true, colors = pal,
+                            modifier = Modifier.fillMaxWidth(), onClick = onRequest,
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(stageHeight)
-                        .onGloballyPositioned {
-                            stageOrigin = it.boundsInRoot().topLeft
-                            stageSize = it.size
-                        },
-                ) {
-                    OnboardingStage(
-                        progress = p,
-                        pulseToken = 0,
-                        modifier = Modifier.fillMaxSize(),
-                        height = null,
-                        onLedAnchor = { x, y -> ledAnchor = Offset(x, y) },
-                    )
-                }
             }
-        }
-        if (burst > 0f) {
-            val center = if (stageSize != IntSize.Zero) {
-                Offset(
-                    stageOrigin.x - rootOrigin.x + ledAnchor.x * stageSize.width,
-                    stageOrigin.y - rootOrigin.y + ledAnchor.y * stageSize.height,
-                )
-            } else {
-                Offset(stageOrigin.x - rootOrigin.x + 220.dp.value, stageOrigin.y - rootOrigin.y + 260.dp.value)
-            }
-            MagicBurstOverlay(progress = burst, center = center, modifier = Modifier.fillMaxSize())
-        }
-    }
+        },
+    )
 }
 
 @Composable
-private fun MagicBurstOverlay(
-    progress: Float,
-    center: Offset,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier) {
-        val b = progress.coerceIn(0f, 1f)
-        val env = sin(Math.PI * b).toFloat().coerceIn(0f, 1f)
-        if (env <= 0.01f) return@Canvas
-        val c = center
-        val maxR = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat()
-        val grow = 0.18f + 0.82f * b
-        drawRect(Color(0xFFFFF3DD).copy(alpha = 0.15f * env))
-        val rays = 18
-        val colors = listOf(Color(0xFFE35514), Color(0xFFF2A64B), Color(0xFF6BFF8D), Color(0xFFFFF7EE))
-        for (i in 0 until rays) {
-            val angle = (i.toFloat() / rays) * 2 * Math.PI + b * 0.5
-            val len = maxR * grow * (0.62f + 0.38f * ((i * 37) % 10) / 10f)
-            val stroke = (if (i % 3 == 0) 5.dp else 3.dp).toPx() * (1.1f - 0.4f * b)
-            drawLine(
-                colors[i % colors.size].copy(alpha = 0.42f * env),
-                c,
-                Offset(c.x + kotlin.math.cos(angle).toFloat() * len, c.y + kotlin.math.sin(angle).toFloat() * len),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        for (j in 0..2) {
-            val rr = maxR * grow * (0.14f + j * 0.16f)
+private fun MagicBurstOverlay(progress: () -> Float, stage: Rect) {
+    val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
+    Canvas(Modifier.fillMaxSize()) {
+        val t = progress()
+        val burst = OnboardingTimeline.burst(t)
+        if (burst <= 0f || burst >= 1f) return@Canvas
+        val center = stage.topLeft + (onboardingLedPosition(t, stage.size) ?: return@Canvas)
+        val strength = sin(Math.PI * burst).toFloat()
+        val radius = kotlin.math.hypot(size.width, size.height) * burst
+        drawCircle(SoundbarLedCore, 32.dp.toPx() * strength, center, alpha = 0.48f * strength)
+        repeat(3) { ring ->
             drawCircle(
-                Color(0xFFFFD79C).copy(alpha = 0.34f * env / (j + 1)),
-                radius = rr,
-                center = c,
-                style = Stroke(width = 2.5.dp.toPx() * (1f - j * 0.15f)),
+                pal.accent, radius * (1f - ring * 0.18f), center,
+                alpha = strength * 0.34f / (ring + 1), style = Stroke(1.5.dp.toPx()),
             )
         }
-        val sparks = 28
-        for (i in 0 until sparks) {
-            val ang = i * 2.39996f + b * 1.2f
-            val rad = maxR * grow * (0.25f + 0.75f * ((i * 0.618f) % 1f))
-            val pt = Offset(c.x + kotlin.math.cos(ang.toDouble()).toFloat() * rad, c.y + kotlin.math.sin(ang.toDouble()).toFloat() * rad)
-            val col = if (i % 4 == 0) Color(0xFF6BFF8D) else Color(0xFFFFC785)
-            drawCircle(col.copy(alpha = 0.7f * env), radius = 2.2.dp.toPx() * (1.2f - 0.5f * b), center = pt)
-        }
-        drawCircle(Color(0xFFFFF4DC).copy(alpha = 0.4f * env), radius = 40.dp.toPx() * (0.8f + 0.6f * b), center = c)
-    }
-}
-
-private fun onboardingSmooth(edge0: Float, edge1: Float, x: Float): Float {
-    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
-    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
-    return t * t * (3f - 2f * t)
-}
-
-
-
-@Composable
-private fun PermissionScopeRow(
-    title: String,
-    detail: String,
-    needed: Boolean,
-    pal: dev.sebastiano.bravissima.ui.components.SignalColors,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(8.dp).background(if (needed) pal.accent else pal.line))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            SignalText(title, if (needed) pal.ink else pal.sub, 12.sp, FontWeight.Bold, mono = true, letterSpacing = 1.3.sp, maxLines = 1)
-            Spacer(Modifier.height(3.dp))
-            SignalText(detail, pal.sub, 13.sp, FontWeight.Normal, maxLines = 2, lineHeight = 18.sp)
-        }
-        if (needed) {
-            Spacer(Modifier.width(8.dp))
-            SignalText("NEEDED", pal.accentInk, 10.sp, FontWeight.Bold, mono = true, letterSpacing = 1.sp, maxLines = 1)
+        repeat(24) { index ->
+            val angle = index * Math.PI / 12
+            val direction = Offset(kotlin.math.cos(angle).toFloat(), sin(angle).toFloat())
+            val distance = radius * (0.55f + (index * 7 % 10) * 0.05f)
+            drawLine(
+                if (index % 3 == 0) SoundbarLedCore else pal.accent,
+                center + direction * (distance * 0.78f), center + direction * distance,
+                strokeWidth = 2.dp.toPx(), alpha = 0.72f * strength,
+            )
         }
     }
 }
@@ -608,7 +497,7 @@ private fun PermissionScopeRow(
 @Composable
 private fun MainShell(
     vm: BravissimaViewModel,
-    onRemoteSceneBounds: (Rect) -> Unit = {},
+    onRemoteSceneBounds: (Rect) -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val stored by vm.storedDevice.collectAsStateWithLifecycle()
