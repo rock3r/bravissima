@@ -62,7 +62,7 @@ many times a day; occasional deep settings; interruptions and standby. No intern
 - Protocol specifications and device fixtures: `docs/protocol/`.
 - App and device research: `docs/research/`.
 - Clean-room analysis artifacts outside the repo: `local analysis/`.
-- Implemented: original app icon and Canvas illustration set (soundbar hero, search/empty/
+- Implemented: Signal Console adaptive icon (orange field orb + sound waves over an anodised soundbar slab, with Android 13+ monochrome themed-icon layer) and Canvas illustration set (soundbar hero, search/empty/
   error/sound-field orbs), visual tokens (`DESIGN.md`, `Color.kt`), `MOTION.md`, product
   copy, synthetic UXR panel record (`docs/ux/panel-2026-12-18.md`). Still absent by design:
   real-user testimonials/sessions (moderated hardware sessions remain a pre-launch gate).

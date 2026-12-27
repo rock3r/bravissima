@@ -2,6 +2,7 @@
 
 ## Unreleased — bold redesign (branch `bold-redesign`, not yet released)
 
+- **New adaptive icon:** Nano Banana 3 (Gemini image model) explored the mark in SVG; the chosen direction is a live-orange field orb emitting two bold sound waves over a cream anodised soundbar slab with a burnt-orange slot, on flat warm graphite. Replaces the detailed orb/pill/waves icon with a bolder, 48 dp-legible mark, adds Android 13+ monochrome themed-icon support, and keeps the artwork inside the adaptive safe zone. Source SVG is in `docs/ux/bold-redesign/app-icon.svg`.
 - **New visual world — Signal Console:** warm anodised aluminium + burnt signal orange (light),
   warm graphite + amber lamp (dark); brand palette is now the default and wallpaper colours
   are opt-in. State is atmosphere: mute desaturates, night warms the room, standby drops the
