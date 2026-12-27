@@ -143,8 +143,8 @@ internal fun ConsoleScanRule(pal: SignalColors) {
             return@LaunchedEffect
         }
         while (isActive) {
-            sweep.snapTo(0f)
             sweep.animateTo(1f, AppMotion.scanSweep)
+            sweep.animateTo(0f, AppMotion.scanSweep)
         }
     }
     Canvas(Modifier.fillMaxWidth().height(3.dp)) {

@@ -251,16 +251,24 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
     // over Remote, never a second opaque Filament viewport covering its controls.
     val handoff = !setup && loaded && stageBounds != null && !reduced
     val travel = remember { Animatable(0f).apply { updateBounds(0f, 1f) } }
+    val reveal = remember { Animatable(0f).apply { updateBounds(0f, 1f) } }
     val travelSpec = AppMotion.defaultSpatial<Float>()
+    val revealSpec = AppMotion.fastEffects<Float>()
     LaunchedEffect(setup, handoff) {
         if (setup) {
             remoteBounds = null
             travel.snapTo(0f)
+            reveal.snapTo(0f)
         } else {
             // A reconnect skeleton or another destination may never lay out a scene.
             if (handoff) {
                 val target = withTimeoutOrNull(1_100) { snapshotFlow { remoteBounds }.filterNotNull().first() }
-                if (target != null) travel.animateTo(1f, travelSpec)
+                if (target != null) {
+                    // Move the bar first on a clean console backdrop; only once it lands does
+                    // the Remote end state fade in underneath it.
+                    travel.animateTo(1f, travelSpec)
+                    reveal.animateTo(1f, revealSpec)
+                }
             }
             stageBounds = null
             remoteBounds = null
@@ -362,23 +370,37 @@ fun BravissimaRoot(vm: BravissimaViewModel) {
         }
         if (setup && rest != null && start != null) {
             if (playing) MagicBurstOverlay(progress = { intro.value }, stage = start)
-        } else if (handoff && rest != null && target != null) {
-            SoundbarHandoff(rest, target) { travel.value }
+        } else if (handoff && rest != null) {
+            if (target != null) {
+                SoundbarHandoff(rest, target, travel = { travel.value }, reveal = { reveal.value })
+            } else {
+                SoundbarHandoff(rest, rest, travel = { 0f }, reveal = { 0f })
+            }
         }
     }
 }
 
 @Composable
-private fun SoundbarHandoff(from: Rect, to: Rect, progress: () -> Float) {
+private fun SoundbarHandoff(
+    from: Rect,
+    to: Rect,
+    travel: () -> Float,
+    reveal: () -> Float,
+) {
     val pal = signalColors(dev.sebastiano.bravissima.protocol.model.SoundbarState())
     Canvas(Modifier.fillMaxSize()) {
-        val t = progress()
+        val t = travel()
+        val r = reveal()
+        // Opaque onboarding-coloured veil while the bar moves; after it lands, lift the veil
+        // so the Remote end state appears beneath the bar rather than fading in mid-flight.
+        drawRect(pal.bg, alpha = (1f - r).coerceIn(0f, 1f))
         val center = lerp(from, to, t).center
         val startWidth = minOf(from.width * 0.76f, from.height * 2.7f)
         val endWidth = minOf(to.width, to.height * 1.14f)
         val width = startWidth + (endWidth - startWidth) * t
         val height = width * 0.066f
-        val opacity = (1f - t * t).coerceIn(0f, 1f)
+        val opacity = (1f - r).coerceIn(0f, 1f)
+        if (opacity <= 0f) return@Canvas
         rotate(-5f, center) {
             drawRoundRect(
                 pal.sub, center - Offset(width, height) * 0.5f, Size(width, height),
