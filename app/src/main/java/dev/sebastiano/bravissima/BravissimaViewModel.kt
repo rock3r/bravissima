@@ -47,6 +47,13 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     private val _pendingConsent = MutableStateFlow<PendingConnection?>(null)
     val pendingConsent: StateFlow<PendingConnection?> = _pendingConsent.asStateFlow()
 
+    private val _commandPulse = MutableStateFlow(0)
+    val commandPulse: StateFlow<Int> = _commandPulse.asStateFlow()
+
+    private fun pulseCommand() {
+        _commandPulse.value = _commandPulse.value + 1
+    }
+
     private val _scanRunning = MutableStateFlow(false)
     val scanRunning: StateFlow<Boolean> = _scanRunning.asStateFlow()
 
@@ -225,11 +232,11 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun dismissError() = repository.dismissError()
 
-    fun startSpeakerLink(mode: String) = grpcRepository.startSpeakerLink(mode)
+    fun startSpeakerLink(mode: String) { pulseCommand(); grpcRepository.startSpeakerLink(mode) }
 
-    fun completeSpeakerLink() = grpcRepository.completeSpeakerLink()
+    fun completeSpeakerLink() { pulseCommand(); grpcRepository.completeSpeakerLink() }
 
-    fun cancelSpeakerLink() = grpcRepository.cancelSpeakerLink()
+    fun cancelSpeakerLink() { pulseCommand(); grpcRepository.cancelSpeakerLink() }
 
     fun forgetDevice(turnOffExternalControl: Boolean = true) {
         viewModelScope.launch {
@@ -260,9 +267,15 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
 
     fun refreshGrpc() = grpcRepository.refresh()
 
-    fun setGrpcValue(path: String, value: GrpcValue) = grpcRepository.setValue(path, value)
+    fun setGrpcValue(path: String, value: GrpcValue) {
+        pulseCommand()
+        grpcRepository.setValue(path, value)
+    }
 
-    fun sendGrpcTransport(command: String) = grpcRepository.sendTransport(command)
+    fun sendGrpcTransport(command: String) {
+        pulseCommand()
+        grpcRepository.sendTransport(command)
+    }
 
     /**
      * Starts soundbar Bluetooth pairing mode. Uses authenticated gRPC when connected
@@ -346,10 +359,12 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun toggle(feature: SoundbarFeature) {
+        pulseCommand()
         viewModelScope.launch { repository.toggle(feature) }
     }
 
     fun setToggle(feature: SoundbarFeature, on: Boolean) {
+        pulseCommand()
         viewModelScope.launch {
             val before = state.value
             val ok = repository.set(feature, FeatureValue.Toggle(on))
@@ -365,10 +380,12 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setLevel(feature: SoundbarFeature, level: Int) {
+        pulseCommand()
         viewModelScope.launch { repository.set(feature, FeatureValue.Level(level)) }
     }
 
     fun setChoice(feature: SoundbarFeature, value: String) {
+        pulseCommand()
         if (feature == SoundbarFeature.INPUT && state.value.powerOn == false) {
             viewModelScope.launch {
                 _pendingInput.value = value
@@ -384,6 +401,7 @@ class BravissimaViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun renameDevice(name: String) {
+        pulseCommand()
         viewModelScope.launch { repository.rename(name) }
     }
 }

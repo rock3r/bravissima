@@ -127,6 +127,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.sebastiano.bravissima.BravissimaViewModel
+import dev.sebastiano.bravissima.data.GrpcCatalog
+import dev.sebastiano.bravissima.protocol.grpc.GrpcValue
 import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.ui.components.ConsoleActionKey
@@ -563,6 +565,7 @@ private fun MainShell(
     val btPairingBusy by vm.btPairingBusy.collectAsStateWithLifecycle()
     val btPairingTcpActive by vm.btPairingTcpActive.collectAsStateWithLifecycle()
     val btPairingError by vm.btPairingError.collectAsStateWithLifecycle()
+    val commandPulse by vm.commandPulse.collectAsStateWithLifecycle()
     var delayedOfflineError by remember { mutableStateOf<String?>(null) }
     var offlineSinceElapsed by remember { mutableStateOf<Long?>(null) }
     val backStack = rememberNavBackStack(RemoteRoute)
@@ -715,11 +718,15 @@ private fun MainShell(
                     entryProvider = entryProvider<NavKey> {
                         entry<RemoteRoute> {
                             tabSaveableState.SaveableStateProvider("tab:remote") {
+                            val pairingActive = btPairingBusy || btPairingTcpActive ||
+                                (grpcState.values[GrpcCatalog.BLUETOOTH_PAIRING_MODE_PATH] as? GrpcValue.Text)?.value == "pairing"
                             RemoteScreen(
                                 state = state,
                                 deviceName = deviceName,
                                 grpcState = grpcState,
                                 pendingInput = pendingInput,
+                                commandPulse = commandPulse,
+                                btPairingActive = pairingActive,
                                 onSendGrpcTransport = vm::sendGrpcTransport,
                                 onSetToggle = vm::setToggle,
                                 onSetLevel = vm::setLevel,

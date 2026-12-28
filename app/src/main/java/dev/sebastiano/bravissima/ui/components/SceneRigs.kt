@@ -5,13 +5,19 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal enum class SceneUnitRole { SOUNDBAR, SUBWOOFER, SATELLITE, CONTROL }
+
+internal enum class SceneLedZone { SUB1, SUB2, REAR_LEFT, REAR_RIGHT }
+
 /** One placed GLB unit in a product display scene. Coordinates are metres, +Y up, +Z front. */
 internal data class SceneUnit(
     val asset: String,
+    val role: SceneUnitRole,
     val x: Float = 0f,
     val y: Float = 0f,
     val z: Float = 0f,
     val yawDeg: Float = 0f,
+    val zone: SceneLedZone? = null,
 )
 
 /**
@@ -75,43 +81,43 @@ internal object SceneRigs {
 
     private val fixedRigs: Map<String, List<SceneUnit>> = mapOf(
         "HT-B500" to listOf(
-            SceneUnit("ht-b500.glb"),
-            SceneUnit("ht-b500-sub.glb", z = -0.36f),
+            SceneUnit("ht-b500.glb", SceneUnitRole.SOUNDBAR),
+            SceneUnit("ht-b500-sub.glb", SceneUnitRole.SUBWOOFER, z = -0.36f),
         ),
         "HT-B600" to listOf(
-            SceneUnit("ht-b600.glb"),
-            SceneUnit("ht-b600-sub.glb", z = -0.34f),
+            SceneUnit("ht-b600.glb", SceneUnitRole.SOUNDBAR),
+            SceneUnit("ht-b600-sub.glb", SceneUnitRole.SUBWOOFER, z = -0.34f),
         ),
         "HT-S60" to listOf(
-            SceneUnit("ht-s60.glb"),
-            SceneUnit("ht-s60-sub.glb", z = -0.36f),
-            SceneUnit("ht-s60-rear.glb", x = -0.72f, z = -0.24f, yawDeg = 18f),
-            SceneUnit("ht-s60-rear.glb", x = 0.72f, z = -0.24f, yawDeg = -18f),
-            SceneUnit("ht-s60-amp.glb", x = 0.88f, z = -0.55f),
+            SceneUnit("ht-s60.glb", SceneUnitRole.SOUNDBAR),
+            SceneUnit("ht-s60-sub.glb", SceneUnitRole.SUBWOOFER, z = -0.36f),
+            SceneUnit("ht-s60-rear.glb", SceneUnitRole.SATELLITE, x = -0.72f, z = -0.24f, yawDeg = 18f),
+            SceneUnit("ht-s60-rear.glb", SceneUnitRole.SATELLITE, x = 0.72f, z = -0.24f, yawDeg = -18f),
+            SceneUnit("ht-s60-amp.glb", SceneUnitRole.CONTROL, x = 0.88f, z = -0.55f),
         ),
         "HT-A9M2" to listOf(
-            SceneUnit("ht-a9m2-speaker.glb", x = -0.68f, z = 0.18f),
-            SceneUnit("ht-a9m2-speaker.glb", x = 0.68f, z = 0.18f),
-            SceneUnit("ht-a9m2-speaker.glb", x = -0.78f, z = -0.45f),
-            SceneUnit("ht-a9m2-speaker.glb", x = 0.78f, z = -0.45f),
-            SceneUnit("ht-a9m2-control.glb", z = -0.78f),
+            SceneUnit("ht-a9m2-speaker.glb", SceneUnitRole.SATELLITE, x = -0.68f, z = 0.18f),
+            SceneUnit("ht-a9m2-speaker.glb", SceneUnitRole.SATELLITE, x = 0.68f, z = 0.18f),
+            SceneUnit("ht-a9m2-speaker.glb", SceneUnitRole.SATELLITE, x = -0.78f, z = -0.45f),
+            SceneUnit("ht-a9m2-speaker.glb", SceneUnitRole.SATELLITE, x = 0.78f, z = -0.45f),
+            SceneUnit("ht-a9m2-control.glb", SceneUnitRole.CONTROL, z = -0.78f),
         ),
         "HT-A9" to listOf(
-            SceneUnit("ht-a9-speaker.glb", x = -0.72f, z = 0.12f),
-            SceneUnit("ht-a9-speaker.glb", x = 0.72f, z = 0.12f),
-            SceneUnit("ht-a9-speaker.glb", x = -0.82f, z = -0.45f),
-            SceneUnit("ht-a9-speaker.glb", x = 0.82f, z = -0.45f),
-            SceneUnit("ht-a9-control.glb", z = -0.80f),
+            SceneUnit("ht-a9-speaker.glb", SceneUnitRole.SATELLITE, x = -0.72f, z = 0.12f),
+            SceneUnit("ht-a9-speaker.glb", SceneUnitRole.SATELLITE, x = 0.72f, z = 0.12f),
+            SceneUnit("ht-a9-speaker.glb", SceneUnitRole.SATELLITE, x = -0.82f, z = -0.45f),
+            SceneUnit("ht-a9-speaker.glb", SceneUnitRole.SATELLITE, x = 0.82f, z = -0.45f),
+            SceneUnit("ht-a9-control.glb", SceneUnitRole.CONTROL, z = -0.80f),
         ),
         "HT-A8" to listOf(
-            SceneUnit("ht-a8.glb"),
-            SceneUnit("ht-a8-front.glb", x = -0.48f, z = -0.02f),
-            SceneUnit("ht-a8-front.glb", x = 0.48f, z = -0.02f),
+            SceneUnit("ht-a8.glb", SceneUnitRole.SOUNDBAR),
+            SceneUnit("ht-a8-front.glb", SceneUnitRole.SATELLITE, x = -0.48f, z = -0.02f),
+            SceneUnit("ht-a8-front.glb", SceneUnitRole.SATELLITE, x = 0.48f, z = -0.02f),
         ),
         "HT-AX7" to listOf(
-            SceneUnit("ht-ax7.glb"),
-            SceneUnit("ht-ax7-rear.glb", x = -0.092f, y = 0.094f),
-            SceneUnit("ht-ax7-rear.glb", x = 0.092f, y = 0.094f),
+            SceneUnit("ht-ax7.glb", SceneUnitRole.SOUNDBAR),
+            SceneUnit("ht-ax7-rear.glb", SceneUnitRole.SATELLITE, x = -0.092f, y = 0.094f),
+            SceneUnit("ht-ax7-rear.glb", SceneUnitRole.SATELLITE, x = 0.092f, y = 0.094f),
         ),
     )
 
@@ -127,7 +133,7 @@ internal object SceneRigs {
         val code = canonicalModel(system.soundbarModel) ?: return null
         val classicAsset = classicBarAssets[code]
         if (classicAsset != null) {
-            val units = mutableListOf(SceneUnit(classicAsset))
+            val units = mutableListOf(SceneUnit(classicAsset, SceneUnitRole.SOUNDBAR))
             val rearFallback = if (code == "HT-S2000") "sa-rs3s.glb" else "sa-rs5.glb"
             addOptionalSpeakers(
                 units = units,
@@ -178,22 +184,36 @@ internal object SceneRigs {
         }
         subModels.forEachIndexed { index, asset ->
             val (x, z) = subPositions[index]
-            units += SceneUnit(asset, x = x, z = z)
+            units += SceneUnit(
+                asset,
+                SceneUnitRole.SUBWOOFER,
+                x = x,
+                z = z,
+                zone = if (index == 0) SceneLedZone.SUB1 else SceneLedZone.SUB2,
+            )
         }
         if (!allowRears) return
         if (system.rearLeft) {
             units += SceneUnit(
                 resolveRearAsset(system.rearLeftModel, rearFallback),
+                SceneUnitRole.SATELLITE,
                 x = -0.94f, z = -0.22f, yawDeg = 18f,
+                zone = SceneLedZone.REAR_LEFT,
             )
         }
         if (system.rearRight) {
             units += SceneUnit(
                 resolveRearAsset(system.rearRightModel, rearFallback),
+                SceneUnitRole.SATELLITE,
                 x = 0.94f, z = -0.22f, yawDeg = -18f,
+                zone = SceneLedZone.REAR_RIGHT,
             )
         }
     }
+
+    /** Bounding dimensions in metres for LED placement. */
+    internal fun dimensions(asset: String): Triple<Float, Float, Float>? =
+        sizes[asset]?.let { Triple(it.width, it.height, it.depth) }
 
     private fun resolveSubAsset(raw: String?): String = when (normalize(raw)) {
         "SASW3" -> "sa-sw3.glb"

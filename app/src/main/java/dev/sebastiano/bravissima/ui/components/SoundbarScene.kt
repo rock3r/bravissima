@@ -8,6 +8,7 @@ import android.view.Choreographer
 import android.view.Surface
 import android.view.SurfaceView
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -34,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -261,6 +263,137 @@ private object SceneCamera {
 }
 
 private fun lerpFloat(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+private fun DrawScope.drawHardwareLed(
+    center: Offset,
+    radiusPx: Float,
+    tone: CommandLedTone,
+    brightness: Float,
+    glow: Boolean = true,
+    glowScale: Float = 2.3f,
+) {
+    if (brightness <= 0f || radiusPx <= 0f) return
+    val b = brightness.coerceIn(0f, 1f)
+    if (glow) drawCircle(tone.glow, radiusPx * glowScale, center, alpha = 0.12f * b)
+    drawCircle(tone.glow, radiusPx, center, alpha = 0.92f * b)
+    drawCircle(tone.core, radiusPx * 0.52f, center, alpha = 0.86f * b)
+}
+
+private fun DrawScope.drawHardwareLeds(
+    rig: SceneRig,
+    geometry: CameraGeometry,
+    leds: SceneLedState,
+    pairingBlink: Float,
+    commandFlash: Float,
+    errorBlink: Float,
+    pairedFlash: Float,
+    reduced: Boolean,
+) {
+    val canvasWidth = size.width
+    val canvasHeight = size.height
+    if (canvasWidth <= 0f || canvasHeight <= 0f) return
+    val fovHalf = Math.toRadians(SceneCamera.FOV_Y / 2.0)
+    val pxPerMeter = canvasHeight / (2f * geometry.distance * kotlin.math.tan(fovHalf).toFloat())
+    if (pxPerMeter <= 0f) return
+    val statusR = 0.0062f * pxPerMeter
+    val batteryR = 0.0037f * pxPerMeter
+    fun localWorld(unit: SceneUnit, x: Float, y: Float, z: Float): Vec3 {
+        val rad = Math.toRadians(unit.yawDeg.toDouble())
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        return Vec3(unit.x + c * x + s * z, unit.y + y, unit.z - s * x + c * z)
+    }
+    fun project(unit: SceneUnit, x: Float, y: Float, z: Float): Offset? {
+        val p = SceneCamera.projectPoint(geometry, localWorld(unit, x, y, z)) ?: return null
+        val result = Offset(p.first * canvasWidth, p.second * canvasHeight)
+        if (result.x !in -32f..(canvasWidth + 32f) || result.y !in -32f..(canvasHeight + 32f)) return null
+        return result
+    }
+    val pairingB = if (reduced) 1f else pairingBlink
+    val errorB = if (reduced) 1f else errorBlink
+    for (unit in rig.units) {
+        val dims = SceneRigs.dimensions(unit.asset) ?: continue
+        val (w, h, d) = dims
+        when (unit.role) {
+            SceneUnitRole.SOUNDBAR -> {
+                if (!leds.soundbarOn) continue
+                val ledY = 0.14f * h
+                val ledZ = d / 2f + 0.004f
+                val powerX = w / 2f - 0.05f
+                val commandX = powerX - 0.02f
+                val powerPos = project(unit, powerX, ledY, ledZ)
+                val commandPos = project(unit, commandX, ledY, ledZ)
+                if (powerPos != null) {
+                    if (leds.pairing) {
+                        drawHardwareLed(powerPos, statusR, CommandLedTone.Blue, pairingB)
+                    } else {
+                        val tone = if (leds.bluetoothMode) CommandLedTone.Blue else CommandLedTone.White
+                        drawHardwareLed(powerPos, statusR, tone, 0.84f)
+                        if (commandFlash > 0.01f) {
+                            drawHardwareLed(
+                                powerPos, statusR * 1.16f, CommandLedTone.White, commandFlash,
+                                glowScale = 2.8f,
+                            )
+                        }
+                    }
+                }
+                if (commandPos != null) {
+                    when {
+                        leds.pairing -> drawHardwareLed(commandPos, statusR, CommandLedTone.Blue, pairingB)
+                        commandFlash > 0.01f ->
+                            drawHardwareLed(commandPos, statusR * 1.12f, CommandLedTone.White, commandFlash)
+                        pairedFlash > 0.01f ->
+                            drawHardwareLed(commandPos, statusR * 1.05f, CommandLedTone.Green, pairedFlash)
+                        leds.error ->
+                            drawHardwareLed(commandPos, statusR, CommandLedTone.Red, errorB)
+                    }
+                }
+            }
+            SceneUnitRole.SUBWOOFER -> {
+                val on = when (unit.zone) {
+                    SceneLedZone.SUB1 -> leds.subwooferOn
+                    SceneLedZone.SUB2 -> leds.subwoofer2On
+                    else -> leds.soundbarOn
+                }
+                val pos = project(unit, 0f, h * 0.14f, d / 2f + 0.004f) ?: continue
+                drawHardwareLed(
+                    pos, statusR,
+                    if (on) CommandLedTone.Green else CommandLedTone.Red,
+                    if (on) 0.84f else 0.72f,
+                )
+            }
+            SceneUnitRole.SATELLITE -> {
+                val (on, battery) = when (unit.zone) {
+                    SceneLedZone.REAR_LEFT -> leds.rearLeftOn to leds.rearLeftBattery
+                    SceneLedZone.REAR_RIGHT -> leds.rearRightOn to leds.rearRightBattery
+                    else -> leds.soundbarOn to null
+                }
+                val ledZ = d / 2f + 0.004f
+                val statusPos = project(unit, 0f, h * 0.22f, ledZ) ?: continue
+                drawHardwareLed(
+                    statusPos, statusR,
+                    if (on) CommandLedTone.Green else CommandLedTone.Red,
+                    if (on) 0.84f else 0.72f,
+                )
+                if (on) {
+                    val count = batteryWhiteLedCount(battery)
+                    if (count > 0) {
+                        val gap = 0.012f
+                        for (index in 0 until count) {
+                            val x = (index - (count - 1) / 2f) * gap
+                            val pos = project(unit, x, h * 0.12f, ledZ) ?: continue
+                            drawHardwareLed(
+                                pos, batteryR, CommandLedTone.White, 0.88f,
+                                glow = false,
+                            )
+                        }
+                    }
+                }
+            }
+            SceneUnitRole.CONTROL -> Unit
+        }
+    }
+}
 
 /** Fractions of AppMotion.onboardingIntro. Hold the camera still while the LED fires. */
 internal object OnboardingTimeline {
@@ -523,14 +656,59 @@ fun GenericSoundbarScene(
  * soundbar reports as connected. Assets are the Astra 6.3–modelled GLBs under assets/models.
  */
 @Composable
-fun SoundSystemScene(
+internal fun SoundSystemScene(
     system: ConnectedSpeakerSystem,
     background: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
+    leds: SceneLedState = SceneLedState.Off,
 ) {
     var yaw by rememberSaveable { mutableFloatStateOf(-22f) }
     var pitch by rememberSaveable { mutableFloatStateOf(13f) }
     val description = remember(system) { system.description() }
+    val reduced = rememberReducedMotion()
+    val rig = remember(system) { SceneRigs.build(system) }
+    val pairingBlink = remember { Animatable(0f) }
+    val commandFlash = remember { Animatable(0f) }
+    val errorBlink = remember { Animatable(0f) }
+    val pairedFlash = remember { Animatable(0f) }
+    var wasPairing by remember { mutableStateOf(false) }
+    LaunchedEffect(leds.pairing, reduced) {
+        if (reduced) {
+            pairingBlink.snapTo(1f)
+        } else if (leds.pairing) {
+            while (isActive) {
+                pairingBlink.animateTo(1f, tween(260))
+                pairingBlink.animateTo(0f, tween(340))
+            }
+        } else {
+            pairingBlink.snapTo(0f)
+        }
+        if (wasPairing && !leds.pairing && leds.soundbarOn && !reduced) {
+            pairedFlash.snapTo(1f)
+            pairedFlash.animateTo(0f, tween(900))
+        }
+        wasPairing = leds.pairing
+    }
+    LaunchedEffect(leds.commandPulse, reduced) {
+        if (reduced || leds.commandPulse <= 0) {
+            commandFlash.snapTo(0f)
+        } else {
+            commandFlash.snapTo(1f)
+            commandFlash.animateTo(0f, tween(420))
+        }
+    }
+    LaunchedEffect(leds.error, reduced) {
+        if (reduced) {
+            errorBlink.snapTo(1f)
+        } else if (leds.error) {
+            while (isActive) {
+                errorBlink.animateTo(1f, tween(280))
+                errorBlink.animateTo(0f, tween(320))
+            }
+        } else {
+            errorBlink.snapTo(0f)
+        }
+    }
     Box(
         modifier = modifier
             .semantics {
@@ -580,6 +758,28 @@ fun SoundSystemScene(
         SceneSurface(background) { view ->
             view.setSystem(system)
             view.setOrbit(yaw, pitch)
+        }
+        if (rig != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val shot = CameraShot(
+                    yawDeg = yaw,
+                    pitchDeg = pitch,
+                    zoom = 1f,
+                    focusX = 0f,
+                    focusY = if (system.hasAccessories) 0.16f else 0.032f,
+                )
+                val geometry = SceneCamera.geometry(rig, size.width / size.height, shot)
+                drawHardwareLeds(
+                    rig = rig,
+                    geometry = geometry,
+                    leds = leds,
+                    pairingBlink = pairingBlink.value,
+                    commandFlash = commandFlash.value,
+                    errorBlink = errorBlink.value,
+                    pairedFlash = pairedFlash.value,
+                    reduced = reduced,
+                )
+            }
         }
     }
 }

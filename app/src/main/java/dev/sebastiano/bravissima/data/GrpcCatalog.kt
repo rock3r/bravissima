@@ -171,6 +171,10 @@ object GrpcCatalog {
         "speaker_connection_setting.version.sw2",
         "speaker_connection_setting.version.rl",
         "speaker_connection_setting.version.rr",
+        "battery.life.rl",
+        "battery.life.rr",
+        "battery.life.rl.availability",
+        "battery.life.rr.availability",
     )
 
     val allPaths: List<String> = ((nowPlaying + settings).map { it.path } + auxiliaryPaths).distinct()

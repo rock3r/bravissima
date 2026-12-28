@@ -52,6 +52,7 @@ import dev.sebastiano.bravissima.protocol.model.LinkPhase
 import dev.sebastiano.bravissima.protocol.model.SoundbarFeature
 import dev.sebastiano.bravissima.protocol.model.SoundbarState
 import dev.sebastiano.bravissima.ui.FeatureLabels
+import dev.sebastiano.bravissima.ui.components.SceneLedState
 import dev.sebastiano.bravissima.ui.components.SceneRigs
 import dev.sebastiano.bravissima.ui.components.GenericSoundbarScene
 import dev.sebastiano.bravissima.ui.components.ConsoleKey
@@ -84,6 +85,8 @@ fun RemoteScreen(
     deviceName: String,
     grpcState: GrpcUiState,
     pendingInput: String?,
+    commandPulse: Int = 0,
+    btPairingActive: Boolean = false,
     onSendGrpcTransport: (String) -> Unit,
     onSetToggle: (SoundbarFeature, Boolean) -> Unit,
     onSetLevel: (SoundbarFeature, Int) -> Unit,
@@ -124,6 +127,9 @@ fun RemoteScreen(
     val soundbarModel = state.text(SoundbarFeature.MODEL)
     val connectedSystem = remember(grpcState.values, soundbarModel) {
         ConnectedSpeakerSystem.fromGrpc(grpcState.values, soundbarModel)
+    }
+    val ledState = remember(state, grpcState.values, shownInput, btPairingActive, commandPulse, connectedSystem) {
+        SceneLedState.from(state, connectedSystem, grpcState.values, shownInput, btPairingActive, commandPulse)
     }
 
     BoxWithConstraints(
@@ -169,6 +175,7 @@ fun RemoteScreen(
                         VolumeStage(
                             state = state,
                             system = connectedSystem,
+                            leds = ledState,
                             volume = volume,
                             status = status,
                             muted = muted == true,
@@ -238,6 +245,7 @@ fun RemoteScreen(
                             VolumeStage(
                                 state = state,
                                 system = connectedSystem,
+                                leds = ledState,
                                 volume = volume,
                                 status = status,
                                 muted = muted == true,
@@ -301,6 +309,7 @@ private fun RemoteHeader(
 private fun VolumeStage(
     state: SoundbarState,
     system: ConnectedSpeakerSystem,
+    leds: SceneLedState,
     volume: Int?,
     status: String,
     muted: Boolean,
@@ -339,6 +348,7 @@ private fun VolumeStage(
                         system = system,
                         background = pal.bg,
                         modifier = sceneModifier,
+                        leds = leds,
                     )
                 } else {
                     val modelLabel = SoundbarModels.identify(modelCode)?.marketingName ?: modelCode ?: "this model"

@@ -300,9 +300,9 @@ private val consoleKeyGrain: ShaderBrush by lazy {
     // texture is real surface relief rather than a gloss gradient.
     val size = 96
     val octaves = listOf(
-        Triple(24, 0x1A2B, 0.18f),
-        Triple(48, 0x3C4D, 0.42f),
-        Triple(96, 0x5E6F, 0.40f),
+        Triple(12, 0x1A2B, 0.20f),
+        Triple(24, 0x3C4D, 0.45f),
+        Triple(48, 0x5E6F, 0.35f),
     )
     fun lattice(period: Int, seed: Int): Array<FloatArray> {
         val random = Random(seed)
@@ -335,9 +335,9 @@ private val consoleKeyGrain: ShaderBrush by lazy {
         for (x in 0 until size) {
             val dx = height((x + 1) % size, y) - height((x - 1 + size) % size, y)
             val dy = height(x, (y + 1) % size) - height(x, (y - 1 + size) % size)
-            val lit = (-0.55f * dx - 0.72f * dy) * 3.4f
+            val lit = (-0.55f * dx - 0.72f * dy) * 5.2f
             val delta = lit.coerceIn(-1f, 1f)
-            val alpha = (kotlin.math.abs(delta) * 22f).toInt().coerceIn(0, 22)
+            val alpha = (kotlin.math.abs(delta) * 26f).toInt().coerceIn(0, 26)
             val rgb = if (delta >= 0f) 0xFFFFFF else 0x000000
             pixels[y * size + x] = (alpha shl 24) or rgb
         }
@@ -462,9 +462,9 @@ internal fun Modifier.consoleKeySurface(
             topLeft = Offset(0f, faceTop),
             size = Size(w, faceHeight),
             alpha = when {
-                !enabled -> 0.12f
-                colors.dark -> 0.74f
-                else -> 0.66f
+                !enabled -> 0.14f
+                colors.dark -> 0.80f
+                else -> 0.74f
             },
         )
         if (pressed && enabled) {

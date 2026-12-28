@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Live hardware LEDs:** the 3D stage now overlays state-aware LEDs. Soundbar LEDs are dark in standby; when on, the right power LED is white (blue in Bluetooth mode, blinking blue while pairing) and flashes white on commands; the left command LED blinks white on commands, green when pairing completes, red on errors and blue while pairing. Satellites show red when off and green when on, with up to three white battery bars from signed-in gRPC `battery.life.rl/rr`; subwoofers show red when off and green when on. Reduced motion uses steady colours instead of blinking.
 - **Tactile console keys:** console keys, action keys, power, step keys, bottom tabs and onboarding split/range keys are now rendered as matte moulded keycaps — a raised, flat top face over a darker rim/skirt, a tileable normal-lit pebble microtexture, crisp top rim light and lower rim shade, a contact shadow, and a pressed state that sinks into the panel. No gloss gradients; applies across light/dark and accent/hot fills while keeping text, focus rings and accessibility semantics unchanged.
 
 ## 2.1.0 — 2026-12-27
